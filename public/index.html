@@ -740,7 +740,7 @@ nav.tabs .brand .word small{display:block;font-size:.62em;opacity:.7}
 </div></nav>
 <input type="file" id="receipt" accept="image/*" hidden>
 <div id="layer"></div>
-<script src="/shim.js"></script>
+<script src="/shim.js"></script><script src="/apps.js" defer></script>
 <script>
 (() => {
 /* =====================================================================
@@ -2124,7 +2124,7 @@ function newsCard(){
 function viewHome(){
   const t = myTotals(), cur = ymOf(new Date());
   const bg = colorOf(myUid), fg = inkOn(bg);
-  let h = topBar(`Hi ${esc(firstName(myUid))}`, `<button class="icon-btn" id="profBtn" aria-label="Your profile">${av(myUid,'sm')}</button>`);
+  let h = topBar(`Hi ${esc(firstName(myUid))}`, `<span style="display:flex;gap:8px"><button class="icon-btn" type="button" data-apps style="display:none" aria-label="Your apps" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button class="icon-btn" id="profBtn" aria-label="Your profile">${av(myUid,'sm')}</button></span>`);
   const showArt = guideOf(myUid) !== null;
   h += `<div class="dash"><div class="col-main">`;
   h += `<section class="hero v2 ${t.net>0?'up':t.net<0?'down':'even'}${showArt?' has-art':''}">
