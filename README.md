@@ -127,6 +127,8 @@ Settings go in a file called `split-it.env` next to `server.js` (copy `split-it.
 | `RATES_URL` | Exchange rates for trip groups come from frankfurter.app (European Central Bank rates, free, no key) once a day, into `data/rates.json`. Write `off` to stop that; people then type the rate themselves. |
 | `TRUSTED_PROXY` | Addresses or ranges of your proxies, comma separated (like `10.0.2.6,172.18.0.0/16`). Empty: this computer and private network addresses. `none`: never believe forwarded headers. See "Running behind a proxy". |
 | `UPDATE_CHECK` | Write `off` to stop the owner's page asking GitHub whether a newer Split it is out. |
+| `HANDOFF_FROM` | Write `local` and the one-time sign-in that Home it or Budget it can ask for is only given to an app asking from this computer or your home network. Leave it empty when your other apps reach Split it through its public address. |
+| `PUSH_ALLOW` | Phone notifications only go to public https push services. To allow another one (a push service of your own), list its address here, comma separated. |
 
 Split it is built for Canada first: e-Transfer and hydro wording, and HST 13% on the receipt splitter, stay as they are whatever `HOME_CURRENCY` says.
 

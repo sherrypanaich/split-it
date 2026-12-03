@@ -61,6 +61,7 @@ async function sendOne(keys, sub, message, contact) {
         TTL: '86400', Urgency: 'normal', Authorization: vapidHeader(keys, sub.endpoint, contact)
       },
       body: encrypt(sub, JSON.stringify(message)),
+      redirect: 'manual',                  // a push service never sends us elsewhere; one that tries is treated as an error
       signal: AbortSignal.timeout(10000)   // a push service that hangs must not hold up turning notifications on, or other sends
     });
     // 404/410: the subscription expired. 403: it was made with another sending key (push-keys.json replaced), so it can never work again.
@@ -70,4 +71,19 @@ async function sendOne(keys, sub, message, contact) {
   } catch (e) { console.error('push failed', e.message); return 'error'; }
 }
 
-module.exports = { loadKeys, encrypt, sendOne };
+// A phone's push address is always a public https address at its browser's maker (Google, Apple, Mozilla, Microsoft).
+// The app sends to whatever address a signed-in person hands it, from the laptop. So anything that isn't a plain
+// public https name is refused: another port, an address by number, this computer, or a name on the home network.
+// That way nobody can use notifications to make the laptop call things only it can reach.
+// `also`: origins allowed besides (PUSH_ALLOW in the app's .env file, for a push service of your own or a test stand-in).
+function okEndpoint(u, also = []) {
+  let x; try { x = new URL(String(u)); } catch { return false; }
+  const host = x.hostname.toLowerCase().replace(/\.$/, '');
+  if (x.protocol !== 'https:' || x.username || x.password || String(u).length > 2000) return false;
+  if (also.includes(x.origin)) return true;
+  if (x.port && x.port !== '443') return false;
+  if (require('net').isIP(host.replace(/^\[|\]$/g, '')) || !host.includes('.')) return false;
+  return !/(^|\.)(localhost|local|localdomain|internal|intranet|lan|home|corp|home\.arpa)$/.test(host);
+}
+
+module.exports = { loadKeys, encrypt, sendOne, okEndpoint };

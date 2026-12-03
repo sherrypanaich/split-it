@@ -1,5 +1,16 @@
 # What's new in Split it
 
+## v2.4.2 · December 3, 2026
+
+**A security update.** Nothing looks different. Opening Split it from your other apps is safer, and the laptop keeps its files closer.
+
+### Security
+- **"Open it already signed in" is a lighter sign-in now.** When Home it or Budget it opens Split it for you, you never typed your password or sign-in code: the other app used a key kept on the laptop. That sign-in now lasts one day and can do everyday things only. Changing your password, email or sign-in code, making invite links or assistant keys, deleting your account and the owner's page ask you to sign in here with your password first. So a leaked key can no longer take over an account.
+- **An option to keep that key at home.** With `HANDOFF_FROM=local`, Split it only hands the one-time sign-in to an app asking from the same computer or home network.
+- **Phone notifications only go to real push services.** A notification address must be a public https address. One that points at the laptop or the home network is refused, and each person keeps at most 10 phones.
+- **Files readable by you only.** `db.json`, `users.json`, `oauth.json` and receipt photos are now written so only the laptop's own user can read them. Files from before are closed when this version starts.
+- **Stays on https.** Over https, browsers are told to keep using https for Split it.
+
 ## v2.4.1 · December 3, 2026
 
 **Your AI assistant can do more.** Muse, Claude or any connected assistant can now handle part payments, bills and chores. Split it also gets its new icon, and the typing fields look right again.
