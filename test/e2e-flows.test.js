@@ -219,7 +219,7 @@ test('a household goes through the app together and every phone agrees', { skip:
     const m = await phone(null); await m.goto(link); await m.waitForSelector('#n');
     assert.strictEqual(await m.inputValue('#n'), 'Mohit', 'the join page fills in his name');
     await m.fill('#pw', PW); await m.click('#go'); await m.click('text=Get started'); m.who = 'Mohit';
-    await until(m, /Olivia has history for you/, 'the history waiting for him');
+    await until(m, /Olivia has history for you/, 'the history waiting for him', 20000);   // a brand-new account's first load, slow when every test file runs at once
     await m.click('[data-claim-open]'); await m.click('button:has-text("Yes, that’s me")');
     await toastSaid(m, /It’s all yours now/);
     assert.strictEqual(await m.locator('.party').count(), 0, 'no “PAID!” celebration: nobody paid anything');
@@ -245,7 +245,9 @@ test('a household goes through the app together and every phone agrees', { skip:
 
     // ---------- nothing overflows a phone screen ----------
     for (const p of [o, a]) { await group(p);
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${p.who}'s group page fits the screen`); }
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${p.who}'s group page fits the screen`);
+      // a phone that once saw the page wider than itself stays zoomed out (innerWidth grows with it), so compare with the real 390 too
+      assert.deepStrictEqual(await p.evaluate(() => [innerWidth, Math.round(visualViewport.scale * 100)]), [390, 100], `${p.who}'s phone was never pushed wider or zoomed`); }
     assert.deepStrictEqual(errors, [], 'the page threw errors');
   } finally {
     if (browser) await browser.close().catch(() => {});

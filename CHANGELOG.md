@@ -12,6 +12,9 @@
 ### Fixed
 - Amount boxes (part payments, settle up, add expense, bills) showed a second blue outline inside the field when you tapped in, and it cut through the "$". Now the field's own edge turns blue, with a soft glow, and nothing else.
 - The same double outline is gone from quick add, search and every other text field.
+- On some phones a group page could end up a little wider than the screen, so everything after it looked slightly zoomed in and cut off at the right edge. The page now always stays the width of the screen.
+- In a group, "Calendar" and "Add bill" ran together as one phrase. They have room between them now.
+- The eight colours in your profile fit on one row on a phone.
 
 ## v2.4.0 · December 3, 2026
 

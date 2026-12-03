@@ -42,6 +42,8 @@
 *,*::before,*::after{box-sizing:inherit}
 [hidden]{display:none!important}
 html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none}
+/* nothing that slides or pops past the edge (a toast, a coin, a sheet) may make the page wider than the screen: a phone would zoom out and stay that way */
+@supports (overflow-x:clip){html,body{overflow-x:clip}}
 html::-webkit-scrollbar,body::-webkit-scrollbar,.sheet::-webkit-scrollbar{display:none;width:0;height:0}
 body,.sheet{scrollbar-width:none;-ms-overflow-style:none}
 .pick{width:22px;height:22px;accent-color:var(--accent);flex:none}
@@ -97,6 +99,7 @@ button{cursor:pointer}
 .sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:28px 2px 10px}
 .sec-h h2{font-size:1.12rem;font-weight:800;margin:0;letter-spacing:-.01em}
 .sec-h .side{color:var(--muted);font-size:.85rem;text-align:right}
+.sec-h .links{display:inline-flex;align-items:center;gap:16px}
 .link{background:none;border:none;color:var(--accent);font-weight:600;padding:6px 2px;white-space:nowrap}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .empty{background:var(--surface);border:1.5px dashed var(--line);border-radius:20px;padding:22px 18px;color:var(--muted);text-align:center}
@@ -809,7 +812,8 @@ html:not(#_) .seg button{color:var(--ink-muted);font-weight:600}
 html:not(#_) .seg button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink);box-shadow:none;border-radius:10px}
 html:not(#_) .qbtn{border:0;border-radius:999px;background:var(--surface-200);color:var(--ink)}
 html:not(#_) .qbtn.go{background:var(--glow);color:var(--on-glow)}
-html:not(#_) .colors button{border:2px solid var(--line)}
+html:not(#_) .colors{gap:8px}
+html:not(#_) .colors button{width:36px;height:36px;border:2px solid var(--line)}
 html:not(#_) .colors button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface-000),0 0 0 6px var(--glow)}
 html:not(#_) .guidebtn[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}
 
@@ -2412,7 +2416,7 @@ function viewGroup(gid){
   if(!bl.length && !ch.length){
     h += `<p class="note" style="margin-top:18px">No bills or chores yet. ${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}" style="padding:0">Add a bill</button> that posts itself, or <button class="link" id="gChore" data-gid="${esc(gid)}" style="padding:0">a chore</button> that rotates.`:''}</p>`;
   } else {
-    h += `<div class="sec-h"><h2>Bills</h2><span>${bl.length?`<button class="link" id="gCal" data-gid="${esc(gid)}">Calendar</button>`:''}${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}">Add bill</button>`:''}</span></div>`;
+    h += `<div class="sec-h"><h2>Bills</h2><span class="links">${bl.length?`<button class="link" id="gCal" data-gid="${esc(gid)}">Calendar</button>`:''}${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}">Add bill</button>`:''}</span></div>`;
     h += bl.length ? `<div class="card">${bl.slice().sort((a,b)=>(a.paused-b.paused)||(nextDue(a).date-nextDue(b).date)).map(r => { const d = nextDue(r), share = billShareOf(r, myUid);
         return `<button class="row billrow" data-bill="${esc(r._id)}">${r.paused?`<span class="ic">${catIcon(r.category)}</span>`:`<span class="date" aria-label="Due ${esc(d.date.toLocaleDateString('en-CA',{month:'long',day:'numeric'}))}"><b>${d.date.getDate()}</b><i>${d.date.toLocaleDateString('en-CA',{month:'short'}).replace('.','')}</i></span>`}<div class="body"><div class="t">${esc(r.title)}${!r.paused&&d.days<=5?` <span class="pill soon">${dueText(d)}</span>`:''}</div>
           <div class="m">${r.paused?'Paused':`${r.every==='week'?'Weekly':r.every==='year'?'Yearly':'Monthly'} · ${esc(r.paidBy===myUid?'you pay':firstName(r.paidBy)+' pays')}`}</div></div>
