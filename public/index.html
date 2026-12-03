@@ -888,6 +888,13 @@ html:not(#_) .toggle input[type=checkbox]::after{content:"";position:absolute;to
 html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow)}
 html:not(#_) .toggle input[type=checkbox]:checked::after{transform:translateX(20px)}
 html:not(#_) .toggle input[type=checkbox]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* v2.4.1: one focus ring per field. The field's own border turns blue; the input inside a wrapped field gets no second outline. */
+html:not(#_) :is(.amount-wrap,.quick,.search) :is(input,select):is(:focus,:focus-visible){outline:none!important;box-shadow:none!important}
+html:not(#_) :is(.amount-wrap,.quick,.search) input{border:0!important;background:transparent!important;box-shadow:none!important}
+html:not(#_) :is(.in,.sel,.raterow input,.srow input[type=number]):is(:focus,:focus-visible){outline:none!important}
+html:not(#_) :is(.amount-wrap:focus-within,.quick:focus-within,.search:focus-within,.in:focus,.sel:focus,.raterow input:focus,.srow input[type=number]:focus){border-color:var(--focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)!important}
+html:not(#_) .srow .amount-wrap:focus-within input{box-shadow:none!important}
 </style>
 </head>
 <body>

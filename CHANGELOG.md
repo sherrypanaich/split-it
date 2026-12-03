@@ -1,5 +1,13 @@
 # What's new in Split it
 
+## v2.4.1 · Draft, not released yet
+
+**Cleaner typing fields.** A small fix to the new look.
+
+### Fixed
+- Amount boxes (part payments, settle up, add expense, bills) showed a second blue outline inside the field when you tapped in, and it cut through the "$". Now the field's own edge turns blue, with a soft glow, and nothing else.
+- The same double outline is gone from quick add, search and every other text field.
+
 ## v2.4.0 · December 3, 2026
 
 **A new look, and part payments.** Split it now wears the Split iT design from the Home iT family, and you can record "he paid me $100" without settling the whole balance.
