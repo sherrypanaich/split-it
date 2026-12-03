@@ -9,6 +9,7 @@
 - "What needs me": an assistant can list payments to confirm, bills waiting for an amount, and chores that are your turn.
 - New app icon from the Home iT family logos: the family house cut in two, one half lit amber. It shows on your home screen, in the browser tab and in notifications. (Already installed? Remove Split it from your home screen and add it again to see it.)
 - Assistants can confirm a payment you got, type in a bill's amount when it arrives (split the way the bill is set up), add a chore, list chores, and mark one done (the turn passes on, like the Done button).
+- "Export this month only" in a group's settings, next to "Export to a spreadsheet": the same spreadsheet with just this month's expenses and payments.
 
 ### Fixed
 - Amount boxes (part payments, settle up, add expense, bills) showed a second blue outline inside the field when you tapped in, and it cut through the "$". Now the field's own edge turns blue, with a soft glow, and nothing else.

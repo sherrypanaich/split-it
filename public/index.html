@@ -2663,7 +2663,7 @@ function openGroupEditor(gid){
         <div class="amount-wrap" style="max-width:9em"><input id="gfee" inputmode="decimal" value="${esc(String(g.cardFee ?? 2.5))}" aria-describedby="gfeeN"><span>%</span></div>
         <p class="note" id="gfeeN">Cards charge about 2.5% on top of the bank rate, so whoever paid by card gets it back. Use 0 if you pay cash or have a card with no fee.</p></div>
       <label class="toggle"><input type="checkbox" id="arch" ${g.archived?'checked':''}><span><b>Archive this group</b><small>Hides it from Home. Balances still count.</small></span></label>
-      ${downloads?`<button class="btn block" id="gx" style="margin-top:12px">Export to a spreadsheet</button>`:''}
+      ${downloads?`<button class="btn block" id="gx" style="margin-top:12px">Export to a spreadsheet</button><button class="btn block" id="gxm" style="margin-top:8px">Export this month only</button>`:''}
       <button class="btn block" id="gImport" style="margin-top:8px">Import from Splitwise (CSV)</button>
       <button class="btn block" id="gSummary" style="margin-top:8px">Trip or month summary</button>`:''}
     <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">${isNew?'Create group':'Save'}</button></div>`, sh => {
@@ -2685,6 +2685,7 @@ function openGroupEditor(gid){
     sh.querySelectorAll('[data-simp]').forEach(b => b.onclick = () => sh.querySelectorAll('[data-simp]').forEach(x=>x.setAttribute('aria-pressed', x===b)));
     const gcur = sh.querySelector('#gcur'); if(gcur) gcur.onchange = () => { sh.querySelector('#gfeeBox').hidden = gcur.value===HOME; };
     const gx = sh.querySelector('#gx'); if(gx) gx.onclick = () => exportCsv(gid);
+    const gxm = sh.querySelector('#gxm'); if(gxm) gxm.onclick = () => exportCsv(gid, today().slice(0,7));
     const gi = sh.querySelector('#gImport'); if(gi) gi.onclick = () => openImport(gid);
     const gsum = sh.querySelector('#gSummary'); if(gsum) gsum.onclick = () => openSummary(gid);
     sh.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { sh.querySelectorAll('[data-ds]').forEach(x=>x.setAttribute('aria-pressed', x===b)); sh.querySelector('#dsBox').hidden = b.dataset.ds!=='shares'; });
@@ -3902,15 +3903,15 @@ function csvCell(v){
   if(/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t;
   return '"' + t.replace(/"/g,'""') + '"';
 }
-async function exportCsv(gid){
+async function exportCsv(gid, ym){   // ym like 2026-12: only that month
   const q = csvCell, ms = groupMembers(gid).map(m=>m.id);
   const rows = [['Date','Type','Description','Category','Amount','Paid by', ...ms.map(id=>nameOf(id)+' share'),'Note','Status'].map(q).join(',')];
-  groupEntries(gid).slice().sort((a,b)=>byDate(b,a)).forEach(e => {
+  groupEntries(gid).filter(e => !ym || String(e.date||'').slice(0,7) === ym).sort((a,b)=>byDate(b,a)).forEach(e => {
     const status = e.deletedAt?'Deleted':e.status==='needs_amount'?'Needs amount':e.confirmed===false?'Not confirmed':'';
     if(e.kind==='payment') rows.push([e.date,'Settle-up',`${nameOf(e.from)} paid ${nameOf(e.to)}`,'',(e.amount/100).toFixed(2),nameOf(e.from),...ms.map(()=>''),'',status].map(q).join(','));
     else rows.push([e.date,e.recurringId?'Monthly bill':'Expense',e.title,catOf(e.category)[2],(e.amount/100).toFixed(2),nameOf(e.paidBy),...ms.map(id=>e.split?.[id]?(e.split[id]/100).toFixed(2):''),e.note||'',status].map(q).join(','));
   });
-  try{ await downloads.save({filename:(S.groups[gid].name||'group').replace(/[^\w\- ]/g,'')+' '+today()+'.csv', data:rows.join('\n')}); }
+  try{ await downloads.save({filename:(S.groups[gid].name||'group').replace(/[^\w\- ]/g,'')+' '+(ym||today())+'.csv', data:rows.join('\n')}); }
   catch(e){ if(!['cancelled','declined','dismissed'].includes(e?.code)) toast('Couldn’t export right now'); }
 }
 

@@ -243,6 +243,15 @@ test('a household goes through the app together and every phone agrees', { skip:
     await a.waitForSelector('#tabs:not([hidden])', { timeout: 15000 });
     await agree([o, a], GID, uids);
 
+    // ---------- this month's spreadsheet ----------
+    await group(o); await o.click('#gSettings'); await o.waitForSelector('#gxm');
+    const [dl] = await Promise.all([o.waitForEvent('download'), o.click('#gxm')]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8').split('\n'), ym = await o.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
+    assert.match(dl.suggestedFilename(), new RegExp(ym + '\\.csv$'), 'the file is named after the month');
+    assert.match(csv[0], /^"?Date"?,"?Type"?,/, 'it has the spreadsheet headings');
+    assert.ok(csv.length > 5 && csv.slice(1).every(r => r.replace(/^"/, '').startsWith(ym)), 'every row is from this month');
+    await closeSheets(o);
+
     // ---------- nothing overflows a phone screen ----------
     for (const p of [o, a]) { await group(p);
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${p.who}'s group page fits the screen`);
