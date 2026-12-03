@@ -2,9 +2,10 @@
 
 ## v2.4.0 · Draft, not released yet
 
-**Part payments, one tap away.** Record "he paid me $100" without settling the whole balance.
+**A new look, and part payments.** Split it now wears the Split iT design from the Home iT family, and you can record "he paid me $100" without settling the whole balance.
 
 ### New
+- **New design.** Warm Day and Night themes (they follow your phone, or pick one under Look in your profile), Bricolage Grotesque and DM Sans type, calm cards with hairline edges, a floating tab bar with a round add button, and one-colour icons. Amber now only marks what changes a balance: Add expense, Settle up, I got this. Money coming to you is blue and money you owe is rose. The sign-in and join pages match.
 - "Ben paid me some" (or "I paid Ben some") button on a friend's page. It opens straight to an empty amount, so you just type what was paid.
 - "All of it", "Half" and "Some of it" choices above the amount whenever you settle up, in a friend's page or a group.
 - "Only part" button on every Settle up row in a group, next to "I paid this" or "I got this".

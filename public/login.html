@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#F5F1E8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#121019" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3ede4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
 <title>Split it</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,7 +14,7 @@
 <meta name="application-name" content="Split it">
 <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F5F1E8;--surface:#fff;--ink:#14112A;--edge:#14112A;--pop:#14112A;--muted:#5D5870;--hl:#FFD23F;--owe:#E0243C;--ok:#0E8A4F;--dot:rgba(20,17,42,.07)}
 @media (prefers-color-scheme:dark){:root{--bg:#121019;--surface:#1D1A2A;--ink:#F1EEFF;--edge:#9C94C8;--pop:#5B5391;--muted:#ADA7C6;--owe:#FF6B7D;--ok:#4FD39A;--dot:rgba(241,238,255,.10)}}
@@ -40,6 +40,22 @@ button:disabled{opacity:.6;cursor:default}
 [hidden]{display:none!important}
 .cast{display:flex;justify-content:center;gap:8px;align-items:flex-end;margin:-54px 0 6px;pointer-events:none}.cast img{height:96px;width:auto;filter:drop-shadow(3px 4px 0 rgba(20,17,42,.25))}.cast img.b{height:104px}
 @media (max-height:640px){.cast{display:none}}
+/* Split iT design (v2.4.0) */
+:root{--bg:#f3ede4;--surface:#fffdf9;--well:#e8dfd2;--line:#d8cdbd;--edge:#857866;--ink:#201a13;--muted:#5f5547;--hl:#f7a823;--on-hl:#2a1a02;--link:#8a5200;--owe:#b3213d;--ok:#0e5c8c;--focus:#0e5c8c;--halo:0 8px 22px rgba(190,120,10,.30);--lift:0 12px 30px rgba(70,50,20,.16)}
+@media (prefers-color-scheme:dark){:root{--bg:#12100e;--surface:#1c1916;--well:#2a2521;--line:#3a332c;--edge:#8a7e71;--ink:#f6f0e7;--muted:#b8ada0;--hl:#ffb545;--on-hl:#2a1a02;--link:#ffb545;--owe:#ff8f9d;--ok:#8fd0fa;--focus:#8fd0fa;--halo:0 10px 36px rgba(255,181,69,.28);--lift:0 16px 40px rgba(0,0,0,.55)}}
+body{background:var(--bg);background-image:none;font-family:"DM Sans",system-ui,-apple-system,sans-serif;font-size:17px}
+main{border:1px solid var(--line);border-radius:24px;box-shadow:var(--lift);padding:24px}
+h1{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;font-size:32px;line-height:36px}
+label{color:var(--ink);font-size:14px}
+input{border:2px solid var(--edge);border-radius:16px;background:var(--bg);min-height:56px}
+input:focus{outline:3px solid var(--focus);outline-offset:3px}
+button,.btn{min-height:56px;border:0;border-radius:16px;background:var(--hl);color:var(--on-hl);box-shadow:var(--halo);font-weight:600;font-size:17px}
+button:active:not(:disabled),.btn:active{transform:scale(.98);box-shadow:var(--halo)}
+.btn.alt,button.alt{background:transparent;color:var(--ink);border:2px solid var(--edge);box-shadow:none}
+.links a,a.link{color:var(--link);text-decoration:none}
+.or::before,.or::after{background:var(--line);opacity:1}
+.msg{background:var(--well)}
+.cast img{filter:none}
 </style>
 </head>
 <body>
