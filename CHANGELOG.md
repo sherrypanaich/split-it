@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.4.1 · Draft, not released yet
+## v2.4.1 · December 3, 2026
 
 **Your AI assistant can do more.** Muse, Claude or any connected assistant can now handle part payments, bills and chores. Split it also gets its new icon, and the typing fields look right again.
 
