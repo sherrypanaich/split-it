@@ -1,5 +1,23 @@
 # What's new in Split it
 
+## v2.4.2 · Draft
+
+**Add expense checks your split again, and a waiting payment can't be recorded twice.** A round of fixes from a deep bug hunt through the money maths, settling up, the assistant tools and phone layouts.
+
+### Fixed
+- Add expense had stopped checking the split before saving (since v2.2.0). Save stayed on with nobody picked, with exact amounts or percentages that didn't add up, with a second payer not chosen, and with another currency but no exchange rate, which saved the expense as $0.00. The message under the split is back, and Save waits until it all adds up. If you have an expense in another currency that shows $0.00, open it, type the rate and save.
+- Settle up on a friend's page: un-ticking a group can turn round who pays whom, but the sheet still said "Ben pays you" while it recorded you paying Ben. The names, the arrow and the "still owed" line now follow what's ticked.
+- After "I paid this", the row kept offering "I paid this" for the full amount while the payment waited to be confirmed, so the same money was easy to record twice. A row that's fully waiting now says so and has no buttons, and one that's partly waiting offers only what's left. The person being paid is pointed to "Needs you" to confirm it, not offered "I got this" on top. Settle up on a friend's page leaves out what's already waiting, too.
+- A payment to someone whose account was removed waited forever for a yes that couldn't come. It now counts when it's recorded, and one that was already stuck has a "Count it" button on its page. A person the owner removed shows as "Former member", not "Someone".
+- The "HST 13%" and tip buttons could come out a cent low: 13% of $10.50 gave $1.36, and now gives $1.37.
+- Importing from Splitwise: with a name set to Skip, that person's share could land on whoever came first in the file, and a row that two people paid lost the second payer's credit. Now everyone owes exactly what Splitwise says, the payer keeps the rest, and a second payer gets a line of their own.
+- Settling up across several groups at once: if one of the payments didn't save, the ones after it are no longer recorded on top of the gap, and the message says how many were saved.
+- Assistants: with two months of the same bill waiting for an amount, "the hydro bill is $81" failed with "more than one bill matches" unless the name was typed exactly. It fills the older month first, like the app. If a bill with that name is waiting in two groups, it asks which group and doesn't guess.
+- Assistants: a chore marked done moved to a date one day early on a laptop set far ahead of UTC (New Zealand in summer, for one).
+
+### Security
+- Only the person who was paid can make a payment count. A hand-made request could step around that by changing who a counted payment was to or from, or by turning an expense into a payment. The server now treats each of those as a new payment that needs the recipient's yes.
+
 ## v2.4.1 · December 3, 2026
 
 **Your AI assistant can do more.** Muse, Claude or any connected assistant can now handle part payments, bills and chores. Split it also gets its new icon, and the typing fields look right again.
