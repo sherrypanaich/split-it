@@ -325,6 +325,17 @@ The guide characters in `public/art/` and `docs/images/` are not covered by the 
 
 Adding art? Run `node scripts/strip-image-metadata.mjs` before committing images; the tests fail if an image carries metadata.
 
+## Your other apps: Budget it and Home it
+
+Split it, [Budget it](https://github.com/sherrypanaich/Budget-it) and [Home it](https://github.com/sherrypanaich/Home-it) are made to run side by side on one computer. Tell Split it where the other two are in `split-it.env` and a "Your apps" button shows up on the home screen:
+
+```
+BUDGET_IT_URL=http://localhost:8090
+HOME_IT_URL=http://localhost:8100
+```
+
+Home it's folder `all-apps/` has one command that starts, stops, updates and links all three (`apps start`, `apps link YOURNAME`). Linking makes a key for your other apps (`node server.js mcp-key YOURNAME --apps`), so Home it can show your balance and open Split it already signed in. Remove that key like any other, under AI assistants in your profile.
+
 ## Made with AI
 
 AI tools were used to help build this project, including its code and artwork.

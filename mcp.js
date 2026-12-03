@@ -89,6 +89,13 @@ module.exports = function makeMcp(h) {
     if (Date.now() - (rec.used || 0) > 3600e3) { rec.used = Date.now(); try { saveStore(); } catch {} }   // "last used", at most once an hour (a full disk mustn't stop the assistant reading)
     return rec.uid;
   }
+  // The person behind a linked-apps key (mcp-key NAME --apps), for the sign-in hand-over in links.js. Nothing else counts.
+  function appsKeyOwner(req) {
+    fresh();
+    const m = /^Bearer\s+(\S+)/i.exec(req.headers.authorization || ''), rec = m && store.tokens[sha(m[1])];
+    if (!rec || rec.kind !== 'key' || !rec.apps || (rec.exp && rec.exp < Date.now()) || !h.users().users[rec.uid] || idle(rec, lastUse())) return null;
+    return rec.uid;
+  }
   // Which assistant is calling (one per app that signed in, one per key), for the duplicate guard. Never shown.
   const callerOf = (req, url) => {
     const m = /^Bearer\s+(\S+)/i.exec(req.headers.authorization || ''), t = m ? m[1] : url.searchParams.get('key'), rec = t && store.tokens[sha(t)];
@@ -133,10 +140,15 @@ module.exports = function makeMcp(h) {
   function cli(cmd, name) {
     if (cmd !== 'mcp-key' && cmd !== 'mcp-revoke') return false;
     fresh();
+    // --apps: a key for your other apps (Home it, Budget it). It can also open Split it already signed in (links.js).
+    const forApps = cmd === 'mcp-key' && /(^|\s)--apps(\s|$)/.test(name || '');
+    name = String(name || '').replace(/(^|\s)--apps(?=\s|$)/g, ' ').trim();
     const found = h.findUser(name || '');
     if (!found) { if (name) console.log(`No user called ${name}.`); else console.log(`Usage: node server.js ${cmd} NAME`); return true; }
     if (cmd === 'mcp-key') {
-      const k = issue(found[0], 'key', 'key', 0); saveStore();
+      // one key for your other apps at a time: a new one (apps link again) replaces the last
+      if (forApps) for (const [k, t] of Object.entries(store.tokens)) if (t.uid === found[0] && t.apps) delete store.tokens[k];
+      const k = issue(found[0], 'key', 'key', 0, forApps ? { apps: true, label: 'Your other apps' } : {}); saveStore();
       console.log(`Key for ${found[1].name} (shown once, keep it private):\n\n  ${k}\n\nIt acts as ${found[1].name}. Remove it with: node server.js mcp-revoke ${found[1].name}`);
     } else {
       let n = 0; for (const [k, t] of Object.entries(store.tokens)) if (t.uid === found[0]) { delete store.tokens[k]; n++; }
@@ -695,6 +707,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
 
   return {
     cli, connected, revoke, mine, makeKey, removeMine, address: req => base(req) + '/mcp',
+    appsKeyOwner,
     // Returns true when it handled the request.
     async handle(req, res) {
       const url = new URL(req.url, 'http://x'), p = url.pathname;

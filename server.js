@@ -23,7 +23,7 @@ const net = require('net');
 const push = require('./push');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -1523,9 +1523,13 @@ function icsFor(uid) {
 // ---------- http ----------
 const gzOk = req => /\bgzip\b/.test(req?.headers?.['accept-encoding'] || '');
 const compressible = type => /json|text|javascript|xml|svg|calendar|manifest/.test(type);
+// Budget it and Home it, when they're set (SPLIT_IT_URL, BUDGET_IT_URL, HOME_IT_URL): the "Your apps" button (links.js)
+const links = require('./links')('split');
 const SECURITY = {
-  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://api.frankfurter.app https://api.frankfurter.dev; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://accounts.google.com"
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+  // Home it's bedroom screen may show Split it inside itself; nobody else may
+  ...(links.frameAncestors ? {} : { 'X-Frame-Options': 'SAMEORIGIN' }),
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://api.frankfurter.app https://api.frankfurter.dev; worker-src 'self' blob:; frame-ancestors 'self'" + (links.frameAncestors ? ' ' + links.frameAncestors : '') + "; base-uri 'self'; form-action 'self' https://accounts.google.com"
 };
 // One place that sends bytes: gzip when the phone accepts it, plus the security headers.
 function out(res, code, headers, body) {
@@ -1615,6 +1619,18 @@ async function handle(req, res) {
     if (!who) return send(res, 404, 'Not found', 'text/plain');
     return out(res, 200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=3600' }, icsFor(who[0]));
   }
+  // Opening Split it from Home it or Budget it already signed in (links.js). The other app holds a linked-apps key
+  // (mcp-key NAME --apps) and asks for a one-time address; that address signs this browser in once, within a minute.
+  if (p === '/api/handoff' && req.method === 'POST') {
+    const who = mcp.appsKeyOwner(req); if (!who) return send(res, 401, { error: 'That needs a linked-apps key.' });
+    return send(res, 200, { path: '/handoff?t=' + links.ticket(who) });
+  }
+  if (p === '/handoff' && req.method === 'GET') {
+    const who = links.redeem(url.searchParams.get('t'));
+    if (!who || !userOf(who)) { res.writeHead(302, { Location: uid ? '/' : '/login' }); return res.end(); }
+    if (who !== uid) accounts.startSession(req, res, who);
+    res.writeHead(302, { Location: '/' }); return res.end();
+  }
   if (p === '/login' && req.method === 'GET') return file(res, 'login.html');
   if (p === '/api/login' && req.method === 'POST') {
     const { name, password } = await readBody(req);
@@ -1648,6 +1664,13 @@ async function handle(req, res) {
 
   if (p === '/' || p === '/index.html') return file(res, 'index.html', null, 'private, no-cache');
   if (p === '/shim.js') return file(res, 'shim.js', null, 'private, no-cache');
+  if (p === '/apps.js') return file(res, 'apps.js', null, 'private, no-cache');
+  // The "Your apps" button: where Budget it and Home it are, and opening one of them (links.js)
+  if (p === '/api/apps' && req.method === 'GET') return send(res, 200, links.view());
+  if (p === '/api/apps/open' && req.method === 'POST') {
+    const a = links.byId(String((await readBody(req)).id || '')); if (!a) return send(res, 404, { error: 'That app isn’t set up here.' });
+    return send(res, 200, { url: a.url });
+  }
   if (p === '/qr.js') return file(res, 'qr.js', null, 'private, max-age=86400');
   if (await claims(req, res, url, uid)) return;   // taking over history logged before you joined (claims.js)
   // The receipt reader (Tesseract.js, its engine and the English data), shipped inside the app instead of loaded from a CDN.

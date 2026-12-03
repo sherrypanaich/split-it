@@ -1,5 +1,18 @@
 # What's new in Split it
 
+## v2.3.0 · December 3, 2026
+
+**Your apps, linked.** Split it, Budget it and Home it now know about each other and run together on one computer.
+
+### New
+- "Your apps" button on the home screen, next to your profile: opens Budget it or Home it. It shows up once their addresses are set (BUDGET_IT_URL, HOME_IT_URL in split-it.env) and stays hidden otherwise.
+- Opens already signed in: Home it and Budget it can open Split it as you, without the sign-in page, when they hold a key for your other apps (`node server.js mcp-key NAME --apps`, made for you by `apps link NAME` in Home it's all-apps folder). The address they use works once, within a minute.
+- Home it's bedroom screen can show Split it inside itself, with a Back button.
+
+### Security
+- A key for your other apps is the only kind that can open a signed-in page. Keys for AI assistants and assistant sign-ins can't. Remove it like any other key, under AI assistants in your profile.
+- Only the apps you list may show Split it inside them. With none listed, nothing else can, as before.
+
 ## v2.2.0 · November 11, 2026
 
 **Safe to host, and easier to live with.** The server now checks the money on every save, every change leaves a trail, nothing you do offline is lost without a word, sign-in gets a second step, and backups leave the laptop locked.
