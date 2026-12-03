@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.3.0 · Draft
+## v2.3.0 · December 3, 2026
 
 **Your apps, linked.** Split it, Budget it and Home it now know about each other and run together on one computer.
 

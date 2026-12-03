@@ -2107,10 +2107,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.2.0', lines:[
-  ['History on every expense', 'Open one to see who added it and who changed what. Each group has an Activity list, and deletes go to the bin with a note to everyone in it.'],
-  ['Nothing lost offline', 'If a change you made offline can’t be saved, Split it tells you which one, with a Redo button.'],
-  ['Bring old expenses along', 'Invite someone you’ve been tracking by name. When they join, they take over that history. Friends find you by your @tag.'] ] };
+const NEWS = { v:'2.3.0', lines:[
+  ['Your apps', 'The four squares next to your profile open Budget it and Home it, when they run alongside Split it.'],
+  ['Opens signed in', 'Home it and Budget it open Split it as you, with no sign-in page, once they’re linked.'],
+  ['On the bedroom screen', 'Home it can show Split it inside itself, with a Back button.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
