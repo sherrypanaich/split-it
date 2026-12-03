@@ -2,11 +2,12 @@
 
 ## v2.4.1 · Draft, not released yet
 
-**Your AI assistant can do more.** Muse, Claude or any connected assistant can now handle part payments, bills and chores, and the typing fields look right again.
+**Your AI assistant can do more.** Muse, Claude or any connected assistant can now handle part payments, bills and chores. Split it also gets its new icon, and the typing fields look right again.
 
 ### New
 - Assistants can record a payment someone made to you ("Ben paid me $100"), not only ones you made. It counts right away, and the reply says what's still owed.
 - "What needs me": an assistant can list payments to confirm, bills waiting for an amount, and chores that are your turn.
+- New app icon from the Home iT family logos: the family house cut in two, one half lit amber. It shows on your home screen, in the browser tab and in notifications. (Already installed? Remove Split it from your home screen and add it again to see it.)
 - Assistants can confirm a payment you got, type in a bill's amount when it arrives (split the way the bill is set up), add a chore, list chores, and mark one done (the turn passes on, like the Done button).
 
 ### Fixed

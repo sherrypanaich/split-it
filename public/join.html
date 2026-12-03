@@ -36,17 +36,19 @@ form{border:1px solid var(--line);border-radius:24px;box-shadow:var(--lift);padd
 h1{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;font-size:32px;line-height:36px}
 label{color:var(--ink);font-size:14px}
 input{border:2px solid var(--edge);border-radius:16px;background:var(--bg);min-height:56px}
-input:focus{outline:3px solid var(--focus);outline-offset:3px}
+input:focus{outline:none;border-color:var(--focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)}
 button,.btn{min-height:56px;border:0;border-radius:16px;background:var(--hl);color:var(--on-hl);box-shadow:var(--halo);font-weight:600;font-size:17px}
 button:active:not(:disabled),.btn:active{transform:scale(.98);box-shadow:var(--halo)}
 .btn.alt,button.alt{background:transparent;color:var(--ink);border:2px solid var(--edge);box-shadow:none}
 .links a,a.link{color:var(--link);text-decoration:none}
 .or::before,.or::after{background:var(--line);opacity:1}
 .msg{background:var(--well)}
+.appmark{display:block;margin:0 0 14px;border-radius:12px}
 </style>
 </head>
 <body>
 <form id="f">
+  <svg class="appmark" width="44" height="44" aria-hidden="true" viewBox="0 0 120 120"><g transform="translate(0 0) scale(1)"><defs><linearGradient id="tgJ" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26211c"></stop><stop offset="1" stop-color="#151210"></stop></linearGradient><radialGradient id="glJ" cx="0.35" cy="0.5333333333333333" r="0.62"><stop offset="0" stop-color="#ffb545" stop-opacity="0.34"></stop><stop offset="0.55" stop-color="#ffb545" stop-opacity="0.08"></stop><stop offset="1" stop-color="#ffb545" stop-opacity="0"></stop></radialGradient><clipPath id="tcJ"><rect width="120" height="120" rx="27"></rect></clipPath></defs><rect width="120" height="120" rx="27" fill="url(#tgJ)"></rect><rect width="120" height="120" fill="url(#glJ)" clip-path="url(#tcJ)"></rect><path d="M26 57.21A5 5 0 0 1 27.63 53.51L58.51 25.36A2.21 2.21 0 0 1 61.49 25.36L61.52 25.39A3.5 3.5 0 0 1 62.6 28.64L50.05 93.17A3.5 3.5 0 0 1 46.62 96L36 96A10 10 0 0 1 26 86Z" fill="#ffb545"></path><path d="M67.73 38.25A3.5 3.5 0 0 1 73.52 36.33L92.37 53.51A5 5 0 0 1 94 57.21L94 86A10 10 0 0 1 84 96L60.75 96A3.5 3.5 0 0 1 57.31 91.83Z" fill="#f6f0e7"></path></g></svg>
   <h1>Split it</h1>
   <p class="by">by Budget it</p>
   <p id="lead">Checking your invite…</p>
