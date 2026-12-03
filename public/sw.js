@@ -87,7 +87,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.pathname === '/shim.js') return e.respondWith(networkFirst(req, SHELL));
   if (url.pathname.startsWith('/api/photo/')) return e.respondWith(dataRead(req, url));   // receipts are personal: kept with the person's data
-  if (/^\/(art\/|vendor\/tesseract\/|icon|apple-touch-icon|manifest\.webmanifest)/.test(url.pathname)) return e.respondWith(staleWhileRevalidate(req, SHELL));
+  if (/^\/(vendor\/tesseract\/|icon|apple-touch-icon|manifest\.webmanifest)/.test(url.pathname)) return e.respondWith(staleWhileRevalidate(req, SHELL));
   if (READ_API.test(url.pathname + url.search)) return e.respondWith(dataRead(req, url));
 });
 

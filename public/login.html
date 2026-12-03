@@ -38,8 +38,6 @@ button:disabled{opacity:.6;cursor:default}
 .msg{color:var(--ink);background:color-mix(in srgb,var(--hl) 30%,transparent);border-radius:10px;padding:10px 12px;margin:0 0 14px}
 .by{margin:-8px 0 14px;font-weight:700;font-size:.8rem;letter-spacing:.05em;text-transform:uppercase;opacity:.6}
 [hidden]{display:none!important}
-.cast{display:flex;justify-content:center;gap:8px;align-items:flex-end;margin:-54px 0 6px;pointer-events:none}.cast img{height:96px;width:auto;filter:drop-shadow(3px 4px 0 rgba(20,17,42,.25))}.cast img.b{height:104px}
-@media (max-height:640px){.cast{display:none}}
 /* Split iT design (v2.4.0) */
 :root{--bg:#f3ede4;--surface:#fffdf9;--well:#e8dfd2;--line:#d8cdbd;--edge:#857866;--ink:#201a13;--muted:#5f5547;--hl:#f7a823;--on-hl:#2a1a02;--link:#8a5200;--owe:#b3213d;--ok:#0e5c8c;--focus:#0e5c8c;--halo:0 8px 22px rgba(190,120,10,.30);--lift:0 12px 30px rgba(70,50,20,.16)}
 @media (prefers-color-scheme:dark){:root{--bg:#12100e;--surface:#1c1916;--well:#2a2521;--line:#3a332c;--edge:#8a7e71;--ink:#f6f0e7;--muted:#b8ada0;--hl:#ffb545;--on-hl:#2a1a02;--link:#ffb545;--owe:#ff8f9d;--ok:#8fd0fa;--focus:#8fd0fa;--halo:0 10px 36px rgba(255,181,69,.28);--lift:0 16px 40px rgba(0,0,0,.55)}}
@@ -55,12 +53,10 @@ button:active:not(:disabled),.btn:active{transform:scale(.98);box-shadow:var(--h
 .links a,a.link{color:var(--link);text-decoration:none}
 .or::before,.or::after{background:var(--line);opacity:1}
 .msg{background:var(--well)}
-.cast img{filter:none}
 </style>
 </head>
 <body>
 <main>
-  <div class="cast" aria-hidden="true"><img src="/art/luffy-happy.webp" alt=""><img class="b" src="/art/hancock-calm.webp" alt=""></div>
   <h1>Split it</h1>
   <p class="by">by Budget it</p>
   <p class="msg" id="msg" role="status" hidden></p>

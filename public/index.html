@@ -896,7 +896,7 @@ html:not(#_) .cal .d.today{outline-color:var(--focus)}
 const LAPTOP = !!document.querySelector('script[src="/shim.js"]');
 const THEME_KEY = 'hs-theme';
 // While the data loads, your guide waits with you (whichever one you picked last time).
-try{ const lc = localStorage.getItem('hs-char'), ld = document.querySelector('#app .loader'); if(ld && /^[a-z]+$/.test(lc||'')) ld.insertAdjacentHTML('afterbegin', `<img class="loadart" src="art/${lc}-happy.webp" alt="" decoding="async">`); }catch(e){}
+try{ localStorage.removeItem('hs-char'); }catch(e){}
 const getTheme = () => { try{ return localStorage.getItem(THEME_KEY) || 'auto'; }catch(e){ return 'auto'; } };
 function applyTheme(t){ if(t==='light'||t==='dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 applyTheme(getTheme());
@@ -1196,66 +1196,22 @@ const ctxOf = e => { if(e.groupId) return {type:'group', id:e.groupId}; const o 
 const entryRef = e => e._priv ? privDoc().collection('entries').doc(e._id) : db.doc('expenses/'+e._id);
 
 
-/* ================= GUIDES: hand-made art, one image per mood =================
-   Add a guide: put four images in public/art/<id>-{happy,calm,worried,celebrate}.webp (transparent, about 250x320)
-   and add it to ART. The picker, moods and posters pick it up by themselves. Nothing here draws characters in code. */
-const ART = { luffy:{ id:'luffy', name:'Luffy' }, hancock:{ id:'hancock', name:'Hancock' } };
-const MOODS = ['happy','calm','worried','celebrate'];
-const artUrl = (id, mood) => `art/${id}-${mood}.webp`;
-const ART_IMG = Object.fromEntries(Object.keys(ART).map(id => [id, Object.fromEntries(MOODS.map(m => [m, artUrl(id, m)]))]));
-const artOf = (C, mood) => `<img class="art artimg m-${mood}" alt="" draggable="false" decoding="async" src="${ART_IMG[C.id][mood]||ART_IMG[C.id].happy}">`;
-// All four poses stacked, so a mood change crossfades instead of swapping.
-const artStack = (C, mood) => MOODS.map(m => `<img class="art artimg m-${m}${m===mood?' on':''}" alt="" draggable="false" decoding="async" src="${ART_IMG[C.id][m]}">`).join('');
-const guideOf = id => { const c = S.people[id]?.char; return ART[c] ? c : (c===null||c==='' ? null : Object.keys(ART)[hash(id||'x') % Object.keys(ART).length]); };
-const myChar = () => guideOf(myUid) || 'luffy';
-const INK = '#14112A';
-const P = pts => pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')+' Z';
-/* portrait of the viewer's own guide */
-function lulu(mood, cls, key){
-  const k = ART[key] ? key : myChar();
-  const face = MOODS.includes(mood) ? mood : 'calm';
-  const stack = (cls||'').split(' ').includes('hart');
-  return `<span class="fig art-${k} has-img ${cls||''}" data-mood="${face}" data-char="${k}"${stack?' role="button" tabindex="0" aria-label="Tips from your guide"':''}>${stack ? artStack(ART[k], face) : artOf(ART[k], face)}</span>`;
-}
-const BURST = (w,h,n,ri) => { let p = []; for(let i=0;i<n*2;i++){ const a = i/(n*2)*Math.PI*2, r = i%2 ? ri : 1; p.push([w/2+Math.cos(a)*w/2*r, h/2+Math.sin(a)*h/2*r]); } return P(p); };
+/* Guides (the character art) were taken out in v2.4.0 with the Split iT design. These two stay so older calls do nothing. */
+const guideOf = () => null;
+const lulu = () => '';
+// A payment saved: a short buzz and a toast. The full-screen party went with the guides.
 function celebrate(msg, full){
   if(full){ lsSet('hs-zero-day', today()); if(!lsGet('hs-zero-since')) lsSet('hs-zero-since', today()); }
-  buzz([30,40,60]);
-  if(reduceMotion){ toast(msg); return; }
-  const colors = ['#FF3B5C','#FFD23F','#3FA9F5','#8E5BFF','#11A3A0','#FF8A3D'];
-  const bits = Array.from({length:36},(_,i)=>`<i style="left:${50+Math.cos(i)*8}%;background:${colors[i%colors.length]};--dx:${Math.round((Math.random()-.5)*340)}px;--dy:${Math.round(-140-Math.random()*240)}px;--r:${Math.round(Math.random()*720)}deg;animation-delay:${(Math.random()*.15).toFixed(2)}s"></i>`).join('');
-  const el = document.createElement('div'); el.className = 'party'; el.setAttribute('role','status');
-  el.innerHTML = `<div class="confetti">${bits}</div><div class="party-card${full?' shake':''}"><svg class="burst" viewBox="0 0 300 300" aria-hidden="true"><path d="${BURST(300,300,18,.78)}" fill="#FFD23F" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>
-    <span class="coinhop" aria-hidden="true">$</span>${lulu('celebrate','huge')}<b class="sfx stamp">${full?'ALL SQUARE!':'PAID!'}</b><span class="msg">${esc(full ? voiceLine('celebrate') : msg)}</span></div>`;
-  el.onclick = () => el.remove();
-  document.body.appendChild(el); setTimeout(()=>el.classList.add('out'), 1900); setTimeout(()=>el.remove(), 2300);
-}
-function charPicker(selected){
-  return `<div class="guides">${Object.values(ART).map(g=>`<button class="guidebtn" data-char="${g.id}" aria-pressed="${g.id===selected}" aria-label="${g.name}"><span class="gart">${artOf(g,'happy','bust')}</span><b>${g.name}</b></button>`).join('')}
-    <button class="guidebtn none" data-char="" aria-pressed="${!selected}" aria-label="No guide"><span class="gart"><span>None</span></span><b>No guide</b></button></div>`;
+  buzz([30,40,60]); toast(msg);
 }
 const QHINT = 'Type it like a text: “groceries 54.20” or “pizza with Aman 30 yesterday”. You check it before it saves.';
-// Moods. Happy when things are about even (within $100 either way). Worried only when YOU owe more than that.
-// Calm (and a little smug) when you're owed a lot: that's their problem. Celebrate for the rest of the day you hit zero.
+// About even: within $100 either way.
 const EVEN_ENOUGH = 10000;
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
 const lsSet = (k, v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
 const zeroToday = () => lsGet('hs-zero-day') === today();
 const moodFor = v => { v = v||0; if(v===0 && zeroToday()) return 'celebrate'; if(v < -EVEN_ENOUGH) return 'worried'; if(v > EVEN_ENOUGH) return 'calm'; return 'happy'; };
-// Each guide talks in their own voice. Lines are picked by mood; facts come after.
-const VOICE = {
-  luffy: { greet:['Oi! Morning! What are we splitting today?','Yosh! Let’s see how the crew is doing.','Shishishi! You’re back!'],
-    happy:['Everyone’s about even. That’s how a crew should be!','Nice and fair. Meat for everyone!'],
-    calm:['They owe you a lot. Go get it! I’ll wait right here.','That’s a big pile owed to you. Collect it, captain.'],
-    worried:['Uh… you owe a lot. Settle up and we’ll feast after!','That’s a big one. Pay them back, then we eat!'],
-    celebrate:['ALL SQUARE! Yatta! Tonight we feast!','Nobody owes anybody! That’s the best kind of treasure!'] },
-  hancock: { greet:['You again. Fine, I suppose I can look at your numbers.','Hmph. Let’s make sure nobody is taking advantage of you.','Good day. Shall we see who owes whom?'],
-    happy:['Everything is in order. Naturally, since I’m watching.','Perfectly balanced. As it should be.'],
-    calm:['They owe you this much and still haven’t paid? How bold. Remind them.','Such a sum, still unpaid. Have them settle it at once.'],
-    worried:['You owe this much? Pay it quickly, before anyone notices.','This won’t do. Settle up and restore your dignity.'],
-    celebrate:['All square. Of course it is. You had me on your side.','Not a cent owed anywhere. Flawless.'] }
-};
-const voiceLine = (kind, key) => { const v = VOICE[key||myChar()] || VOICE.luffy, arr = v[kind] || v.happy; return arr[hash(today()+kind) % arr.length]; };
+const voiceLine = () => '';
 const buzz = p => { try{ if(navigator.vibrate && !reduceMotion) navigator.vibrate(p); }catch(e){} };
 
 
@@ -1375,7 +1331,7 @@ function milestone(){
   const n = Math.round((new Date(today()+'T12:00:00') - new Date(since+'T12:00:00'))/864e5);
   const hit = [100, 30, 7].find(m => n >= m && lsGet('hs-ms') !== since+':'+m && !(+String(lsGet('hs-ms')||'').split(':')[1] >= m && String(lsGet('hs-ms')).startsWith(since)));
   if(!hit) return; lsSet('hs-ms', since+':'+hit);
-  setTimeout(() => guideSay(`${hit} days with nobody owing anybody. Best house ever!`, 'react-up'), 1600);
+  setTimeout(() => toast(`${hit} days with nobody owing anybody.`), 1600);
 }
 function bigMoney(c){ const s = money(Math.abs(c)); const i = s.lastIndexOf('.'); return i<0 ? esc(s) : `${esc(s.slice(0,i))}<span class="cents">${esc(s.slice(i))}</span>`; }
 const amtClass = v => v>0?'pos':v<0?'neg':'mut';
@@ -1418,7 +1374,7 @@ function render(){
     if(netNow === 0){ if(lastNet != null && lastNet !== 0) lsSet('hs-zero-day', today()); if(!lsGet('hs-zero-since')) lsSet('hs-zero-since', today()); }
     else lsSet('hs-zero-since', null);
     milestone();
-    lastNet = netNow; lsSet('hs-char', myChar()); }
+    lastNet = netNow; }
   document.getElementById('addBtn').hidden = !canWrite;
   tabs.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===S.tab?'page':'false'));
   const keep = document.activeElement?.id; const qv = app.querySelector('#quickIn')?.value || '';
@@ -1447,7 +1403,7 @@ function updateBadge(){
   if(tab){ let d = tab.querySelector('.tdot'); if(n && !d){ d = document.createElement('span'); d.className = 'tdot'; tab.appendChild(d); }
     if(d){ d.hidden = !n; d.textContent = n > 9 ? '9+' : String(n); } tab.setAttribute('aria-label', n ? `Home, ${n} thing${n===1?'':'s'} need${n===1?'s':''} you` : 'Home'); }
   if(n === lastBadge) return;
-  if(lastBadge > 0 && n === 0 && S.tab === 'home' && !S.page) setTimeout(() => guideSay('All caught up. Nothing needs you right now!', 'react-up'), 400);
+  if(lastBadge > 0 && n === 0 && S.tab === 'home' && !S.page) setTimeout(() => toast('All caught up. Nothing needs you right now.'), 400);
   lastBadge = n;
   try{ if(navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(()=>{}); }catch(e){}
 }
@@ -1549,7 +1505,6 @@ function bind(){
   on('#catSel','onchange',el=>{ S.cat=el.value; render(); });
   on('#qMany','onclick',()=>openMany());
   on('#gCal','onclick',el=>openCalendar(el.dataset.gid));
-  on('.poster','onclick',el=>sharePoster(el.dataset.gid));
   on('#gJump','onclick',()=>document.getElementById('gexp')?.scrollIntoView({behavior:reduceMotion?'auto':'smooth'}));
   on('#budgetsBtn','onclick',el=>openGroupEditor(el.dataset.gid));
   on('#newGroup','onclick',()=>openGroupEditor(null));
@@ -1663,26 +1618,23 @@ const pageBar = (back, backLabel, title, right) => `<div class="top"><button cla
 /* ================= profile ================= */
 function freeColorIdx(){ const used = Object.values(S.people).map(p=>p.color); for(let i=0;i<COLORS.length;i++) if(!used.includes(i)) return i; return hash(myUid)%COLORS.length; }
 function renderProfileSetup(){
-  let color = freeColorIdx(), char = Object.keys(ART)[0];
-  app.innerHTML = `<section class="welcome"><div class="lineup">${lulu('happy','','luffy')}${lulu('happy','','hancock')}</div><p class="mut" style="margin:0;font-weight:600">Welcome to Split it</p><p class="big">Split anything with anyone</p>
+  let color = freeColorIdx();
+  app.innerHTML = `<section class="welcome"><p class="mut" style="margin:0;font-weight:600">Welcome to Split it</p><p class="big">Split anything with anyone</p>
     <p class="mut" style="margin:0">Housemates, trips, a dinner with a friend. ${LAPTOP?'Your sign-in':'Your Claude account'} is who you are here, so nobody else can add things as you.</p>
     ${canWrite?`<label class="f" for="nk">What should people call you? (optional)</label><input class="in" id="nk" placeholder="${esc(S.prof[myUid]?.name||'Your account name')}" maxlength="24" autocomplete="off">
-    <label class="f">Pick your guide</label>${charPicker(char)}
     <label class="f">Your colour</label><div class="colors">${COLORS.map((c,i)=>`<button data-col="${i}" style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===color}"></button>`).join('')}</div>
     <div style="margin-top:22px"><button class="btn primary block" id="start">Get started</button></div>`
     :`<div class="empty" style="margin-top:18px"><strong>You need edit access</strong>${LAPTOP?'Ask whoever runs Split it to give you access, then reopen it.':'Ask whoever shared this to make you an Editor in the Share menu, then reopen it.'}</div>`}</section>`;
   app.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { color = Number(b.dataset.col); app.querySelectorAll('[data-col]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-  app.querySelectorAll('[data-char]').forEach(b => b.onclick = () => { char = b.dataset.char; app.querySelectorAll('[data-char]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
   const st = app.querySelector('#start');
   if(st) st.onclick = async () => { st.disabled = true;
-    const ok = await write(()=>db.doc('people/'+myUid).set({nickname:app.querySelector('#nk').value.trim().slice(0,24)||null, color, char:char||null, joinedAt:Date.now()}));
+    const ok = await write(()=>db.doc('people/'+myUid).set({nickname:app.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, joinedAt:Date.now()}));
     if(!ok) st.disabled = false; };
 }
 function openProfile(){
-  const p = S.people[myUid]; let color = p.color||0, char = ART[p.char] ? p.char : (p.char===null||p.char==='' ? '' : myChar());
+  const p = S.people[myUid]; let color = p.color||0;
   openSheet(head('Your profile') + `<div class="pair">${av(myUid,'lg')}<div><div style="font-weight:600">${esc(nameOf(myUid))}</div><div class="note" style="margin:2px 0 0">${LAPTOP?`Signed in as ${esc(S.prof[myUid]?.name||'you')} · <a href="/api/logout" class="link" id="signOut" style="display:inline-block;padding:11px 4px;margin:-11px -4px">Sign out</a>`:'Signed in with your Claude account'}</div></div></div>
     <label class="f" for="nk">What people call you</label><input class="in" id="nk" maxlength="24" value="${esc(p.nickname||'')}" placeholder="${esc(S.prof[myUid]?.name||'Your account name')}">
-    <label class="f">Your guide</label>${charPicker(char)}
     <label class="f">Colour</label><div class="colors">${COLORS.map((c,i)=>`<button data-col="${i}" style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===color}"></button>`).join('')}</div>
     <label class="f" for="et">Interac e‑Transfer email or phone (optional)</label><input class="in" id="et" maxlength="80" value="${esc(p.etransfer||'')}" placeholder="you@email.com" autocomplete="email" inputmode="email">
     <p class="note">People who owe you get a button to copy this, so paying you takes seconds. Everyone using this page can see it.</p>
@@ -1704,8 +1656,7 @@ function openProfile(){
     drawPushBox(sh.querySelector('#pushBox')); drawAccount(sh.querySelector('#acctBox')); drawAssistants(sh.querySelector('#aiBox'));
     sh.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { const t = b.dataset.themePick; try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
       applyTheme(t); sh.querySelectorAll('[data-theme-pick]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-    sh.querySelectorAll('[data-char]').forEach(b => b.onclick = () => { char = b.dataset.char; sh.querySelectorAll('[data-char]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:char||null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked}))){ closeSheet(); toast('Saved'); } };
+    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked}))){ closeSheet(); toast('Saved'); } };
   });
 }
 
@@ -2422,7 +2373,6 @@ function viewGroup(gid){
       <p class="note">${simp?`${plan.length} transfer${plan.length>1?'s':''} clear${plan.length>1?'':'s'} the group.`:'Each person pays back exactly who covered them.'} Saw someone pay? Anyone in the group can record it, and the person who got the money confirms.</p>`;
   }
   h += waitingNote(e => e.groupId===gid);
-  h += wantedPoster(gid, plan);
   const bl = groupBills(gid), ch = groupChores(gid);
   if(!bl.length && !ch.length){
     h += `<p class="note" style="margin-top:18px">No bills or chores yet. ${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}" style="padding:0">Add a bill</button> that posts itself, or <button class="link" id="gChore" data-gid="${esc(gid)}" style="padding:0">a chore</button> that rotates.`:''}</p>`;
@@ -2445,36 +2395,6 @@ function biggestDebtor(gid, plan){
   const top = Object.entries(owed).sort((a,b)=>b[1]-a[1])[0];
   return top && top[1] >= 2000 ? { id: top[0], amount: top[1] } : null;
 }
-function wantedPoster(gid, plan){
-  const w = biggestDebtor(gid, plan); if(!w) return '';
-  const ch = S.people[w.id] ? guideOf(w.id) : null, g = S.groups[gid];
-  return `<button class="poster" data-gid="${esc(gid)}" aria-label="Share a wanted poster for ${esc(nameOf(w.id))}"><span class="pimg">${ch ? `<img src="${ART_IMG[ch].worried}" alt="" draggable="false">` : av(w.id,'lg',gid)}</span>
-    <span><p class="wanted">WANTED</p><p class="pname">${esc(nameOf(w.id))}${w.id===myUid?' (that’s you)':''}</p><p class="bounty">${money(w.amount)}</p><p class="psub">for unpaid ${esc(g.name)} bills. Tap to share.</p></span><span class="stampd">BOUNTY</span></button>`;
-}
-const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-async function sharePoster(gid){
-  const w = biggestDebtor(gid); if(!w) return;
-  const g = S.groups[gid], ch = S.people[w.id] ? guideOf(w.id) : null;
-  const c = document.createElement('canvas'); c.width = 720; c.height = 900; const x = c.getContext('2d');
-  x.fillStyle = '#F3E6C4'; x.fillRect(0,0,720,900);
-  x.strokeStyle = '#2B1D0E'; x.lineWidth = 10; x.strokeRect(20,20,680,860); x.lineWidth = 3; x.setLineDash([12,10]); x.strokeRect(44,44,632,812); x.setLineDash([]);
-  x.fillStyle = '#2B1D0E'; x.textAlign = 'center'; x.font = '800 92px "Dela Gothic One", "Bricolage Grotesque", sans-serif'; x.fillText('WANTED', 360, 150);
-  x.font = '700 30px "Bricolage Grotesque", sans-serif'; x.fillText('FOR UNPAID ' + g.name.toUpperCase().slice(0,22) + ' BILLS', 360, 200);
-  x.fillStyle = '#E8D7AC'; x.fillRect(110, 230, 500, 420); x.strokeStyle = '#2B1D0E'; x.lineWidth = 6; x.strokeRect(110, 230, 500, 420);
-  try{ if(ch){ const im = await loadImg(ART_IMG[ch].worried); const k = Math.min(500/im.width, 440/im.height); const wdt = im.width*k, hgt = im.height*k;
-      x.save(); x.beginPath(); x.rect(113,233,494,414); x.clip(); x.filter = 'sepia(.35) contrast(1.05)'; x.drawImage(im, 360-wdt/2, 655-hgt, wdt, hgt); x.restore(); } }catch(e){}
-  if(!ch){ x.fillStyle = colorOf(w.id); x.beginPath(); x.arc(360, 440, 130, 0, Math.PI*2); x.fill(); x.fillStyle = inkOn(colorOf(w.id)); x.font = '800 140px "Bricolage Grotesque", sans-serif'; x.fillText(nameOf(w.id).slice(0,1).toUpperCase(), 360, 490); }
-  x.fillStyle = '#2B1D0E'; x.font = '800 54px "Bricolage Grotesque", sans-serif'; x.fillText(nameOf(w.id).slice(0,24), 360, 730);
-  x.fillStyle = '#8B1E1E'; x.font = '800 72px "Dela Gothic One", "Bricolage Grotesque", sans-serif'; x.fillText('BOUNTY ' + money(w.amount), 360, 815);
-  x.fillStyle = '#2B1D0E'; x.font = '600 22px "Bricolage Grotesque", sans-serif'; x.fillText('Split it · by Budget it', 360, 860);
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], 'wanted.png', {type:'image/png'});
-  buzz(10);
-  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'WANTED', text:`${nameOf(w.id)} owes ${money(w.amount)} for ${g.name}`}); return; }catch(e){ if(e?.name==='AbortError') return; } }
-  if(downloads){ await downloads.save({filename:'wanted.png', data:blob, mimeType:'image/png'}); toast('Poster saved'); }
-  else { const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(()=>URL.revokeObjectURL(url), 60000); }
-}
-/* ================= budgets: optional monthly caps per category per group ================= */
 function budgetRows(gid){
   const g = S.groups[gid]; if(!g?.budgets) return [];
   const cur = ymOf(new Date()), spent = {};
@@ -3475,7 +3395,7 @@ function confirmPay(p, ctx, opts={}){
       if(await recordPayment(ctx, p.from, p.to, a, {date:sh.querySelector('#pd').value, note:sh.querySelector('#pnote').value})){ closeSheet();
         const left = a < p.amount ? ` ${youOr(p.from)} still owe${p.from===myUid?'':'s'} ${youOrLower(p.to)} ${money(p.amount-a)}.` : '';
         if(!mine) return toast((p.to!==myUid && !isGuest(p.to) ? `Saved. ${firstName(p.to)} gets asked to confirm.` : 'Payment saved.') + left);
-        a>=p.amount ? celebrate('Paid up! Yatta!', before === (p.from===myUid ? -p.amount : p.amount)) : toast(`Saved ${money(a)}.${left}`); } else ok.disabled = false; };
+        a>=p.amount ? celebrate('Paid up. You’re square with them.', before === (p.from===myUid ? -p.amount : p.amount)) : toast(`Saved ${money(a)}.${left}`); } else ok.disabled = false; };
   });
 }
 function openFriendSettle(fid, opts={}){
@@ -3512,7 +3432,7 @@ function openFriendSettle(fid, opts={}){
       const paid = toCents(pa.value), full = paid >= Math.abs(t), before = myTotals().net;
       closeSheet();
       if(!good) return toast('Some of it didn’t save. Check the balance');
-      full ? celebrate('All settled! Yatta!', Math.abs(before) === Math.abs(t))
+      full ? celebrate('All settled. You’re square.', Math.abs(before) === Math.abs(t))
         : toast(`Saved ${money(paid)}. ${sel.size===parts.length ? (total>0 ? `${firstName(fid)} still owes you ` : `You still owe ${firstName(fid)} `) + money(Math.abs(total)-paid) + '.' : 'The rest is still owed.'}`); };
   });
 }
@@ -4589,7 +4509,7 @@ async function boot(timer){
     // your payment just got confirmed: the guide cheers
     const pend = new Set(S.expensesRaw.filter(e => e.kind==='payment' && e.from===myUid && e.confirmed===false && !e.deletedAt).map(e=>e._id));
     if(S.pendMine){ const conf = [...S.pendMine].filter(id=>!pend.has(id)).map(id=>S.expensesRaw.find(e=>e._id===id)).filter(e=>e && e.confirmed===true && !e.deletedAt);
-      if(conf.length) setTimeout(() => guideSay(`${firstName(conf[0].to)} confirmed your ${money(conf[0].amount)}. Paid and done!`, 'react-up'), 500); }
+      if(conf.length) setTimeout(() => toast(`${firstName(conf[0].to)} confirmed your ${money(conf[0].amount)}. Paid and done.`), 500); }
     S.pendMine = pend;
     if(prev){ const fresh = docs.filter(d => !prev.has(d.id)).map(d => d.data()).filter(e => e && e.addedBy && e.addedBy!==myUid && e.kind==='expense' && !e.deletedAt && !e.recurringId && (e.people||[]).includes(myUid) && Date.now()-(e.createdAt||0) < 120000);
       if(fresh.length){ const e = fresh[0]; setTimeout(() => guideSay(`${firstName(e.addedBy)} just added ${e.title}, ${money(e.amount)}.`, 'glance'), 500); } }
