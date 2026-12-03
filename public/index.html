@@ -1031,7 +1031,7 @@ const signed = c => (c>0?'+':c<0?'−':'')+money(Math.abs(c));
 let db = null, sample = null, downloads = null, user = null, myUid = null, isOwner = false, canWrite = true, canImages = false;
 // People and groups are kept in objects with no built-ins, so an id like "constructor" is never mistaken for a person.
 const bare = o => Object.assign(Object.create(null), o);
-const S = { people:bare({}), groups:bare({}), gmem:bare({}), expensesRaw:[], recurringRaw:[], privFriends:[], privEntries:[], prof:bare({}), favs:[], chores:[],
+const S = { people:bare({}), groups:bare({}), gmem:bare({}), expensesRaw:[], recurringRaw:[], privFriends:[], privEntries:[], prof:bare({}), favs:[], chores:[], toSplit:[],
   got:{people:false, groups:false, expenses:false, recurring:false, priv:false},
   tab:'home', page:null, filter:'all', q:'', who:'', cat:'', older:false, sheetUnsub:null, legacy:null };
 const app = document.getElementById('app'), layer = document.getElementById('layer');
@@ -1577,6 +1577,9 @@ function bind(){
   on('#favEdit','onclick',()=>openFavEditor());
   on('#gChore','onclick',el=>openChore(el.dataset.gid));
   on('[data-chore]','onclick',el=>openChore(null, el.dataset.chore));
+  on('[data-tosplit]','onclick',el=>splitFromInbox(el.dataset.tosplit));
+  on('[data-notshared]','onclick',async el=>{ const id = el.dataset.notshared, x = S.toSplit.find(t=>t.id===id); el.disabled = true;
+    if(await write(()=>privDoc().collection('inbox').doc(id).update({state:'removed', doneAt:Date.now()}))) toast('Kept as yours', {label:'Undo', fn:()=>write(()=>privDoc().collection('inbox').doc(id).update({state:'waiting', doneAt:null}))}); });
   on('[data-chore-done]','onclick',el=>{ el.disabled = true; el.closest('.row,.todo')?.classList.add('doneanim'); setTimeout(() => choreDone(el.dataset.choreDone), reduceMotion ? 0 : 420); });
   on('.hero .hart','onclick',el=>pokeGuide(el));
   on('.hero .hart','onkeydown',(el,e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pokeGuide(el); } });
@@ -2346,6 +2349,9 @@ function billPeriod(e){
 }
 function needsYou(gid){
   const out = [], groups = gid ? [S.groups[gid]] : myGroups();
+  if(!gid) for(const x of S.toSplit) out.push(`<div class="todo"><div class="line"><span class="ic">${icon('coin')}</span><div class="body"><div class="t">To split: ${esc(x.title||'A charge')}</div>
+      <div class="m">${x.currency&&x.currency!==HOME ? (x.amount/100).toFixed(2)+' '+esc(x.currency) : money(x.amount)} · ${esc(dayLabel(x.date))}${x.from?` · from ${esc(x.from)}`:''}. Share it with a friend or a group.</div></div></div>
+      <div class="acts"><button class="btn sm primary" data-tosplit="${esc(x.id)}">Split it</button><button class="btn sm" data-notshared="${esc(x.id)}">Not shared</button></div></div>`);
   for(const g of groups){
     if(!LAPTOP && g.createdBy===myUid) suggestedLinks(g.id).forEach(({p, a}) => out.push(`<div class="todo"><div class="line">${av(a)}<div class="body"><div class="t">${esc(nameOf(a))} is in ${esc(g.name)}</div>
       <div class="m">Are they “${esc(nameOf(p))}” who was added before they joined? Linking moves those expenses to their account.</div></div></div>
@@ -2965,6 +2971,12 @@ const CAT_WORDS = [['groceries',/grocer|costco|walmart|no ?frills|food ?basics|m
   ['travel',/flight|hotel|airbnb|motel|trip|airport|via rail/],['tickets',/ticket|concert|movie|cinema|show|game|event/],['gift',/gift|birthday|present/]];
 const guessCat = t => { t = (t||'').toLowerCase(); if(t.length<3) return null; const m = CAT_WORDS.find(([,r])=>r.test(t)); return m ? m[0] : null; };
 const MODES = [['equal','Equally'],['shares','Shares'],['pct','%'],['exact','Exact'],['items','Items']];
+// A "To split" item opens Add expense filled in, paid by you; saving it marks the item split and links the expense.
+function splitFromInbox(id){
+  const x = S.toSplit.find(t=>t.id===id); if(!x) return;
+  openExpense({inbox:id, prefill:{title:x.title||'', amount:x.amount, date:x.date||today(), cur:x.currency, note:x.note||'', paidBy:myUid}});
+}
+const markInboxSplit = (inboxId, expenseId, priv) => inboxId && write(()=>privDoc().collection('inbox').doc(inboxId).update({state:'split', expenseId, expensePath: priv ? `data/users/${myUid}/root/entries/${expenseId}` : 'expenses/'+expenseId, doneAt:Date.now()}), true);
 function openExpense(opts={}){
   if(!canWrite) return;
   const ex = opts.existing, bill = opts.bill, copyOf = opts.copyOf, src = ex || copyOf;
@@ -3278,6 +3290,7 @@ function openExpense(opts={}){
             photo: n===1 ? body.photo : null, people:[...new Set([by, ...Object.keys(sp)])], pair:{id, n, total:cad, other: n===1 ? id2 : id},
             ...(priv?{friendId:ctxIds(ctx)[0]}:{groupId:isGroup?ctx.id:null}), createdAt:Date.now()+n-1, addedBy:myUid});
           done = await write(() => writeAll(w => { w.set(ref, part(1, st.paidBy, cad-b, s1, a-f2)); w.set(ref2, part(2, st.paidBy2, b, s2, f2)); }, `Your expense ‘${body.title||'Expense'} ${money(cad)}’`));
+          if(done) markInboxSplit(opts.inbox, id, priv);
           if(done){ closeSheet(); buzz(10); toast('Added as two entries', {label:'Undo', fn:()=>write(()=>writeAll(w => { w.update(ref, {deletedAt:Date.now(), deletedBy:myUid}); w.update(ref2, {deletedAt:Date.now(), deletedBy:myUid}); }, 'Undoing the two entries'))});
             if(isGroup) write(()=>db.doc('groups/'+ctx.id).update({lastAt:Date.now()}), true); postDueBills(); } else $('#save').disabled = false;
           return;
@@ -3286,7 +3299,7 @@ function openExpense(opts={}){
           done = await write(() => ref.update({...body, status:null, editedAt:Date.now(), editedBy:myUid, ...(priv ? {history:hist} : {v:ex.v||0})})); msg='Changes saved';
           if(!done && lastStale){ closeSheet(); await reloadEntry(ex._id); setTimeout(()=>openDetail(ex._id), 300); return; } }
         else { done = await write(() => ref.set({kind:'expense', ...body, ...(priv?{friendId:ctxIds(ctx)[0]}:{groupId:isGroup?ctx.id:null}), createdAt:Date.now(), addedBy:myUid})); msg=st.refund?'Money in added':'Expense added';
-          if(done){ closeSheet(); buzz(10); toast(msg, {label:'Undo', fn:()=>write(()=>ref.update({deletedAt:Date.now(), deletedBy:myUid}))}); postDueBills(); return; } }
+          if(done){ markInboxSplit(opts.inbox, id, priv); closeSheet(); buzz(10); toast(msg, {label:'Undo', fn:()=>write(()=>ref.update({deletedAt:Date.now(), deletedBy:myUid}))}); postDueBills(); return; } }
         if(done && isGroup) write(()=>db.doc('groups/'+ctx.id).update({lastAt:Date.now()}), true);
       }
       if(done){ closeSheet(); buzz(10); toast(msg); postDueBills(); } else $('#save').disabled = false;
@@ -4607,6 +4620,8 @@ async function boot(timer){
   if(myUid){
     let gotF = false, gotE = false;
     privDoc().collection('friends').onSnapshot(s => { S.privFriends = s.docs.map(d=>({...d.data(), id:d.id})); gotF = true; S.got.priv = gotF && gotE; done(); }, () => { gotF = true; S.got.priv = gotF && gotE; done(); });
+    // "To split": charges sent over from Budget it (or an assistant), waiting to be shared with someone
+    privDoc().collection('inbox').onSnapshot(s => { S.toSplit = s.docs.map(d=>({...d.data(), id:d.id})).filter(x=>x.state==='waiting').sort((a,b)=>(b.date||'').localeCompare(a.date||'')); schedule(); }, () => {});
     privDoc().collection('favs').onSnapshot(s => { S.favs = s.docs.map(d=>({...d.data(), id:d.id})).sort((a,b)=>(b.at||0)-(a.at||0)); schedule(); }, () => {});
     privDoc().collection('entries').onSnapshot(s => { S.privEntries = s.docs.map(d => normEntry(d.data(), d.id, true)); gotE = true; S.got.priv = gotF && gotE; done(); }, () => { gotE = true; S.got.priv = gotF && gotE; done(); });
   } else S.got.priv = true;

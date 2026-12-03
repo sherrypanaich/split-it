@@ -1,5 +1,17 @@
 # What's new in Split it
 
+## v2.5.0 · December 3, 2026
+
+**Move a charge from Budget it to Split it, and split it later.** Something you paid that's really shared lands in a private "To split" list, and you divide it between friends or a group whenever you're ready.
+
+### New
+- "To split" on Home: charges you send over from Budget it (or that your assistant adds) wait here, with the date and amount. Only you see your list, and the Home badge counts them.
+- Tap "Split it" and Add expense opens already filled in (title, amount, date, paid by you). Pick the friends or group, save, and the charge leaves the list.
+- "Not shared" keeps a charge as yours and takes it off the list, with Undo.
+- Budget it hears back: once a charge is split it shows which group or friend it went to and your share. If you later delete that expense, the charge is back in "To split".
+- Assistants can list your "To split" charges, split one ("split the Costco charge with Maple St"), or mark one not shared. "What needs me" lists them too.
+- Assistants and Home it get bills, chores and "what needs me" as numbers too, next to the same sentences, so Home it's Inbox can show what's waiting here.
+
 ## v2.4.2 · December 3, 2026
 
 **Add expense checks your split again, and opening Split it from your other apps is safer.** A round of fixes from a full review, and a security update. Nothing looks different.
