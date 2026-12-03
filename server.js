@@ -23,7 +23,7 @@ const net = require('net');
 const push = require('./push');
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.3.0';
+const VERSION = '2.4.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -1590,7 +1590,7 @@ function file(res, name, type, cache) {
   }
   out(res, 200, h, f.data);
 }
-// Files anyone can fetch without signing in: what the phone needs to install the app, and the guide art for the sign-in pages.
+// Files anyone can fetch without signing in: what the phone needs to install the app.
 const PUBLIC_FILES = new Set(['/manifest.webmanifest', '/sw.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/offline.html']);
 const photoCount = new Map();   // uid|day -> uploads today
 

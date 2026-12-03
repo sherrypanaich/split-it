@@ -9,15 +9,15 @@
 <meta name="application-name" content="Split it">
 <meta name="home-currency" content="CAD">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#F5F1E8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#13111C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3ede4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
 <title>Split it</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,800&family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Dela+Gothic+One&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#EFEEF5; --surface:#FFFFFF; --surface2:#F5F4FA; --ink:#1B1830; --muted:#6B6782; --line:#E1DEEC;
@@ -727,6 +727,167 @@ nav.tabs .brand .word small{display:block;font-size:.62em;opacity:.7}
   .wrap.notabs{max-width:640px}
   .row:hover,.gcard:hover,.tile:hover{filter:brightness(.98)}
 }
+
+/* =====================================================================
+   SPLIT iT DESIGN (v2.4.0): Home iT's tokens, type and shapes.
+   Day follows a light phone, Night a dark one. The old names (--bg, --hl, --owed…) now point at the new tokens,
+   so every screen picks them up. Rules carry :not(#_) to win over the comic theme above.
+   ===================================================================== */
+:root:not(#_){
+  --surface-000:#f3ede4;--surface-100:#fffdf9;--surface-200:#e8dfd2;--line:#d8cdbd;--line-strong:#857866;--ink:#201a13;--ink-muted:#5f5547;
+  --glow:#f7a823;--on-glow:#2a1a02;--glow-ink:#8a5200;--glow-soft:#fbe6bd;--cool:#62b4ea;--on-cool:#06202f;--cool-ink:#0e5c8c;--cool-soft:#d9ecf9;
+  --alert:#f0637a;--on-alert:#3a0711;--alert-ink:#b3213d;--alert-soft:#fbdde2;--focus:#0e5c8c;
+  --shadow-halo:0 8px 22px rgba(190,120,10,.30);--shadow-lift:0 12px 30px rgba(70,50,20,.16);
+  --font-display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;--font-sans:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.2,0,0,1);
+  --bg:var(--surface-000);--surface:var(--surface-100);--surface2:var(--surface-200);--muted:var(--ink-muted);--edge:var(--line);--pop:transparent;
+  --on-bg:var(--glow-soft);--on-ink:var(--glow-ink);--on-pop:transparent;--accent:var(--glow-ink);--accent-ink:var(--on-glow);--accent-soft:var(--glow-soft);
+  --hl:var(--glow);--owed:var(--cool-ink);--owe:var(--alert-ink);--neg:var(--alert);--dot:transparent;--cv1:var(--glow-ink);--cv2:var(--glow-soft);
+  color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not(#_):not([data-theme="light"]){
+  --surface-000:#12100e;--surface-100:#1c1916;--surface-200:#2a2521;--line:#3a332c;--line-strong:#8a7e71;--ink:#f6f0e7;--ink-muted:#b8ada0;
+  --glow:#ffb545;--on-glow:#2a1a02;--glow-ink:#ffb545;--glow-soft:#3a2a10;--cool:#7cc7f7;--on-cool:#06202f;--cool-ink:#8fd0fa;--cool-soft:#143042;
+  --alert:#ff7f90;--on-alert:#3a0711;--alert-ink:#ff8f9d;--alert-soft:#40191f;--focus:#8fd0fa;
+  --shadow-halo:0 10px 36px rgba(255,181,69,.28);--shadow-lift:0 16px 40px rgba(0,0,0,.55);color-scheme:dark}}
+:root:not(#_)[data-theme="dark"]{
+  --surface-000:#12100e;--surface-100:#1c1916;--surface-200:#2a2521;--line:#3a332c;--line-strong:#8a7e71;--ink:#f6f0e7;--ink-muted:#b8ada0;
+  --glow:#ffb545;--on-glow:#2a1a02;--glow-ink:#ffb545;--glow-soft:#3a2a10;--cool:#7cc7f7;--on-cool:#06202f;--cool-ink:#8fd0fa;--cool-soft:#143042;
+  --alert:#ff7f90;--on-alert:#3a0711;--alert-ink:#ff8f9d;--alert-soft:#40191f;--focus:#8fd0fa;
+  --shadow-halo:0 10px 36px rgba(255,181,69,.28);--shadow-lift:0 16px 40px rgba(0,0,0,.55);color-scheme:dark}
+
+/* type */
+html:not(#_) body{background:var(--surface-000);background-image:none;font-family:var(--font-sans);font-size:17px;line-height:24px}
+html:not(#_) button,html:not(#_) input,html:not(#_) select,html:not(#_) textarea{font-family:var(--font-sans)}
+html:not(#_) :is(.top h1,.welcome .big,.hero .num,.detail-amt,.sheet h3,.stat .v,.tile b,.amount-wrap span,.amount-wrap input,nav.tabs .brand .word,.settle .amt,.row .r b){font-family:var(--font-display);font-weight:600;letter-spacing:-.02em}
+html:not(#_) .top h1{font-size:28px;line-height:34px}
+html:not(#_) .sheet h3{font-size:22px;line-height:28px;letter-spacing:-.01em}
+html:not(#_) .detail-amt{font-size:48px;line-height:52px;letter-spacing:-.03em}
+html:not(#_) .row .r b{font-size:19px;letter-spacing:-.01em}
+html:not(#_) .row .t{font-weight:600}
+html:not(#_) .note,html:not(#_) .row .m,html:not(#_) .qhint{font-size:14px;line-height:20px;font-weight:500}
+html:not(#_) label.f{font:600 14px/20px var(--font-sans);color:var(--ink)}
+html:not(#_) :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+/* section labels: small capitals, no banner */
+html:not(#_) .sec-h{margin:28px 2px 10px}
+html:not(#_) .sec-h h2{display:block;background:none;color:var(--ink-muted);transform:none;box-shadow:none;padding:0;font:600 12px/16px var(--font-sans);letter-spacing:.08em;text-transform:uppercase}
+html:not(#_) .link{color:var(--glow-ink);font-weight:600;text-decoration:none}
+
+/* surfaces: hairline cards, no ink outlines, no solid shadows */
+html:not(#_) :is(.card,.empty,.stat,.toggle,.ctxbar,button.row.card,.tile,.gcard,.guidebtn,.installcard){border:1px solid var(--line)!important;box-shadow:none!important;border-radius:24px;background:var(--surface-100)}
+html:not(#_) .empty{border-style:dashed!important;border-color:var(--line-strong)!important;background:transparent}
+html:not(#_) :is(.in,.search,.quick,.amount-wrap,.sel,.raterow input,.srow input[type=number]){border:2px solid var(--line-strong)!important;box-shadow:none!important;border-radius:16px;background:var(--surface-000)}
+html:not(#_) .split{border:1px solid var(--line)!important;box-shadow:none!important;border-radius:24px;background:var(--surface-100)}
+html:not(#_) :is(.amount-wrap:focus-within,.quick:focus-within,.in:focus){border-color:var(--focus)!important}
+html:not(#_) :is(.card .row,.settle,.todo,.srow,.items .item,.comment,.hist){border-top-color:var(--line)}
+html:not(#_) .row{min-height:64px}
+html:not(#_) .ic{border:0;border-radius:999px;background:var(--surface-200);color:var(--ink-muted)}
+html:not(#_) .ic .ico{width:24px;height:24px}
+html:not(#_) .av{border:0}
+html:not(#_) .av.ghost{border:2px dashed var(--line-strong)}
+html:not(#_) .pill{border:0;background:var(--surface-200);color:var(--ink-muted);font-weight:600}
+html:not(#_) .pill.soon{background:var(--glow-soft);color:var(--glow-ink)}
+html:not(#_) .pill.late{background:var(--alert-soft);color:var(--alert-ink)}
+html:not(#_) :is(.banner,.ai-tag){border:0;background:var(--glow-soft);color:var(--ink)}
+html:not(#_) .ai-tag{color:var(--glow-ink)}
+html:not(#_) :is(.bar,.budget .bar,.catstrip,.ocrbar){border:0;box-shadow:none;background:var(--surface-200)}
+html:not(#_) .rthumb,html:not(#_) .rphoto img{border:1px solid var(--line);box-shadow:none}
+
+/* buttons: amber only for what changes a balance */
+html:not(#_) .btn{min-height:56px;border:2px solid var(--line-strong);border-radius:16px;background:transparent;color:var(--ink);box-shadow:none;font:600 17px/22px var(--font-sans);transition:transform 120ms var(--ease),background-color 240ms var(--ease)}
+html:not(#_) .btn:active:not(:disabled){transform:scale(.98);box-shadow:none}
+html:not(#_) .btn.primary{background:var(--glow);color:var(--on-glow);border-color:transparent;box-shadow:var(--shadow-halo)}
+html:not(#_) .btn.danger{background:var(--alert);color:var(--on-alert);border-color:transparent;box-shadow:none}
+html:not(#_) .btn.sm{min-height:44px;border-radius:10px;padding:0 16px;font-size:14px;line-height:20px}
+html:not(#_) .btn.sm.primary{box-shadow:none}
+html:not(#_) .btn.block{padding:0 16px}
+html:not(#_) .icon-btn{border:2px solid var(--line-strong);box-shadow:none;background:transparent;color:var(--ink);width:44px;height:44px}
+html:not(#_) .close{border:0;background:var(--surface-200);box-shadow:none;color:var(--ink)}
+html:not(#_) .chip{border:0;border-radius:999px;background:var(--surface-200);color:var(--ink-muted);font:600 14px/20px var(--font-sans);min-height:44px;padding:0 16px;box-shadow:none}
+html:not(#_) .chip[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink);box-shadow:none}
+html:not(#_) .seg{border:0;border-radius:16px;background:var(--surface-200);box-shadow:inset 0 0 0 1px var(--line-strong);padding:4px}
+html:not(#_) .seg button{color:var(--ink-muted);font-weight:600}
+html:not(#_) .seg button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink);box-shadow:none;border-radius:10px}
+html:not(#_) .qbtn{border:0;border-radius:999px;background:var(--surface-200);color:var(--ink)}
+html:not(#_) .qbtn.go{background:var(--glow);color:var(--on-glow)}
+html:not(#_) .colors button{border:2px solid var(--line)}
+html:not(#_) .colors button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface-000),0 0 0 6px var(--glow)}
+html:not(#_) .guidebtn[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}
+
+/* your number: a quiet card, the figure in blue when you're owed and rose when you owe */
+html:not(#_) .hero.v2{background:var(--surface-100)!important;background-image:none!important;color:var(--ink)!important;border:1px solid var(--line);border-radius:24px;box-shadow:none}
+html:not(#_) .hero.v2 .lbl{color:var(--ink-muted);font:600 12px/16px var(--font-sans);letter-spacing:.08em}
+html:not(#_) .hero.v2 .num{color:var(--ink);text-shadow:none}
+html:not(#_) .hero.v2.up .num{color:var(--cool-ink)}
+html:not(#_) .hero.v2.down .num{color:var(--alert-ink)}
+html:not(#_) .hero.v2 .hline{color:var(--ink-muted);font-size:14px;line-height:20px}
+html:not(#_) .hero.v2 .hart .art,html:not(#_) .hero.v2 .hart.has-img .artimg{filter:none}
+html:not(#_) .tile small{color:var(--ink-muted);font-weight:600}
+html:not(#_) :is(.tile,.gcard):active{transform:scale(.98);box-shadow:none}
+html:not(#_) .settle.mine{background:transparent}
+html:not(#_) .settle .amt{font-size:22px}
+
+/* tab bar floats; the add button is round and lit */
+html:not(#_) nav.tabs .in{background:var(--surface-100)!important;border:1px solid var(--line)!important;border-radius:32px!important;box-shadow:var(--shadow-lift)!important}
+html:not(#_) nav.tabs .tab{color:var(--ink-muted);font:600 12px/16px var(--font-sans);letter-spacing:.02em}
+html:not(#_) nav.tabs .tab[aria-current="page"]{color:var(--ink)}
+html:not(#_) nav.tabs .tab[aria-current="page"] svg{background:none;box-shadow:none;padding:0;stroke:var(--glow-ink);color:var(--glow-ink)}
+html:not(#_) nav.tabs .add{background:var(--glow);color:var(--on-glow);border:0;border-radius:999px;box-shadow:var(--shadow-halo)}
+html:not(#_) nav.tabs .tab .tdot{background:var(--alert);color:var(--on-alert);border:0}
+html:not(#_) nav.tabs .brand .mark{background:var(--glow);color:var(--on-glow);border:0;box-shadow:none;border-radius:999px;font-family:var(--font-display);font-weight:600}
+
+/* sheets, toasts and small floating things */
+html:not(#_) .sheet{background:var(--surface-100);border:0;border-radius:32px 32px 0 0;box-shadow:var(--shadow-lift)}
+html:not(#_) .sheet .foot{background:var(--surface-100);border-top:1px solid var(--line)}
+html:not(#_) .grab{background:var(--line-strong);opacity:1}
+html:not(#_) .scrim{background:rgba(10,8,6,.55)}
+html:not(#_) .toast{background:var(--surface-100);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-lift)}
+html:not(#_) .toast button{background:none;border:0;color:var(--glow-ink);font-weight:600}
+html:not(#_) .netpill{background:var(--surface-100);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow-lift)}
+html:not(#_) .speech{background:var(--surface-100);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow-lift)}
+html:not(#_) .speech::after{background:var(--surface-100);border-color:var(--line)}
+html:not(#_) .loader .dots i{background:var(--glow);border:0}
+html:not(#_) .cal .d.has{background:var(--glow-soft);border-color:transparent}
+html:not(#_) .cal .d .n{background:var(--glow);color:var(--on-glow)}
+html:not(#_) .cal .d.today{outline-color:var(--focus)}
+@media (min-width:760px){
+  html:not(#_) .sheet{border:0!important;border-radius:32px;box-shadow:var(--shadow-lift)}
+  html:not(#_) .sheet .foot{border-radius:0 0 32px 32px}
+  html:not(#_) nav.tabs .tab[aria-current="page"]{background:var(--surface-200);border-radius:24px}
+  html:not(#_) .top h1{font-size:32px;line-height:36px}
+}
+/* a group's actions: the one amber action across the top, the rest in a row under it */
+.gacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.gacts .btn{padding:0 8px}
+.gacts .primary{grid-column:1/-1}
+@media (min-width:1100px){.gacts .primary{grid-column:auto}}
+@media (prefers-reduced-motion:reduce){html:not(#_) *{transition:none!important}}
+
+/* v2.4.0 drawn screens: hero halves, date discs, quiet chores, empty states, switches */
+html:not(#_) .hero.v2{min-height:0!important;margin-top:8px!important;display:block}
+html:not(#_) .hero.v2 .htext{width:100%!important}
+html:not(#_) .hero.v2 .halves{display:grid;grid-template-columns:1fr 1fr;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+html:not(#_) .hero.v2 .halves>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+html:not(#_) .hero.v2 .halves>div+div{border-left:1px solid var(--line);padding-left:16px}
+html:not(#_) .hero.v2 .halves small{font-size:.8rem;color:var(--ink-500,var(--muted));font-weight:500}
+html:not(#_) .hero.v2 .halves b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
+html:not(#_) .hero.v2 .halves b.pos{color:var(--cool-ink)}html:not(#_) .hero.v2 .halves b.neg{color:var(--alert-ink)}
+html:not(#_) .tiles.one{grid-template-columns:1fr!important}
+html:not(#_) .row .date{flex:none;width:48px;height:48px;border-radius:16px;background:var(--surface-200);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+html:not(#_) .row .date b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.15rem;color:var(--ink)}
+html:not(#_) .row .date i{font-style:normal;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:3px}
+html:not(#_) .billrow .t .pill{vertical-align:2px;margin-left:6px}
+html:not(#_) .billrow .r{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+html:not(#_) .billrow .r small{font-size:.74rem}
+html:not(#_) .ic.alert,html:not(#_) .todo .ic{background:var(--alert-soft)!important;color:var(--alert-ink)!important}
+html:not(#_) .empty{border:1px solid var(--line)!important;border-style:solid!important;background:var(--surface-100)!important;border-radius:24px!important;padding:32px 20px!important;display:flex!important;flex-direction:column;align-items:center;gap:6px;text-align:center}
+html:not(#_) .empty strong{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.1rem}
+html:not(#_) .empty::before{content:"";width:56px;height:56px;border-radius:50%;margin-bottom:6px;background:var(--cool-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%230e5c8c' d='M229.66 77.66l-128 128a8 8 0 0 1-11.32 0l-56-56a8 8 0 0 1 11.32-11.32L96 188.69 218.34 66.34a8 8 0 0 1 11.32 11.32Z'/%3E%3C/svg%3E") center/26px no-repeat}
+html:not(#_) .empty .fig{display:none}
+html:not(#_) .toggle input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;border-radius:999px;background:var(--surface-300,var(--line));position:relative;cursor:pointer;transition:background .2s;margin:2px 0 0;border:0}
+html:not(#_) .toggle input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow)}
+html:not(#_) .toggle input[type=checkbox]:checked::after{transform:translateX(20px)}
+html:not(#_) .toggle input[type=checkbox]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -762,7 +923,7 @@ nav.tabs .brand .word small{display:block;font-size:.62em;opacity:.7}
 const LAPTOP = !!document.querySelector('script[src="/shim.js"]');
 const THEME_KEY = 'hs-theme';
 // While the data loads, your guide waits with you (whichever one you picked last time).
-try{ const lc = localStorage.getItem('hs-char'), ld = document.querySelector('#app .loader'); if(ld && /^[a-z]+$/.test(lc||'')) ld.insertAdjacentHTML('afterbegin', `<img class="loadart" src="art/${lc}-happy.webp" alt="" decoding="async">`); }catch(e){}
+try{ localStorage.removeItem('hs-char'); }catch(e){}
 const getTheme = () => { try{ return localStorage.getItem(THEME_KEY) || 'auto'; }catch(e){ return 'auto'; } };
 function applyTheme(t){ if(t==='light'||t==='dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 applyTheme(getTheme());
@@ -800,7 +961,10 @@ const ICONS = {
   clock:`<circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 9.5V16l4.5 3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
   repeat:`<path d="M24 12a9 9 0 0 0-15.5-3.5L6 11M8 20a9 9 0 0 0 15.5 3.5L26 21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M6 5.5V11h5.5M26 26.5V21h-5.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
-const icon = (k, cls) => `<svg class="ico${cls?' '+cls:''}" viewBox="0 0 32 32" aria-hidden="true">${ICONS[k]||ICONS.box}</svg>`;
+/* Split iT design: Phosphor icons (MIT), one colour, taking the text colour. The drawn set above stays for the party screen. */
+const PHOS = {"groceries": "<path d=\"M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z\"/>", "house": "<path d=\"M240,208H224V136l2.34,2.34A8,8,0,0,0,237.66,127L139.31,28.68a16,16,0,0,0-22.62,0L18.34,127a8,8,0,0,0,11.32,11.31L32,136v72H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM48,120l80-80,80,80v88H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48Zm96,88H112V160h32Z\"/>", "bulb": "<path d=\"M215.79,118.17a8,8,0,0,0-5-5.66L153.18,90.9l14.66-73.33a8,8,0,0,0-13.69-7l-112,120a8,8,0,0,0,3,13l57.63,21.61L88.16,238.43a8,8,0,0,0,13.69,7l112-120A8,8,0,0,0,215.79,118.17ZM109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z\"/>", "wifi": "<path d=\"M140,204a12,12,0,1,1-12-12A12,12,0,0,1,140,204ZM237.08,87A172,172,0,0,0,18.92,87,8,8,0,0,0,29.08,99.37a156,156,0,0,1,197.84,0A8,8,0,0,0,237.08,87ZM205,122.77a124,124,0,0,0-153.94,0A8,8,0,0,0,61,135.31a108,108,0,0,1,134.06,0,8,8,0,0,0,11.24-1.3A8,8,0,0,0,205,122.77Zm-32.26,35.76a76.05,76.05,0,0,0-89.42,0,8,8,0,0,0,9.42,12.94,60,60,0,0,1,70.58,0,8,8,0,1,0,9.42-12.94Z\"/>", "household": "<path d=\"M235.5,216.81c-22.56-11-35.5-34.58-35.5-64.8V134.73a15.94,15.94,0,0,0-10.09-14.87L165,110a8,8,0,0,1-4.48-10.34l21.32-53a28,28,0,0,0-16.1-37,28.14,28.14,0,0,0-35.82,16,.61.61,0,0,0,0,.12L108.9,79a8,8,0,0,1-10.37,4.49L73.11,73.14A15.89,15.89,0,0,0,55.74,76.8C34.68,98.45,24,123.75,24,152a111.45,111.45,0,0,0,31.18,77.53A8,8,0,0,0,61,232H232a8,8,0,0,0,3.5-15.19ZM67.14,88l25.41,10.3a24,24,0,0,0,31.23-13.45l21-53c2.56-6.11,9.47-9.27,15.43-7a12,12,0,0,1,6.88,15.92L145.69,93.76a24,24,0,0,0,13.43,31.14L184,134.73V152c0,.33,0,.66,0,1L55.77,101.71A108.84,108.84,0,0,1,67.14,88Zm48,128a87.53,87.53,0,0,1-24.34-42,8,8,0,0,0-15.49,4,105.16,105.16,0,0,0,18.36,38H64.44A95.54,95.54,0,0,1,40,152a85.9,85.9,0,0,1,7.73-36.29l137.8,55.12c3,18,10.56,33.48,21.89,45.16Z\"/>", "food": "<path d=\"M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z\"/>", "ramen": "<path d=\"M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z\"/>", "drinks": "<path d=\"M104,104v80a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm40-8a8,8,0,0,0-8,8v80a8,8,0,0,0,16,0V104A8,8,0,0,0,144,96Zm96,16v64a24,24,0,0,1-24,24H200v8a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V72c0-30.88,28.71-56,64-56,16.77,0,32.91,5.8,44.82,16H160a40,40,0,0,1,40,40V88h16A24,24,0,0,1,240,112ZM57,64H182.62A24,24,0,0,0,160,48H145.74a8,8,0,0,1-5.53-2.22C131.06,37,117.87,32,104,32,80.82,32,61.43,45.76,57,64ZM184,208V80H56V208H184Zm40-96a8,8,0,0,0-8-8H200v80h16a8,8,0,0,0,8-8Z\"/>", "car": "<path d=\"M240,112H211.31L168,68.69A15.86,15.86,0,0,0,156.69,64H44.28A16,16,0,0,0,31,71.12L1.34,115.56A8.07,8.07,0,0,0,0,120v48a16,16,0,0,0,16,16H33a32,32,0,0,0,62,0h66a32,32,0,0,0,62,0h17a16,16,0,0,0,16-16V128A16,16,0,0,0,240,112ZM44.28,80H156.69l32,32H23ZM64,192a16,16,0,1,1,16-16A16,16,0,0,1,64,192Zm128,0a16,16,0,1,1,16-16A16,16,0,0,1,192,192Zm48-24H223a32,32,0,0,0-62,0H95a32,32,0,0,0-62,0H16V128H240Z\"/>", "plane": "<path d=\"M185.33,114.21l29.14-27.42.17-.17a32,32,0,0,0-45.26-45.26c0,.06-.11.11-.17.17L141.79,70.67l-83-30.2a8,8,0,0,0-8.39,1.86l-24,24a8,8,0,0,0,1.22,12.31l63.89,42.59L76.69,136H56a8,8,0,0,0-5.65,2.34l-24,24A8,8,0,0,0,29,175.42l36.82,14.73,14.7,36.75.06.16a8,8,0,0,0,13.18,2.47l23.87-23.88A8,8,0,0,0,120,200V179.31l14.76-14.76,42.59,63.89a8,8,0,0,0,12.31,1.22l24-24a8,8,0,0,0,1.86-8.39Zm-.07,97.23-42.59-63.88A8,8,0,0,0,136.8,144c-.27,0-.53,0-.79,0a8,8,0,0,0-5.66,2.35l-24,24A8,8,0,0,0,104,176v20.69L90.93,209.76,79.43,181A8,8,0,0,0,75,176.57l-28.74-11.5L59.32,152H80a8,8,0,0,0,5.66-2.34l24-24a8,8,0,0,0-1.22-12.32L44.56,70.74l13.5-13.49,83.22,30.26a8,8,0,0,0,8.56-2L180.78,52.6A16,16,0,0,1,203.4,75.23l-32.87,30.93a8,8,0,0,0-2,8.56l30.26,83.22Z\"/>", "ticket": "<path d=\"M232,104a8,8,0,0,0,8-8V64a16,16,0,0,0-16-16H32A16,16,0,0,0,16,64V96a8,8,0,0,0,8,8,24,24,0,0,1,0,48,8,8,0,0,0-8,8v32a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V160a8,8,0,0,0-8-8,24,24,0,0,1,0-48ZM32,167.2a40,40,0,0,0,0-78.4V64H88V192H32Zm192,0V192H104V64H224V88.8a40,40,0,0,0,0,78.4Z\"/>", "gift": "<path d=\"M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08a13.69,13.69,0,0,1-4.5,10c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51Zm-64.09.36A16.63,16.63,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92-9.72-1-25.44-4-34.92-12.39a13.69,13.69,0,0,1-4.5-10A16.6,16.6,0,0,1,84.87,36.87ZM40,88h80v32H40Zm16,48h64v64H56Zm144,64H136V136h64Zm16-80H136V88h80v32Z\"/>", "star": "<path d=\"M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z\"/>", "box": "<path d=\"M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44-29.77,16.3-80.35-44ZM128,120,47.66,76l33.9-18.56,80.34,44ZM40,90l80,43.78v85.79L40,175.82Zm176,85.78h0l-80,43.79V133.82l32-17.51V152a8,8,0,0,0,16,0V107.55L216,90v85.77Z\"/>", "coin": "<path d=\"M230.33,141.06a24.43,24.43,0,0,0-21.24-4.23l-41.84,9.62A28,28,0,0,0,140,112H89.94a31.82,31.82,0,0,0-22.63,9.37L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9ZM164,96a36,36,0,0,0,5.9-.48,36,36,0,1,0,28.22-47A36,36,0,1,0,164,96Zm60-12a20,20,0,1,1-20-20A20,20,0,0,1,224,84ZM164,40a20,20,0,0,1,19.25,14.61,36,36,0,0,0-15,24.93A20.42,20.42,0,0,1,164,80a20,20,0,0,1,0-40Z\"/>", "bubble": "<path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z\"/>", "chart": "<path d=\"M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z\"/>", "sparkle": "<path d=\"M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z\"/>", "people": "<path d=\"M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z\"/>", "heart": "<path d=\"M128 216S28 160 28 92a50 50 0 0 1 100-12 50 50 0 0 1 100 12c0 68-100 124-100 124Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "tent": "<path d=\"M24 208 128 48l104 160Z M128 48v160 M96 208l32-56 32 56\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "ball": "<circle cx=\"128\" cy=\"128\" r=\"96\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M128 32c-30 30-30 162 0 192M128 32c30 30 30 162 0 192M32 128h192\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "work": "<rect x=\"32\" y=\"72\" width=\"192\" height=\"136\" rx=\"12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M88 72V56a16 16 0 0 1 16-16h48a16 16 0 0 1 16 16v16M32 128h192\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "grad": "<path d=\"M16 96 128 40l112 56-112 56Z M64 120v56c0 16 28 32 64 32s64-16 64-32v-56 M240 96v72\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "party": "<path d=\"M111.49,52.63a15.8,15.8,0,0,0-26,5.77L33,202.78A15.83,15.83,0,0,0,47.76,224a16,16,0,0,0,5.46-1l144.37-52.5a15.8,15.8,0,0,0,5.78-26Zm-8.33,135.21-35-35,13.16-36.21,58.05,58.05Zm-55,20,14-38.41,24.45,24.45ZM156,168.64,87.36,100l13-35.87,91.43,91.43ZM160,72a37.8,37.8,0,0,1,3.84-15.58C169.14,45.83,179.14,40,192,40c6.7,0,11-2.29,13.65-7.21A22,22,0,0,0,208,23.94,8,8,0,0,1,224,24c0,12.86-8.52,32-32,32-6.7,0-11,2.29-13.65,7.21A22,22,0,0,0,176,72.06,8,8,0,0,1,160,72ZM136,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm101.66,82.34a8,8,0,1,1-11.32,11.31l-16-16a8,8,0,0,1,11.32-11.32Zm4.87-42.75-24,8a8,8,0,0,1-5.06-15.18l24-8a8,8,0,0,1,5.06,15.18Z\"/>", "x": "<path d=\"M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z\"/>", "clock": "<path d=\"M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm64-88a8,8,0,0,1-8,8H128a8,8,0,0,1-8-8V72a8,8,0,0,1,16,0v48h48A8,8,0,0,1,192,128Z\"/>", "repeat": "<path d=\"M24,128A72.08,72.08,0,0,1,96,56H204.69L194.34,45.66a8,8,0,0,1,11.32-11.32l24,24a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L204.69,72H96a56.06,56.06,0,0,0-56,56,8,8,0,0,1-16,0Zm200-8a8,8,0,0,0-8,8,56.06,56.06,0,0,1-56,56H51.31l10.35-10.34a8,8,0,0,0-11.32-11.32l-24,24a8,8,0,0,0,0,11.32l24,24a8,8,0,0,0,11.32-11.32L51.31,200H160a72.08,72.08,0,0,0,72-72A8,8,0,0,0,224,120Z\"/>"};
+const icon = (k, cls) => PHOS[k]||!ICONS[k] ? `<svg class="ico${cls?' '+cls:''}" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${PHOS[k]||PHOS.box}</svg>`
+  : `<svg class="ico${cls?' '+cls:''}" viewBox="0 0 32 32" aria-hidden="true">${ICONS[k]}</svg>`;
 const GROUP_ICONS = ['house','plane','party','ramen','heart','tent','ball','work','car','grad'];
 const LEGACY_EMOJI = {'\u{1F3E0}':'house','\u2708\uFE0F':'plane','\u{1F389}':'party','\u{1F355}':'ramen','\u2764\uFE0F':'heart','\u{1F3D5}\uFE0F':'tent','\u26BD':'ball','\u{1F4BC}':'work','\u{1F697}':'car','\u{1F393}':'grad'};
 const gKey = g => { const e = g?.emoji; return GROUP_ICONS.includes(e) ? e : (LEGACY_EMOJI[e] || 'people'); };
@@ -1059,66 +1223,22 @@ const ctxOf = e => { if(e.groupId) return {type:'group', id:e.groupId}; const o 
 const entryRef = e => e._priv ? privDoc().collection('entries').doc(e._id) : db.doc('expenses/'+e._id);
 
 
-/* ================= GUIDES: hand-made art, one image per mood =================
-   Add a guide: put four images in public/art/<id>-{happy,calm,worried,celebrate}.webp (transparent, about 250x320)
-   and add it to ART. The picker, moods and posters pick it up by themselves. Nothing here draws characters in code. */
-const ART = { luffy:{ id:'luffy', name:'Luffy' }, hancock:{ id:'hancock', name:'Hancock' } };
-const MOODS = ['happy','calm','worried','celebrate'];
-const artUrl = (id, mood) => `art/${id}-${mood}.webp`;
-const ART_IMG = Object.fromEntries(Object.keys(ART).map(id => [id, Object.fromEntries(MOODS.map(m => [m, artUrl(id, m)]))]));
-const artOf = (C, mood) => `<img class="art artimg m-${mood}" alt="" draggable="false" decoding="async" src="${ART_IMG[C.id][mood]||ART_IMG[C.id].happy}">`;
-// All four poses stacked, so a mood change crossfades instead of swapping.
-const artStack = (C, mood) => MOODS.map(m => `<img class="art artimg m-${m}${m===mood?' on':''}" alt="" draggable="false" decoding="async" src="${ART_IMG[C.id][m]}">`).join('');
-const guideOf = id => { const c = S.people[id]?.char; return ART[c] ? c : (c===null||c==='' ? null : Object.keys(ART)[hash(id||'x') % Object.keys(ART).length]); };
-const myChar = () => guideOf(myUid) || 'luffy';
-const INK = '#14112A';
-const P = pts => pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')+' Z';
-/* portrait of the viewer's own guide */
-function lulu(mood, cls, key){
-  const k = ART[key] ? key : myChar();
-  const face = MOODS.includes(mood) ? mood : 'calm';
-  const stack = (cls||'').split(' ').includes('hart');
-  return `<span class="fig art-${k} has-img ${cls||''}" data-mood="${face}" data-char="${k}"${stack?' role="button" tabindex="0" aria-label="Tips from your guide"':''}>${stack ? artStack(ART[k], face) : artOf(ART[k], face)}</span>`;
-}
-const BURST = (w,h,n,ri) => { let p = []; for(let i=0;i<n*2;i++){ const a = i/(n*2)*Math.PI*2, r = i%2 ? ri : 1; p.push([w/2+Math.cos(a)*w/2*r, h/2+Math.sin(a)*h/2*r]); } return P(p); };
+/* Guides (the character art) were taken out in v2.4.0 with the Split iT design. These two stay so older calls do nothing. */
+const guideOf = () => null;
+const lulu = () => '';
+// A payment saved: a short buzz and a toast. The full-screen party went with the guides.
 function celebrate(msg, full){
   if(full){ lsSet('hs-zero-day', today()); if(!lsGet('hs-zero-since')) lsSet('hs-zero-since', today()); }
-  buzz([30,40,60]);
-  if(reduceMotion){ toast(msg); return; }
-  const colors = ['#FF3B5C','#FFD23F','#3FA9F5','#8E5BFF','#11A3A0','#FF8A3D'];
-  const bits = Array.from({length:36},(_,i)=>`<i style="left:${50+Math.cos(i)*8}%;background:${colors[i%colors.length]};--dx:${Math.round((Math.random()-.5)*340)}px;--dy:${Math.round(-140-Math.random()*240)}px;--r:${Math.round(Math.random()*720)}deg;animation-delay:${(Math.random()*.15).toFixed(2)}s"></i>`).join('');
-  const el = document.createElement('div'); el.className = 'party'; el.setAttribute('role','status');
-  el.innerHTML = `<div class="confetti">${bits}</div><div class="party-card${full?' shake':''}"><svg class="burst" viewBox="0 0 300 300" aria-hidden="true"><path d="${BURST(300,300,18,.78)}" fill="#FFD23F" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/></svg>
-    <span class="coinhop" aria-hidden="true">$</span>${lulu('celebrate','huge')}<b class="sfx stamp">${full?'ALL SQUARE!':'PAID!'}</b><span class="msg">${esc(full ? voiceLine('celebrate') : msg)}</span></div>`;
-  el.onclick = () => el.remove();
-  document.body.appendChild(el); setTimeout(()=>el.classList.add('out'), 1900); setTimeout(()=>el.remove(), 2300);
-}
-function charPicker(selected){
-  return `<div class="guides">${Object.values(ART).map(g=>`<button class="guidebtn" data-char="${g.id}" aria-pressed="${g.id===selected}" aria-label="${g.name}"><span class="gart">${artOf(g,'happy','bust')}</span><b>${g.name}</b></button>`).join('')}
-    <button class="guidebtn none" data-char="" aria-pressed="${!selected}" aria-label="No guide"><span class="gart"><span>None</span></span><b>No guide</b></button></div>`;
+  buzz([30,40,60]); toast(msg);
 }
 const QHINT = 'Type it like a text: “groceries 54.20” or “pizza with Aman 30 yesterday”. You check it before it saves.';
-// Moods. Happy when things are about even (within $100 either way). Worried only when YOU owe more than that.
-// Calm (and a little smug) when you're owed a lot: that's their problem. Celebrate for the rest of the day you hit zero.
+// About even: within $100 either way.
 const EVEN_ENOUGH = 10000;
 const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
 const lsSet = (k, v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} };
 const zeroToday = () => lsGet('hs-zero-day') === today();
 const moodFor = v => { v = v||0; if(v===0 && zeroToday()) return 'celebrate'; if(v < -EVEN_ENOUGH) return 'worried'; if(v > EVEN_ENOUGH) return 'calm'; return 'happy'; };
-// Each guide talks in their own voice. Lines are picked by mood; facts come after.
-const VOICE = {
-  luffy: { greet:['Oi! Morning! What are we splitting today?','Yosh! Let’s see how the crew is doing.','Shishishi! You’re back!'],
-    happy:['Everyone’s about even. That’s how a crew should be!','Nice and fair. Meat for everyone!'],
-    calm:['They owe you a lot. Go get it! I’ll wait right here.','That’s a big pile owed to you. Collect it, captain.'],
-    worried:['Uh… you owe a lot. Settle up and we’ll feast after!','That’s a big one. Pay them back, then we eat!'],
-    celebrate:['ALL SQUARE! Yatta! Tonight we feast!','Nobody owes anybody! That’s the best kind of treasure!'] },
-  hancock: { greet:['You again. Fine, I suppose I can look at your numbers.','Hmph. Let’s make sure nobody is taking advantage of you.','Good day. Shall we see who owes whom?'],
-    happy:['Everything is in order. Naturally, since I’m watching.','Perfectly balanced. As it should be.'],
-    calm:['They owe you this much and still haven’t paid? How bold. Remind them.','Such a sum, still unpaid. Have them settle it at once.'],
-    worried:['You owe this much? Pay it quickly, before anyone notices.','This won’t do. Settle up and restore your dignity.'],
-    celebrate:['All square. Of course it is. You had me on your side.','Not a cent owed anywhere. Flawless.'] }
-};
-const voiceLine = (kind, key) => { const v = VOICE[key||myChar()] || VOICE.luffy, arr = v[kind] || v.happy; return arr[hash(today()+kind) % arr.length]; };
+const voiceLine = () => '';
 const buzz = p => { try{ if(navigator.vibrate && !reduceMotion) navigator.vibrate(p); }catch(e){} };
 
 
@@ -1238,7 +1358,7 @@ function milestone(){
   const n = Math.round((new Date(today()+'T12:00:00') - new Date(since+'T12:00:00'))/864e5);
   const hit = [100, 30, 7].find(m => n >= m && lsGet('hs-ms') !== since+':'+m && !(+String(lsGet('hs-ms')||'').split(':')[1] >= m && String(lsGet('hs-ms')).startsWith(since)));
   if(!hit) return; lsSet('hs-ms', since+':'+hit);
-  setTimeout(() => guideSay(`${hit} days with nobody owing anybody. Best house ever!`, 'react-up'), 1600);
+  setTimeout(() => toast(`${hit} days with nobody owing anybody.`), 1600);
 }
 function bigMoney(c){ const s = money(Math.abs(c)); const i = s.lastIndexOf('.'); return i<0 ? esc(s) : `${esc(s.slice(0,i))}<span class="cents">${esc(s.slice(i))}</span>`; }
 const amtClass = v => v>0?'pos':v<0?'neg':'mut';
@@ -1281,7 +1401,7 @@ function render(){
     if(netNow === 0){ if(lastNet != null && lastNet !== 0) lsSet('hs-zero-day', today()); if(!lsGet('hs-zero-since')) lsSet('hs-zero-since', today()); }
     else lsSet('hs-zero-since', null);
     milestone();
-    lastNet = netNow; lsSet('hs-char', myChar()); }
+    lastNet = netNow; }
   document.getElementById('addBtn').hidden = !canWrite;
   tabs.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current', b.dataset.tab===S.tab?'page':'false'));
   const keep = document.activeElement?.id; const qv = app.querySelector('#quickIn')?.value || '';
@@ -1310,7 +1430,7 @@ function updateBadge(){
   if(tab){ let d = tab.querySelector('.tdot'); if(n && !d){ d = document.createElement('span'); d.className = 'tdot'; tab.appendChild(d); }
     if(d){ d.hidden = !n; d.textContent = n > 9 ? '9+' : String(n); } tab.setAttribute('aria-label', n ? `Home, ${n} thing${n===1?'':'s'} need${n===1?'s':''} you` : 'Home'); }
   if(n === lastBadge) return;
-  if(lastBadge > 0 && n === 0 && S.tab === 'home' && !S.page) setTimeout(() => guideSay('All caught up. Nothing needs you right now!', 'react-up'), 400);
+  if(lastBadge > 0 && n === 0 && S.tab === 'home' && !S.page) setTimeout(() => toast('All caught up. Nothing needs you right now.'), 400);
   lastBadge = n;
   try{ if(navigator.setAppBadge) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(()=>{}); }catch(e){}
 }
@@ -1400,6 +1520,7 @@ function bind(){
   on('#confirmAll','onclick',async el=>{ if(!confirmTap(el, 'Tap again to confirm all')) return; const ids = el.dataset.ids.split(',').filter(id => alive(S.expensesRaw).some(x=>x._id===id && x.to===myUid && x.confirmed===false));
     if(await write(()=>writeAll(b => { for(const id of ids) b.update(db.doc('expenses/'+id), {confirmed:true}); }, `Confirming ${ids.length} payments`))) celebrate('Money received!'); });
   on('[data-pay]','onclick',el=>{ const p = JSON.parse(el.dataset.pay); confirmPay(p, {type:'group', id:p.gid}); });
+  on('[data-paypart]','onclick',el=>{ const p = JSON.parse(el.dataset.paypart); confirmPay(p, {type:'group', id:p.gid}, {part:true}); });
   on('[data-nudge]','onclick',el=>nudge(JSON.parse(el.dataset.nudge)));
   on('[data-et]','onclick',el=>copy(el.dataset.et, 'e‑Transfer address copied'));
   on('#mySpend','onclick',()=>openMySpending());
@@ -1411,7 +1532,6 @@ function bind(){
   on('#catSel','onchange',el=>{ S.cat=el.value; render(); });
   on('#qMany','onclick',()=>openMany());
   on('#gCal','onclick',el=>openCalendar(el.dataset.gid));
-  on('.poster','onclick',el=>sharePoster(el.dataset.gid));
   on('#gJump','onclick',()=>document.getElementById('gexp')?.scrollIntoView({behavior:reduceMotion?'auto':'smooth'}));
   on('#budgetsBtn','onclick',el=>openGroupEditor(el.dataset.gid));
   on('#newGroup','onclick',()=>openGroupEditor(null));
@@ -1423,6 +1543,7 @@ function bind(){
   on('#gAct','onclick',el=>openGroupActivity(el.dataset.gid));
   on('#fAdd','onclick',el=>openExpense({ctx:{type:'friend',id:el.dataset.fid}}));
   on('#fSettle','onclick',el=>openFriendSettle(el.dataset.fid));
+  on('#fPart','onclick',el=>openFriendSettle(el.dataset.fid, {part:true}));
   on('#fRemind','onclick',el=>{ const fid = el.dataset.fid;
     // a payment they marked as sent counts as paid here too, as it does on the laptop
     const sent = alive(S.expensesRaw).filter(e => e.kind==='payment' && e.confirmed===false && e.from===fid && e.to===myUid).reduce((t,e)=>t+e.amount,0), v = friendTotal(fid) - sent;
@@ -1490,6 +1611,33 @@ function bindCopy(sh, amountFn){
   sh.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(b.dataset.copy, b.dataset.msg || 'Copied'));
   sh.querySelectorAll('[data-copyamt]').forEach(b => b.onclick = () => copy((amountFn()/100).toFixed(2), 'Amount copied'));
 }
+/* Part payments: "All / Half / Some of it" above the amount box, and a live line saying what's still owed. */
+function payChips(total){
+  return `<div class="chips paychips" role="group" aria-label="How much was paid">
+    <button type="button" class="chip" data-pp="all" aria-pressed="false">All of it</button>
+    <button type="button" class="chip" data-pp="half" aria-pressed="false">Half</button>
+    <button type="button" class="chip" data-pp="some" aria-pressed="false">Some of it</button></div>`;
+}
+// totalFn gives the amount owed in cents; onChange runs after a chip changes the box. Returns refresh(), which re-marks the chips.
+function bindPayChips(sh, totalFn, onChange, startPart){
+  const pa = sh.querySelector('#pa'), chips = [...sh.querySelectorAll('[data-pp]')];
+  let picked = startPart ? 'some' : null;
+  const refresh = () => { const t = totalFn(), a = toCents(pa.value);
+    const mode = picked==='some' ? 'some' : a===t ? 'all' : t>1 && a===Math.round(t/2) ? 'half' : 'some';
+    chips.forEach(c => { c.setAttribute('aria-pressed', String(c.dataset.pp===mode));
+      c.textContent = c.dataset.pp==='all' ? `All of it · ${money(t)}` : c.dataset.pp==='half' ? `Half · ${money(Math.round(t/2))}` : 'Some of it'; }); };
+  chips.forEach(c => c.onclick = () => { const t = totalFn();
+    picked = c.dataset.pp==='some' ? 'some' : null;
+    if(c.dataset.pp==='all') pa.value = (t/100).toFixed(2);
+    else if(c.dataset.pp==='half') pa.value = (Math.round(t/2)/100).toFixed(2);
+    else { pa.value = ''; pa.focus(); }
+    refresh(); onChange && onChange(); });
+  pa.addEventListener('input', () => { picked = null; refresh(); });
+  if(startPart){ pa.value = ''; setTimeout(() => pa.focus(), 60); }
+  refresh();
+  return refresh;
+}
+const stillOwedLine = (left, from, to) => `Part payment. ${esc(youOr(from))} will still owe ${esc(youOrLower(to))} ${money(left)}.`;
 function etBtn(to){ const et = S.people[to]?.etransfer; return et ? `<button class="btn sm" data-et="${esc(et)}">Copy e‑Transfer</button>` : ''; }
 const topBar = (title, right) => `<div class="top"><h1 class="ell">${title}</h1>${right||''}</div>`;
 const pageBar = (back, backLabel, title, right) => `<div class="top"><button class="icon-btn" data-back="${back}" aria-label="Back to ${esc(backLabel)}">${BACK}</button><h1 class="ell" style="font-size:1.25rem">${title}</h1>${right||''}</div>`;
@@ -1497,32 +1645,29 @@ const pageBar = (back, backLabel, title, right) => `<div class="top"><button cla
 /* ================= profile ================= */
 function freeColorIdx(){ const used = Object.values(S.people).map(p=>p.color); for(let i=0;i<COLORS.length;i++) if(!used.includes(i)) return i; return hash(myUid)%COLORS.length; }
 function renderProfileSetup(){
-  let color = freeColorIdx(), char = Object.keys(ART)[0];
-  app.innerHTML = `<section class="welcome"><div class="lineup">${lulu('happy','','luffy')}${lulu('happy','','hancock')}</div><p class="mut" style="margin:0;font-weight:600">Welcome to Split it</p><p class="big">Split anything with anyone</p>
+  let color = freeColorIdx();
+  app.innerHTML = `<section class="welcome"><p class="mut" style="margin:0;font-weight:600">Welcome to Split it</p><p class="big">Split anything with anyone</p>
     <p class="mut" style="margin:0">Housemates, trips, a dinner with a friend. ${LAPTOP?'Your sign-in':'Your Claude account'} is who you are here, so nobody else can add things as you.</p>
     ${canWrite?`<label class="f" for="nk">What should people call you? (optional)</label><input class="in" id="nk" placeholder="${esc(S.prof[myUid]?.name||'Your account name')}" maxlength="24" autocomplete="off">
-    <label class="f">Pick your guide</label>${charPicker(char)}
     <label class="f">Your colour</label><div class="colors">${COLORS.map((c,i)=>`<button data-col="${i}" style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===color}"></button>`).join('')}</div>
     <div style="margin-top:22px"><button class="btn primary block" id="start">Get started</button></div>`
     :`<div class="empty" style="margin-top:18px"><strong>You need edit access</strong>${LAPTOP?'Ask whoever runs Split it to give you access, then reopen it.':'Ask whoever shared this to make you an Editor in the Share menu, then reopen it.'}</div>`}</section>`;
   app.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { color = Number(b.dataset.col); app.querySelectorAll('[data-col]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-  app.querySelectorAll('[data-char]').forEach(b => b.onclick = () => { char = b.dataset.char; app.querySelectorAll('[data-char]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
   const st = app.querySelector('#start');
   if(st) st.onclick = async () => { st.disabled = true;
-    const ok = await write(()=>db.doc('people/'+myUid).set({nickname:app.querySelector('#nk').value.trim().slice(0,24)||null, color, char:char||null, joinedAt:Date.now()}));
+    const ok = await write(()=>db.doc('people/'+myUid).set({nickname:app.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, joinedAt:Date.now()}));
     if(!ok) st.disabled = false; };
 }
 function openProfile(){
-  const p = S.people[myUid]; let color = p.color||0, char = ART[p.char] ? p.char : (p.char===null||p.char==='' ? '' : myChar());
+  const p = S.people[myUid]; let color = p.color||0;
   openSheet(head('Your profile') + `<div class="pair">${av(myUid,'lg')}<div><div style="font-weight:600">${esc(nameOf(myUid))}</div><div class="note" style="margin:2px 0 0">${LAPTOP?`Signed in as ${esc(S.prof[myUid]?.name||'you')} · <a href="/api/logout" class="link" id="signOut" style="display:inline-block;padding:11px 4px;margin:-11px -4px">Sign out</a>`:'Signed in with your Claude account'}</div></div></div>
     <label class="f" for="nk">What people call you</label><input class="in" id="nk" maxlength="24" value="${esc(p.nickname||'')}" placeholder="${esc(S.prof[myUid]?.name||'Your account name')}">
-    <label class="f">Your guide</label>${charPicker(char)}
     <label class="f">Colour</label><div class="colors">${COLORS.map((c,i)=>`<button data-col="${i}" style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===color}"></button>`).join('')}</div>
     <label class="f" for="et">Interac e‑Transfer email or phone (optional)</label><input class="in" id="et" maxlength="80" value="${esc(p.etransfer||'')}" placeholder="you@email.com" autocomplete="email" inputmode="email">
     <p class="note">People who owe you get a button to copy this, so paying you takes seconds. Everyone using this page can see it.</p>
     ${LAPTOP?`<label class="f">Phone notifications</label><div class="toggle" id="pushBox" style="display:block"><span class="mut">Checking…</span></div>`:''}
     <label class="toggle"${LAPTOP?'':' hidden'}><input type="checkbox" id="autoR" ${p.autoRemind===false?'':'checked'}><span><b>Remind people who owe me</b><small>On the 1st and 15th, anyone who owes you $5 or more gets a friendly nudge on their phone.</small></span></label>
-    <label class="f">Look</label><div class="seg" id="themeSeg">${[['auto','Match phone'],['light','Light'],['dark','Dark']].map(([k,l])=>`<button data-theme-pick="${k}" aria-pressed="${getTheme()===k}">${l}</button>`).join('')}</div>
+    <label class="f">Look</label><div class="seg" id="themeSeg">${[['auto','Match phone'],['light','Day'],['dark','Night']].map(([k,l])=>`<button data-theme-pick="${k}" aria-pressed="${getTheme()===k}">${l}</button>`).join('')}</div>
     ${LAPTOP?'<label class="f">Signing in</label><div id="acctBox"><span class="mut">Loading…</span></div>':''}
     ${LAPTOP?'<label class="f">AI assistants</label><div id="aiBox"><span class="mut">Loading…</span></div>':''}
     ${LAPTOP?`<label class="f">Your data and privacy</label>
@@ -1538,8 +1683,7 @@ function openProfile(){
     drawPushBox(sh.querySelector('#pushBox')); drawAccount(sh.querySelector('#acctBox')); drawAssistants(sh.querySelector('#aiBox'));
     sh.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { const t = b.dataset.themePick; try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
       applyTheme(t); sh.querySelectorAll('[data-theme-pick]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-    sh.querySelectorAll('[data-char]').forEach(b => b.onclick = () => { char = b.dataset.char; sh.querySelectorAll('[data-char]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:char||null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked}))){ closeSheet(); toast('Saved'); } };
+    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked}))){ closeSheet(); toast('Saved'); } };
   });
 }
 
@@ -1840,10 +1984,10 @@ async function choreDone(id){
 }
 function choreRow(c, showGroup){
   const who = choreWho(c), late = c.due && daysUntil(c.due) < 0, mine = who===myUid;
-  return `<div class="row chore${mine?' mine':''}"><button class="choreopen" data-chore="${esc(c._id)}"><span class="ic">${icon('household')}</span><div class="body"><div class="t">${esc(c.title)}</div>
+  return `<div class="row chore${mine?' mine':''}"><button class="choreopen" data-chore="${esc(c._id)}"><span class="ic${mine?' alert':''}">${icon('household')}</span><div class="body"><div class="t">${esc(c.title)}</div>
     <div class="m">${esc(who ? youOr(who) : 'Nobody')}${who?(mine?'r turn':'’s turn'):''}${showGroup?', '+esc(S.groups[c.groupId]?.name||''):''}</div></div></button>
     <span class="pill${late?' late':daysUntil(c.due)<=1?' soon':''}">${choreWhen(c.due)}</span>
-    ${canWrite && (mine || activeIn(c.groupId).some(m=>m.id===myUid)) ? `<button class="btn sm${mine?' primary':''}" data-chore-done="${esc(c._id)}">Done</button>` : ''}</div>`;
+    ${canWrite && (mine || activeIn(c.groupId).some(m=>m.id===myUid)) ? `<button class="btn sm" data-chore-done="${esc(c._id)}">Done</button>` : ''}</div>`;
 }
 function openChore(gid, id){
   const c = id ? S.chores.find(x=>x._id===id) : null, mem = activeIn(gid || c.groupId);
@@ -2107,10 +2251,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.3.0', lines:[
-  ['Your apps', 'The four squares next to your profile open Budget it and Home it, when they run alongside Split it.'],
-  ['Opens signed in', 'Home it and Budget it open Split it as you, with no sign-in page, once they’re linked.'],
-  ['On the bedroom screen', 'Home it can show Split it inside itself, with a Back button.'] ] };
+const NEWS = { v:'2.4.0', lines:[
+  ['A new look', 'Split iT’s Day and Night themes, calmer cards and new icons. Pick a theme under Look in your profile.'],
+  ['Part payments', 'Got $100 of what someone owes? Open their page and tap “paid me some”. The rest stays owed.'],
+  ['Still owed', 'While you type, it shows what will still be owed after.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2130,7 +2274,8 @@ function viewHome(){
   h += `<section class="hero v2 ${t.net>0?'up':t.net<0?'down':'even'}${showArt?' has-art':''}">
     <div class="htext"><p class="lbl">${t.net>0?'Overall, you’re owed':t.net<0?'Overall, you owe':'Overall'}</p>
     <p class="num" data-count="${t.net}" data-ck="home" data-fmt="big" data-zero="All square" style="${fitNum(t.net)}">${t.net===0?'All square':bigMoney(t.net)}</p>
-    <p class="hline">${t.net>0?(t.net>EVEN_ENOUGH?'Go collect. That’s theirs to fix.':'Time to collect.'):t.net<0?'Settle up when you can.':streakLine()}</p></div>
+    <p class="hline">${t.net>0?(t.net>EVEN_ENOUGH?'Go collect. That’s theirs to fix.':'Time to collect.'):t.net<0?'Settle up when you can.':streakLine()}</p>
+    <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
   h += newsCard();
   h += inboxCards();
@@ -2144,7 +2289,7 @@ function viewHome(){
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
   }
   const mine0 = myShareIn(cur);
-  h += `<div class="tiles"><div class="tile"><small>You owe</small><b class="neg${tileFit(t.owe)?' long':''}" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div><div class="tile"><small>You’re owed</small><b class="pos${tileFit(t.owed)?' long':''}" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div>
+  h += `<div class="tiles one">
     <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${sparkline(lastMonths(6).map(ym=>myShareIn(ym).total))}</button></div>`;
   h += installCard();
   h += favChips();
@@ -2193,7 +2338,7 @@ function needsYou(gid){
       <div class="acts"><button class="btn sm" data-bill="${esc(r._id)}">View</button></div></div>`); });
   myChores(gid).forEach(c => out.push(`<div class="todo"><div class="line"><span class="ic">${icon('household')}</span><div class="body"><div class="t">Your turn: ${esc(c.title)}</div>
       <div class="m">${choreWhen(c.due)}${gid?'':', '+esc(S.groups[c.groupId]?.name||'')}</div></div></div>
-      ${canWrite?`<div class="acts"><button class="btn sm primary" data-chore-done="${esc(c._id)}">Done</button></div>`:''}</div>`));
+      ${canWrite?`<div class="acts"><button class="btn sm" data-chore-done="${esc(c._id)}">Done</button></div>`:''}</div>`));
   const toConfirm = alive(S.expensesRaw).filter(e=>e.kind==='payment' && e.to===myUid && e.confirmed===false && (!gid || e.groupId===gid));
   // several waiting at once (after an import, say): one tap for the lot
   if(toConfirm.length >= 3 && canWrite) out.push(`<div class="todo"><div class="line"><span class="ic">${icon('coin')}</span><div class="body"><div class="t">${toConfirm.length} payments are waiting for you</div>
@@ -2234,7 +2379,7 @@ function viewGroup(gid){
   const mems = activeIn(gid);
   h += `<div class="stackrow" style="margin:0 0 12px">${mems.map(m=>`<span class="chip" style="cursor:default">${av(m.id,'sm',gid)}<span class="ell" style="max-width:8em">${esc(m.id===myUid?'You':firstName(m.id))}</span></span>`).join('')}</div>`;
   h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${guideOf(myUid)!==null?' has-art':''}"><div class="htext"><p class="lbl">${v>0?'You’re owed':v<0?'You owe':'In this group'}</p><p class="num" data-count="${v}" data-ck="g:${esc(gid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p></div>${guideOf(myUid)!==null?lulu(moodFor(v),'hart'):''}</section>`;
-  if(canWrite) h += `<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px"><button class="btn primary" id="gAdd" data-gid="${esc(gid)}" style="flex:1">Add expense</button><button class="btn" id="gStats" data-gid="${esc(gid)}" style="flex:1">Stats</button><button class="btn" id="gAct" data-gid="${esc(gid)}" style="flex:1">Activity</button><button class="btn mob-only" id="gJump" aria-label="Jump to expenses">${icon('ticket','tiny')} List</button></div>`;
+  if(canWrite) h += `<div class="gacts"><button class="btn primary" id="gAdd" data-gid="${esc(gid)}">Add expense</button><button class="btn" id="gStats" data-gid="${esc(gid)}">Stats</button><button class="btn" id="gAct" data-gid="${esc(gid)}">Activity</button><button class="btn mob-only" id="gJump">Expenses</button></div>`;
   else h += `<div style="display:flex;margin-top:12px"><button class="btn" id="gAct" data-gid="${esc(gid)}" style="flex:1">Activity</button></div>`;
   const np = nextPayer(gid);
   if(np) h += `<div class="ctxbar turnbar" style="margin-top:12px">${np.even ? `<span>${icon('star','tiny')}</span><span>Everyone’s about even. Anyone can pay next.</span>`
@@ -2252,19 +2397,19 @@ function viewGroup(gid){
       const waiting = !mine && waitingPay(gid, p), canRecord = canWrite && !waiting;
       const data = esc(JSON.stringify({...p, gid}));
       return `<div class="settle${mine?' mine':''}"><div class="line">${av(p.from,'',gid)}<span class="arrow">→</span>${av(p.to,'',gid)}<div class="who"><div class="amt">${money(p.amount)}</div><div class="desc">${txt}${waiting?` <span class="mut">· waiting for ${esc(firstName(p.to))} to confirm</span>`:''}</div></div></div>
-        ${canRecord?`<div class="acts"><button class="btn sm${mine||guestSide?' primary':''}" data-pay='${data}'>${p.from===myUid?'I paid this':p.to===myUid?'I got this':'Record it'}</button>${p.to===myUid?`<button class="btn sm" data-nudge='${data}'>Copy reminder</button>`:''}${p.from===myUid?etBtn(p.to):''}</div>`:''}</div>`; }).join('') + `</div>
+        ${canRecord?`<div class="acts"><button class="btn sm${mine||guestSide?' primary':''}" data-pay='${data}'>${p.from===myUid?'I paid this':p.to===myUid?'I got this':'Record it'}</button><button class="btn sm" data-paypart='${data}'>Only part</button>${p.to===myUid?`<button class="btn sm" data-nudge='${data}'>Copy reminder</button>`:''}${p.from===myUid?etBtn(p.to):''}</div>`:''}</div>`; }).join('') + `</div>
       <p class="note">${simp?`${plan.length} transfer${plan.length>1?'s':''} clear${plan.length>1?'':'s'} the group.`:'Each person pays back exactly who covered them.'} Saw someone pay? Anyone in the group can record it, and the person who got the money confirms.</p>`;
   }
   h += waitingNote(e => e.groupId===gid);
-  h += wantedPoster(gid, plan);
   const bl = groupBills(gid), ch = groupChores(gid);
   if(!bl.length && !ch.length){
     h += `<p class="note" style="margin-top:18px">No bills or chores yet. ${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}" style="padding:0">Add a bill</button> that posts itself, or <button class="link" id="gChore" data-gid="${esc(gid)}" style="padding:0">a chore</button> that rotates.`:''}</p>`;
   } else {
     h += `<div class="sec-h"><h2>Bills</h2><span>${bl.length?`<button class="link" id="gCal" data-gid="${esc(gid)}">Calendar</button>`:''}${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}">Add bill</button>`:''}</span></div>`;
     h += bl.length ? `<div class="card">${bl.slice().sort((a,b)=>(a.paused-b.paused)||(nextDue(a).date-nextDue(b).date)).map(r => { const d = nextDue(r), share = billShareOf(r, myUid);
-        return `<button class="row" data-bill="${esc(r._id)}"><span class="ic">${catIcon(r.category)}</span><div class="body"><div class="t">${esc(r.title)}${r.every&&r.every!=='month'?` <small class="mut">${r.every==='week'?'weekly':'yearly'}</small>`:''}</div>
-          <div class="m">${r.paused?'Paused':(r.variable?'Varies':money(r.amount))+(share?`, your share ${money(share)}`:'')}</div></div>${r.paused?'':`<span class="pill${d.days<=5?' soon':''}">${dueText(d)}</span>`}</button>`; }).join('')}</div>`
+        return `<button class="row billrow" data-bill="${esc(r._id)}">${r.paused?`<span class="ic">${catIcon(r.category)}</span>`:`<span class="date" aria-label="Due ${esc(d.date.toLocaleDateString('en-CA',{month:'long',day:'numeric'}))}"><b>${d.date.getDate()}</b><i>${d.date.toLocaleDateString('en-CA',{month:'short'}).replace('.','')}</i></span>`}<div class="body"><div class="t">${esc(r.title)}${!r.paused&&d.days<=5?` <span class="pill soon">${dueText(d)}</span>`:''}</div>
+          <div class="m">${r.paused?'Paused':`${r.every==='week'?'Weekly':r.every==='year'?'Yearly':'Monthly'} · ${esc(r.paidBy===myUid?'you pay':firstName(r.paidBy)+' pays')}`}</div></div>
+          <div class="r"><b>${r.variable&&!r.amount?'—':money(r.amount)}</b><small class="mut">${r.variable&&!r.amount?'amount needed':share?`your share ${money(share)}`:''}</small></div></button>`; }).join('')}</div>`
       : `<p class="note" style="margin-top:0">Rent, hydro or internet? Add them once and they post themselves.</p>`;
     h += `<div class="sec-h"><h2>Chores</h2>${canWrite?`<button class="link" id="gChore" data-gid="${esc(gid)}">Add chore</button>`:''}</div>`;
     h += ch.length ? `<div class="card">${ch.map(c=>choreRow(c)).join('')}</div>` : `<p class="note" style="margin-top:0">Trash, dishes, bathroom? Add a chore and it rotates between you${LAPTOP?', with a reminder when it’s someone’s turn':''}.</p>`;
@@ -2279,36 +2424,6 @@ function biggestDebtor(gid, plan){
   const top = Object.entries(owed).sort((a,b)=>b[1]-a[1])[0];
   return top && top[1] >= 2000 ? { id: top[0], amount: top[1] } : null;
 }
-function wantedPoster(gid, plan){
-  const w = biggestDebtor(gid, plan); if(!w) return '';
-  const ch = S.people[w.id] ? guideOf(w.id) : null, g = S.groups[gid];
-  return `<button class="poster" data-gid="${esc(gid)}" aria-label="Share a wanted poster for ${esc(nameOf(w.id))}"><span class="pimg">${ch ? `<img src="${ART_IMG[ch].worried}" alt="" draggable="false">` : av(w.id,'lg',gid)}</span>
-    <span><p class="wanted">WANTED</p><p class="pname">${esc(nameOf(w.id))}${w.id===myUid?' (that’s you)':''}</p><p class="bounty">${money(w.amount)}</p><p class="psub">for unpaid ${esc(g.name)} bills. Tap to share.</p></span><span class="stampd">BOUNTY</span></button>`;
-}
-const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
-async function sharePoster(gid){
-  const w = biggestDebtor(gid); if(!w) return;
-  const g = S.groups[gid], ch = S.people[w.id] ? guideOf(w.id) : null;
-  const c = document.createElement('canvas'); c.width = 720; c.height = 900; const x = c.getContext('2d');
-  x.fillStyle = '#F3E6C4'; x.fillRect(0,0,720,900);
-  x.strokeStyle = '#2B1D0E'; x.lineWidth = 10; x.strokeRect(20,20,680,860); x.lineWidth = 3; x.setLineDash([12,10]); x.strokeRect(44,44,632,812); x.setLineDash([]);
-  x.fillStyle = '#2B1D0E'; x.textAlign = 'center'; x.font = '800 92px "Dela Gothic One", "Bricolage Grotesque", sans-serif'; x.fillText('WANTED', 360, 150);
-  x.font = '700 30px "Bricolage Grotesque", sans-serif'; x.fillText('FOR UNPAID ' + g.name.toUpperCase().slice(0,22) + ' BILLS', 360, 200);
-  x.fillStyle = '#E8D7AC'; x.fillRect(110, 230, 500, 420); x.strokeStyle = '#2B1D0E'; x.lineWidth = 6; x.strokeRect(110, 230, 500, 420);
-  try{ if(ch){ const im = await loadImg(ART_IMG[ch].worried); const k = Math.min(500/im.width, 440/im.height); const wdt = im.width*k, hgt = im.height*k;
-      x.save(); x.beginPath(); x.rect(113,233,494,414); x.clip(); x.filter = 'sepia(.35) contrast(1.05)'; x.drawImage(im, 360-wdt/2, 655-hgt, wdt, hgt); x.restore(); } }catch(e){}
-  if(!ch){ x.fillStyle = colorOf(w.id); x.beginPath(); x.arc(360, 440, 130, 0, Math.PI*2); x.fill(); x.fillStyle = inkOn(colorOf(w.id)); x.font = '800 140px "Bricolage Grotesque", sans-serif'; x.fillText(nameOf(w.id).slice(0,1).toUpperCase(), 360, 490); }
-  x.fillStyle = '#2B1D0E'; x.font = '800 54px "Bricolage Grotesque", sans-serif'; x.fillText(nameOf(w.id).slice(0,24), 360, 730);
-  x.fillStyle = '#8B1E1E'; x.font = '800 72px "Dela Gothic One", "Bricolage Grotesque", sans-serif'; x.fillText('BOUNTY ' + money(w.amount), 360, 815);
-  x.fillStyle = '#2B1D0E'; x.font = '600 22px "Bricolage Grotesque", sans-serif'; x.fillText('Split it · by Budget it', 360, 860);
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], 'wanted.png', {type:'image/png'});
-  buzz(10);
-  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'WANTED', text:`${nameOf(w.id)} owes ${money(w.amount)} for ${g.name}`}); return; }catch(e){ if(e?.name==='AbortError') return; } }
-  if(downloads){ await downloads.save({filename:'wanted.png', data:blob, mimeType:'image/png'}); toast('Poster saved'); }
-  else { const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(()=>URL.revokeObjectURL(url), 60000); }
-}
-/* ================= budgets: optional monthly caps per category per group ================= */
 function budgetRows(gid){
   const g = S.groups[gid]; if(!g?.budgets) return [];
   const cur = ymOf(new Date()), spent = {};
@@ -2420,6 +2535,7 @@ function viewFriend(fid){
     ${contact?'<p class="hline">Not on the app. Everything with them is private to you.</p>':''}</div>${fg2?lulu(moodFor(-v),'hart',fg2):''}</section>`;
   if(canWrite) h += `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="fAdd" data-fid="${esc(fid)}" style="flex:1">Add expense</button>
     ${v?`<button class="btn" id="fSettle" data-fid="${esc(fid)}" style="flex:1">Settle up</button>`:''}${v>0?`<button class="btn" id="fRemind" data-fid="${esc(fid)}" style="flex:1">Remind</button>`:''}</div>
+    ${v?`<button class="btn block partpay" id="fPart" data-fid="${esc(fid)}" style="margin-top:8px">${icon('coin','tiny')} ${v>0?esc(firstName(fid))+' paid me some':'I paid '+esc(firstName(fid))+' some'}</button>`:''}
     ${contact && LAPTOP ? `<button class="btn block" style="margin-top:8px" data-handover='${esc(JSON.stringify({contact:fid}))}'>Invite ${esc(firstName(fid))} to Split it</button>
       <p class="note">They make an account and can take over what you two have logged. If they’re already on Split it, send it to them there.</p>` : ''}
     ${v<0 && S.people[fid]?.etransfer?`<div class="ctxbar" style="margin-top:10px"><span class="mut">e‑Transfer</span><b class="ell">${esc(S.people[fid].etransfer)}</b><button class="link" data-et="${esc(S.people[fid].etransfer)}">Copy</button></div>`:''}`;
@@ -3284,48 +3400,55 @@ async function recordPayment(ctx, from, to, amount, extra={}){
   if(priv) return write(()=>privDoc().collection('entries').doc(id).set({...data, friendId: from===myUid ? to : from}));
   return write(()=>db.doc('expenses/'+id).set({...data, groupId: ctx.type==='group' ? ctx.id : null}));
 }
-function confirmPay(p, ctx){
+function confirmPay(p, ctx, opts={}){
   if(!canWrite) return;
   const mine = p.from===myUid || p.to===myUid, other = p.from===myUid ? p.to : p.from;
-  openSheet(head(p.from===myUid?'I paid this':p.to===myUid?'I got paid':'Record a payment') + `<div class="pair">${av(p.from,'lg')}<span class="mut">→</span>${av(p.to,'lg')}</div>
+  openSheet(head(opts.part ? (p.from===myUid?'I paid part of it':p.to===myUid?'I got part of it':'Record a part payment') : p.from===myUid?'I paid this':p.to===myUid?'I got paid':'Record a payment') + `<div class="pair">${av(p.from,'lg')}<span class="mut">→</span>${av(p.to,'lg')}</div>
     <p class="note" style="font-size:.95rem;margin:0">${esc(youOr(p.from))} paid ${esc(youOrLower(p.to))}, ${esc(ctxTitle(ctx))}</p>
-    <label class="f" for="pa">Amount</label><div class="amount-wrap"><span>${CUR_SIGN}</span><input id="pa" inputmode="decimal" value="${(p.amount/100).toFixed(2)}"></div>
-    <p class="note" id="pn">${p.to===myUid||(mine&&isGuest(other))||isGuest(p.to)?'Recorded straight away.':`${esc(firstName(p.to))} gets a quick “did you get it?” to confirm.`} Change the amount if only part was paid.</p>
+    <label class="f" for="pa">How much was paid?</label>${payChips(p.amount)}<div class="amount-wrap" style="margin-top:10px"><span>${CUR_SIGN}</span><input id="pa" inputmode="decimal" value="${(p.amount/100).toFixed(2)}" placeholder="0.00"></div>
+    <p class="note" id="pn" aria-live="polite"></p>
     ${p.from===myUid?etBox(p.to):''}
     <div class="payrow"><div><label class="f" for="pd">When</label><input class="in" id="pd" type="date" value="${today()}" max="${today()}"></div>
       <div><label class="f" for="pnote">Note (optional)</label><input class="in" id="pnote" maxlength="80" placeholder="e-Transfer ref, cash…" autocomplete="off"></div></div>
     <div class="foot"><button class="btn" data-close>Not yet</button><button class="btn primary" id="ok">Save</button></div>`, sh => {
-    const pa = sh.querySelector('#pa'), ok = sh.querySelector('#ok'), pn = sh.querySelector('#pn'), base = pn.textContent;
+    const pa = sh.querySelector('#pa'), ok = sh.querySelector('#ok'), pn = sh.querySelector('#pn');
+    const base = p.to===myUid||(mine&&isGuest(other))||isGuest(p.to) ? 'Recorded straight away.' : `${firstName(p.to)} gets a quick “did you get it?” to confirm.`;
     bindCopy(sh, () => toCents(pa.value));
-    pa.oninput = () => { const a = toCents(pa.value); ok.disabled = !a || a > p.amount*2;
-      pn.textContent = amtBad(pa.value) ? amtMsg(pa.value) : a > p.amount ? `That’s ${money(a-p.amount)} more than owed, so ${youOrLower(p.to)} would then owe it back.` : base; };
+    const upd = () => { const a = toCents(pa.value); ok.disabled = !a || a > p.amount*2;
+      pn.innerHTML = amtBad(pa.value) ? esc(amtMsg(pa.value)) : a > p.amount ? esc(`That’s ${money(a-p.amount)} more than owed, so ${youOrLower(p.to)} would then owe it back.`)
+        : a && a < p.amount ? `${stillOwedLine(p.amount-a, p.from, p.to)} ${esc(base)}` : esc(base); };
+    pa.oninput = upd;
+    bindPayChips(sh, () => p.amount, upd, opts.part); upd();
     ok.onclick = async () => { const a = toCents(pa.value); if(!a) return; ok.disabled = true;
       const before = myTotals().net;
       if(await recordPayment(ctx, p.from, p.to, a, {date:sh.querySelector('#pd').value, note:sh.querySelector('#pnote').value})){ closeSheet();
-        if(!mine) return toast(p.to!==myUid && !isGuest(p.to) ? `Saved. ${firstName(p.to)} gets asked to confirm` : 'Payment saved');
-        celebrate(a>=p.amount ? 'Paid up! Yatta!' : 'Payment saved!', a>=p.amount && before === (p.from===myUid ? -p.amount : p.amount)); } else ok.disabled = false; };
+        const left = a < p.amount ? ` ${youOr(p.from)} still owe${p.from===myUid?'':'s'} ${youOrLower(p.to)} ${money(p.amount-a)}.` : '';
+        if(!mine) return toast((p.to!==myUid && !isGuest(p.to) ? `Saved. ${firstName(p.to)} gets asked to confirm.` : 'Payment saved.') + left);
+        a>=p.amount ? celebrate('Paid up. You’re square with them.', before === (p.from===myUid ? -p.amount : p.amount)) : toast(`Saved ${money(a)}.${left}`); } else ok.disabled = false; };
   });
 }
-function openFriendSettle(fid){
+function openFriendSettle(fid, opts={}){
   const parts = friendParts(fid), total = parts.reduce((s,p)=>s+p.amount,0); if(!total) return;
   const sel = new Set(parts.map((p,i)=>i));
-  openSheet(head('Settle up with '+esc(firstName(fid))) + `<div class="pair">${av(total>0?fid:myUid,'lg')}<span class="mut">→</span>${av(total>0?myUid:fid,'lg')}</div>
+  openSheet(head(opts.part ? (total>0 ? esc(firstName(fid))+' paid you some' : 'You paid '+esc(firstName(fid))+' some') : 'Settle up with '+esc(firstName(fid))) + `<div class="pair">${av(total>0?fid:myUid,'lg')}<span class="mut">→</span>${av(total>0?myUid:fid,'lg')}</div>
     <p class="detail-amt" id="tot">${money(Math.abs(total))}</p><p class="note" style="font-size:.95rem;margin:4px 0 0">${total>0?esc(firstName(fid))+' pays you':'You pay '+esc(firstName(fid))}</p>
     ${parts.length>1?`<label class="f">What it covers</label><div class="split">${parts.map((p,i)=>`<label class="srow"><span class="nm">${esc(p.label)}</span><span class="share ${amtClass(p.amount)}">${signed(p.amount)}</span><input type="checkbox" data-part="${i}" checked></label>`).join('')}</div>
       <p class="note">Each one is recorded in its own group, so every group’s balance is right.</p>`:''}
-    <label class="f" for="pa">Amount paid</label><div class="amount-wrap"><span>${CUR_SIGN}</span><input id="pa" inputmode="decimal" value="${(Math.abs(total)/100).toFixed(2)}"></div>
-    <p class="note" id="pn">Change the amount if only part was paid.</p>
+    <label class="f" for="pa">How much was paid?</label>${payChips(Math.abs(total))}<div class="amount-wrap" style="margin-top:10px"><span>${CUR_SIGN}</span><input id="pa" inputmode="decimal" value="${(Math.abs(total)/100).toFixed(2)}" placeholder="0.00"></div>
+    <p class="note" id="pn" aria-live="polite">Paid only part of it? Pick “Some of it” and type what was paid.</p>
     ${total<0?etBox(fid):''}
     <div class="foot"><button class="btn" data-close>Not yet</button><button class="btn primary" id="ok">Record payment</button></div>`, sh => {
     const pa = sh.querySelector('#pa'), ok = sh.querySelector('#ok'), pn = sh.querySelector('#pn');
     const selTotal = () => parts.filter((p,i)=>sel.has(i)).reduce((s,p)=>s+p.amount,0);
     const valid = () => { const a = toCents(pa.value), t = Math.abs(selTotal()); return sel.size && t && a > 0 && a <= t; };
+    const from = total>0 ? fid : myUid, to = total>0 ? myUid : fid;
     const upd = () => { const t = selTotal(); sh.querySelector('#tot').textContent = money(Math.abs(t)); ok.disabled = !valid();
-      const a = toCents(pa.value); pn.textContent = amtBad(pa.value) ? amtMsg(pa.value) : a > Math.abs(t) ? `That’s more than the ${money(Math.abs(t))} owed.` : a && a < Math.abs(t) ? `Part payment. ${money(Math.abs(t)-a)} will still be owed.` : 'Change the amount if only part was paid.'; };
+      const a = toCents(pa.value); pn.innerHTML = amtBad(pa.value) ? esc(amtMsg(pa.value)) : a > Math.abs(t) ? esc(`That’s more than the ${money(Math.abs(t))} owed.`) : a && a < Math.abs(t) ? stillOwedLine(Math.abs(t)-a, from, to) : a ? 'Clears it all.' : 'Type what was paid.'; };
     bindCopy(sh, () => toCents(pa.value));
+    const marks = bindPayChips(sh, () => Math.abs(selTotal()), upd, opts.part);
     sh.querySelectorAll('[data-part]').forEach(c => c.onchange = () => { c.checked ? sel.add(Number(c.dataset.part)) : sel.delete(Number(c.dataset.part));
-      pa.value = (Math.abs(selTotal())/100).toFixed(2); upd(); });
-    pa.oninput = upd;
+      if(pa.value) pa.value = (Math.abs(selTotal())/100).toFixed(2); marks(); upd(); });
+    pa.oninput = upd; upd();
     ok.onclick = async () => { if(!valid()) return; ok.disabled = true; let good = true;
       const t = selTotal(), dir = Math.sign(t), chosen = parts.filter((p,i)=>sel.has(i));
       // Parts going the other way are settled in full, so the money that changes hands is still the amount typed.
@@ -3335,8 +3458,11 @@ function openFriendSettle(fid){
       for(const p of chosen.filter(p => Math.sign(p.amount) === dir).sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount))){
         const take = Math.min(budget, Math.abs(p.amount)); if(take > 0) plan.push([p, take]); budget -= take; }
       for(const [p, amt] of plan) good = good && await recordPayment(p.ctx, p.amount>0?fid:myUid, p.amount>0?myUid:fid, amt);
-      const full = toCents(pa.value) >= Math.abs(t), before = myTotals().net;
-      closeSheet(); good ? celebrate(full ? 'All settled! Yatta!' : 'Payment saved!', full && Math.abs(before) === Math.abs(t)) : toast('Some of it didn’t save. Check the balance'); };
+      const paid = toCents(pa.value), full = paid >= Math.abs(t), before = myTotals().net;
+      closeSheet();
+      if(!good) return toast('Some of it didn’t save. Check the balance');
+      full ? celebrate('All settled. You’re square.', Math.abs(before) === Math.abs(t))
+        : toast(`Saved ${money(paid)}. ${sel.size===parts.length ? (total>0 ? `${firstName(fid)} still owes you ` : `You still owe ${firstName(fid)} `) + money(Math.abs(total)-paid) + '.' : 'The rest is still owed.'}`); };
   });
 }
 async function confirmReceived(id, yes){
@@ -4412,7 +4538,7 @@ async function boot(timer){
     // your payment just got confirmed: the guide cheers
     const pend = new Set(S.expensesRaw.filter(e => e.kind==='payment' && e.from===myUid && e.confirmed===false && !e.deletedAt).map(e=>e._id));
     if(S.pendMine){ const conf = [...S.pendMine].filter(id=>!pend.has(id)).map(id=>S.expensesRaw.find(e=>e._id===id)).filter(e=>e && e.confirmed===true && !e.deletedAt);
-      if(conf.length) setTimeout(() => guideSay(`${firstName(conf[0].to)} confirmed your ${money(conf[0].amount)}. Paid and done!`, 'react-up'), 500); }
+      if(conf.length) setTimeout(() => toast(`${firstName(conf[0].to)} confirmed your ${money(conf[0].amount)}. Paid and done.`), 500); }
     S.pendMine = pend;
     if(prev){ const fresh = docs.filter(d => !prev.has(d.id)).map(d => d.data()).filter(e => e && e.addedBy && e.addedBy!==myUid && e.kind==='expense' && !e.deletedAt && !e.recurringId && (e.people||[]).includes(myUid) && Date.now()-(e.createdAt||0) < 120000);
       if(fresh.length){ const e = fresh[0]; setTimeout(() => guideSay(`${firstName(e.addedBy)} just added ${e.title}, ${money(e.amount)}.`, 'glance'), 500); } }

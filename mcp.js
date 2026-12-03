@@ -565,7 +565,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           data: expenseData(uid, id, data, g, false) };
       } },
     { name: 'record_payment', title: 'Record a payment',
-      get description() { return `Records that the signed-in person paid someone back (for example by e-Transfer), in ${HOME_NAME} (${HOME}). If the other person uses the app, they confirm it there. Confirm with the user before calling. The numbers also come back as structured data.` + USER_TEXT; },
+      get description() { return `Records that the signed-in person paid someone back (for example by e-Transfer), in ${HOME_NAME} (${HOME}). The amount can be part of what is owed ("I paid Ben $100 of the $250"); the rest stays owed. If the other person uses the app, they confirm it there. Confirm with the user before calling. The numbers also come back as structured data.` + USER_TEXT; },
       inputSchema: { type: 'object', additionalProperties: false, required: ['to', 'amount'], properties: {
         again: { type: 'boolean', description: 'Set to true only when the user confirms this is a second, separate one with the same details (otherwise a repeat within 2 minutes is treated as a retry and not added twice).' }, 
         to: { type: 'string', description: 'Who was paid' }, amount: { type: 'number', description: `Amount in ${HOME}` },
