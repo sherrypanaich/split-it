@@ -47,7 +47,7 @@ export function strip(file) {
   if (!r.buf.equals(buf)) fs.writeFileSync(file, r.buf);
   return r.dropped;
 }
-export const appImages = root => ['public', 'docs/images'].flatMap(d => {
+export const appImages = root => ['public'].flatMap(d => {
   const dir = path.join(root, d); if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter(f => /\.(png|webp|svg)$/i.test(f)).map(f => path.join(dir, f));
 });

@@ -1,12 +1,11 @@
 # Split it
 
-**Split bills with housemates, on a laptop you already own.** A free, open source [Budget It](https://splitit.budgetit.ca/) project.
+**Split bills with housemates, on a laptop you already own.** A free, open source Budget It project.
 
 Split it tracks who paid for what in a shared home: rent, hydro, groceries, the Netflix nobody admits to using. Housemates sign in from their phones, anywhere. Everything is stored on your own machine, with no ads and no tracking.
 
-- Website: https://splitit.budgetit.ca/
 - Support it: https://github.com/sponsors/sherrypanaich (running Split it and Budget it together costs $70 a month; Budget it's bank linking costs extra on top of that)
-- Licence: MIT (see `LICENSE`). Character art is not covered by the licence, see "Character art" below.
+- Licence: MIT (see `LICENSE`).
 
 What's in this repo:
 
@@ -15,7 +14,6 @@ What's in this repo:
 - `data/` is created on first run and never committed. It holds everything: `db.json` (groups and expenses), `users.json` (sign-ins), `photos/` (receipt photos), `push.json` and `push-keys.json` (phone notifications), and `backups/` (a copy of the records at every start and every 6 hours, one a day for 30 days, and one every Sunday for a year).
 - `test/` checks the split rules and the whole server (who can see what, the money rules, sign-in, backups). `node --test test/*.test.js` runs it. `test/e2e-flows.test.js` walks a whole household through the app on three phones; it needs Playwright with Chromium (otherwise it's skipped) and takes about 2 minutes. `scripts/smoke-docker.sh` checks the Docker image before a release.
 - `Dockerfile` and `compose.yaml` if you'd rather run it in a container (`docker compose up -d`, then `docker compose exec split-it node server.js add-user YOU`). Inside the container the app runs as an ordinary user, not root.
-- `docs/` is the website, served by GitHub Pages.
 
 ## Quick install
 
@@ -319,11 +317,9 @@ If the sign-in link points at the wrong address, set `PUBLIC_URL=https://YOUR-AD
 
 **Find it in the MCP registry:** the app is listed in the official [MCP registry](https://registry.modelcontextprotocol.io) as `io.github.sherrypanaich/split-it` (see `server.json`). Assistants that read the registry ask for your address and connect to `https://YOUR-ADDRESS/mcp`. To update the listing after a release, bump `version` in `server.json` and run **List in the MCP registry** from the Actions tab.
 
-## Character art
+## Images
 
-The guide characters in `public/art/` and `docs/images/` are not covered by the MIT licence and may not be reused. If you own something shown here and want it removed, [open an issue](https://github.com/sherrypanaich/split-it/issues/new) and we'll take it down.
-
-Adding art? Run `node scripts/strip-image-metadata.mjs` before committing images; the tests fail if an image carries metadata.
+Adding images? Run `node scripts/strip-image-metadata.mjs` before committing images; the tests fail if an image carries metadata.
 
 ## Your other apps: Budget it and Home it
 
