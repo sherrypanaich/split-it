@@ -2,7 +2,12 @@
 
 ## v2.4.1 · Draft, not released yet
 
-**Cleaner typing fields.** A small fix to the new look.
+**Your AI assistant can do more.** Muse, Claude or any connected assistant can now handle part payments, bills and chores, and the typing fields look right again.
+
+### New
+- Assistants can record a payment someone made to you ("Ben paid me $100"), not only ones you made. It counts right away, and the reply says what's still owed.
+- "What needs me": an assistant can list payments to confirm, bills waiting for an amount, and chores that are your turn.
+- Assistants can confirm a payment you got, type in a bill's amount when it arrives (split the way the bill is set up), add a chore, list chores, and mark one done (the turn passes on, like the Done button).
 
 ### Fixed
 - Amount boxes (part payments, settle up, add expense, bills) showed a second blue outline inside the field when you tapped in, and it cut through the "$". Now the field's own edge turns blue, with a soft glow, and nothing else.

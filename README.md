@@ -313,6 +313,8 @@ and give Muse the key it prints (it's a "Bearer" token). If there's only a box f
 
 **Disconnect:** tap Disconnect next to it under AI assistants in your profile. On the laptop, `node server.js mcp-revoke Sam` signs out every assistant and key for that person. You can also remove the connector in Muse. Keys and assistant connections that nobody uses for 90 days stop working; make a new one in your profile if that happens.
 
+**What an assistant can do:** see balances (`get_balances`), groups, recent expenses, a month's spending, bills and chores; see what's waiting on you (`what_needs_me`); add an expense (even split, shares or exact amounts, foreign currencies on trips); record a payment either way, including part of what's owed ("Ben paid me $100"); confirm money you got; type in a bill amount that changes each time; add a chore or mark one done; and undo its own last entry within 10 minutes. It asks you before it changes anything.
+
 **For Budget it and other apps using the connector:** `add_expense` returns `structuredContent` `{ id, title, date, group, total, totalCents, yourShare, yourShareCents, currency, paidByYou, duplicate, original }` (amounts in currency units and in cents; `currency` is always the home currency; `original` is the foreign amount, rate and card fee, or null). `record_payment` returns `{ id, amount, amountCents, currency, to, date, group, waitingToConfirm, duplicate }`, and `get_balances` returns `{ currency, net, netCents, people: [{ name, owesYou, owesYouCents }] }`. Read `yourShare` from there instead of the sentence.
 
 If the sign-in link points at the wrong address, set `PUBLIC_URL=https://YOUR-ADDRESS` in `split-it.env` and restart the app.
