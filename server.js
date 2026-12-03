@@ -1914,7 +1914,7 @@ const claims = require('./claims')({ DATA_DIR, docs: () => db.docs, users: () =>
 
 // AI assistant connector (Muse, Claude...): see mcp.js
 const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf,
-  nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, computeSplit, billDate, billNextKey, billFirstKey, simplified, pairwiseOf, version: VERSION,
+  nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
   home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
