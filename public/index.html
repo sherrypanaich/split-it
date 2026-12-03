@@ -2136,10 +2136,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.3.0', lines:[
-  ['Your apps', 'The four squares next to your profile open Budget it and Home it, when they run alongside Split it.'],
-  ['Opens signed in', 'Home it and Budget it open Split it as you, with no sign-in page, once they’re linked.'],
-  ['On the bedroom screen', 'Home it can show Split it inside itself, with a Back button.'] ] };
+const NEWS = { v:'2.4.0', lines:[
+  ['Part payments', 'Got $100 of what someone owes? Open their page and tap “paid me some”. The rest stays owed.'],
+  ['All, half or some', 'Every settle-up now lets you pick all of it, half, or type just what was paid.'],
+  ['Still owed', 'While you type, it shows what will still be owed after.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
