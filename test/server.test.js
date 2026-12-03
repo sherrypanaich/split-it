@@ -246,6 +246,28 @@ test('only the person who was paid can say the money arrived', async () => {
   assert.strictEqual((await ben.set('expenses/' + id('p'), payment(ben, ben.uid, cat.uid, 500, { confirmed: false }))).status, 422, 'to someone outside the group');
 });
 
+test('a payment cannot be made to count by editing it into place', async () => {
+  // Ben pays the guest, which counts right away, then points the same payment at Ana
+  const p = id('p');
+  assert.strictEqual((await ben.set('expenses/' + p, payment(ben, ben.uid, 'guest_dee', 700, { confirmed: true }))).status, 200);
+  const r = await ben.update('expenses/' + p, { to: ana.uid, people: [ben.uid, ana.uid] });
+  assert.strictEqual(r.status, 422, 'a counted payment pointed at Ana needs her yes'); assert.match(r.data.error, /can confirm/);
+  assert.strictEqual((await ana.doc('expenses/' + p)).data.data.to, 'guest_dee', 'nothing changed');
+  assert.strictEqual((await ben.update('expenses/' + p, { to: ana.uid, people: [ben.uid, ana.uid], confirmed: false })).status, 200, 'as one that waits for her, it is fine');
+  // Ana confirmed $700 from Ben; Ben cannot turn it into money from the guest instead (which would leave his own debt cleared twice over)
+  const q = id('p');
+  assert.strictEqual((await ana.set('expenses/' + q, payment(ana, ben.uid, ana.uid, 700, { confirmed: true }))).status, 200);
+  assert.strictEqual((await ben.update('expenses/' + q, { from: 'guest_dee', people: ['guest_dee', ana.uid] })).status, 422, 'who paid is part of what Ana confirmed');
+  assert.strictEqual((await ana.update('expenses/' + q, { from: 'guest_dee', people: ['guest_dee', ana.uid] })).status, 200, 'Ana herself can correct who paid her');
+  // an expense turned into a payment by an edit counts as a new payment
+  const e = id();
+  assert.strictEqual((await ben.set('expenses/' + e, expense(ben, 3000, { [ana.uid]: 1500, [ben.uid]: 1500 }))).status, 200);
+  const turned = { kind: 'payment', from: ben.uid, to: ana.uid, amount: 3000, split: null, paidBy: null, people: [ben.uid, ana.uid] };
+  assert.strictEqual((await ben.update('expenses/' + e, turned)).status, 422, 'not as a counted payment');
+  assert.strictEqual((await ben.update('expenses/' + e, { ...turned, confirmed: false })).status, 200, 'only as one Ana still has to confirm');
+  for (const x of [p, q, e]) await ana.update('expenses/' + x, { deletedAt: Date.now(), deletedBy: ana.uid });   // leave the group's balances as they were
+});
+
 test('a new housemate and their first expense can be saved together', async () => {
   const e = id();
   const r = await ana.write({ op: 'set', path: `groups/${GID}/members/guest_eli`, data: { kind: 'guest', name: 'Eli', active: true } },
@@ -536,6 +558,23 @@ test('an assistant can do the v2.4 things too: part payments both ways, confirmi
   const hy = (await ana.doc('expenses/e_hydro_dec')).data.data;
   assert.deepStrictEqual([hy.amount, hy.status ?? null, hy.split[ana.uid] + hy.split[ben.uid]], [8101, null, 8101]);
   assert.match((await tool(anaKey, 'fill_bill_amount', { bill: 'hydro', amount: 5 })).text, /No bills are waiting|No bill waiting for an amount called "hydro"/, 'filled once, it is not waiting any more');
+  // two months of one bill waiting: part of its name still means that bill, and the older month is filled first
+  const gas = (date, extra = {}) => ({ kind: 'expense', title: 'Gas bill', amount: 0, split: {}, paidBy: ana.uid, people: [ana.uid], groupId: GID, date, category: 'utilities', status: 'needs_amount', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, createdAt: Date.now(), addedBy: ana.uid, ...extra });
+  assert.strictEqual((await ana.write({ op: 'set', path: 'expenses/e_gas_nov', data: gas('2026-11-01') }, { op: 'set', path: 'expenses/e_gas_dec', data: gas('2026-12-01') })).status, 200);
+  r = await tool(anaKey, 'fill_bill_amount', { bill: 'gas', amount: 40 });
+  assert.ok(!r.isError, r.text); assert.match(r.text, /"Gas bill" for 2026-11-01: \$40\.00/);
+  assert.deepStrictEqual([(await ana.doc('expenses/e_gas_nov')).data.data.amount, (await ana.doc('expenses/e_gas_dec')).data.data.status], [4000, 'needs_amount'], 'November is filled, December still waits');
+  // the same name waiting in two groups is two bills: it asks which group instead of picking one
+  assert.strictEqual((await ana.set('groups/g_lake', { name: 'Lake House', createdBy: ana.uid, createdAt: Date.now() })).status, 200);
+  assert.strictEqual((await ana.write({ op: 'set', path: `groups/g_lake/members/${ana.uid}`, data: { kind: 'account', active: true, joinedAt: Date.now() } }, { op: 'set', path: `groups/g_lake/members/${ben.uid}`, data: { kind: 'account', active: true, joinedAt: Date.now() } })).status, 200);
+  assert.strictEqual((await ana.set('expenses/e_gas_lake', gas('2026-10-01', { groupId: 'g_lake' }))).status, 200);
+  r = await tool(anaKey, 'fill_bill_amount', { bill: 'Gas bill', amount: 55 });
+  assert.ok(r.isError, 'the older one in the other group is not filled by a guess'); assert.match(r.text, /more than one group: .*Say which group/, r.text);
+  assert.strictEqual((await ana.doc('expenses/e_gas_lake')).data.data.status, 'needs_amount');
+  r = await tool(anaKey, 'fill_bill_amount', { bill: 'gas', amount: 55, group: 'Maple St' });
+  assert.ok(!r.isError, r.text); assert.strictEqual((await ana.doc('expenses/e_gas_dec')).data.data.amount, 5500);
+  for (const x of ['e_gas_nov', 'e_gas_dec', 'e_gas_lake']) await ana.update('expenses/' + x, { deletedAt: Date.now(), deletedBy: ana.uid });
+  assert.strictEqual((await ana.update('groups/g_lake', { archived: true })).status, 200);
 
   // chores: add one, it's Ana's turn first, done passes it to Ben
   r = await tool(anaKey, 'add_chore', { group: 'Maple St', title: 'Clean the fridge', every: '2 weeks', people: ['me', 'Ben'], first_due: '2026-12-01' });

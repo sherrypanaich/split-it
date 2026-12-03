@@ -103,3 +103,56 @@ if (APP !== 'home') test('a linked-apps key opens the app signed in, once', asyn
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) });
   assert.strictEqual(mcp.status, 200);
 });
+
+// A sign-in another app handed over came from a key on the laptop, not from a password and a sign-in code.
+// It can use the app for a day; it can't change how people get in, run the owner's tools or hand out keys.
+if (APP !== 'home') test('a handed-over sign-in lasts a day and can’t change how you get in', async () => {
+  const forApps = keyFrom(cli(['mcp-key', 'Ana', '--apps']));
+  const r = await fetch(`http://127.0.0.1:${PORT}/api/handoff`, { method: 'POST', headers: { Authorization: 'Bearer ' + forApps, 'Content-Type': 'application/json' }, body: '{}' });
+  const { path: where } = await r.json();
+  const b = browser(), first = await b.get(where);
+  assert.strictEqual(first.status, 302);
+  assert.match(first.headers.get('set-cookie'), /Max-Age=86400(;|$)/, 'the cookie lasts a day');
+  assert.strictEqual((await b.get('/api/apps')).status, 200, 'the app itself works');
+  assert.strictEqual((await b.get('/api/account')).status, 200, 'and looking at the account is fine');
+  for (const [u, body] of [['/api/account/code/start', {}], ['/api/account/password', { current: 'ana-password', next: 'a new password 1' }], ['/api/account/email', { email: 'x@example.com', current: 'ana-password' }],
+    ['/api/account/signout-all', {}], ['/api/invite', {}], ['/api/assistants/key', { name: 'Sneaky' }], ['/api/admin/reset-link', { id: 'x' }], ['/api/me/delete', { password: 'ana-password', name: 'Ana', confirm: 'Ana' }]]) {
+    const x = await b.post(u, body);
+    assert.strictEqual(x.status, 403, u); assert.strictEqual(x.data.need, 'signin', u); assert.match(x.data.error, /sign in here with your password/, u);
+  }
+  assert.strictEqual((await b.get('/api/admin/overview')).status, 403, 'the owner’s page too');
+  // connecting an assistant from it asks for the name and password, never one tap
+  const reg = await (await fetch(`http://127.0.0.1:${PORT}/oauth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ client_name: 'Helper', redirect_uris: ['https://assistant.example/cb'] }) })).json();
+  const page = await fetch(`http://127.0.0.1:${PORT}/oauth/authorize?response_type=code&client_id=${reg.client_id}&redirect_uri=${encodeURIComponent('https://assistant.example/cb')}&code_challenge=abc&code_challenge_method=S256`,
+    { headers: { Cookie: (first.headers.get('set-cookie') || '').split(';')[0] }, redirect: 'manual' });
+  const html = await page.text();
+  assert.match(html, /name="password"/); assert.doesNotMatch(html, /name="allow"/);
+  // it is marked in users.json, and a day of use doesn't push it on
+  const users = JSON.parse(fs.readFileSync(path.join(DIR, 'data', 'users.json'), 'utf8'));
+  const handed = Object.values(users.sessions).filter(s => s.ho);
+  assert.strictEqual(handed.length >= 1, true);
+  const { slideSession } = require('../accounts.js');
+  assert.strictEqual(slideSession({ ...handed[0] }, 30, Date.now() + 2 * 864e5 - 864e5 - 1), false, 'never renewed');
+  // a real sign-in is not held back
+  const me = browser(); await me.post('/api/login', { name: 'Ana', password: 'ana-password' });
+  assert.strictEqual((await me.post('/api/invite', {})).status, 200);
+  assert.strictEqual((await me.post('/api/login', { name: 'Ana', password: 'ana-password' })).status, 200, 'the password did not change');
+});
+
+// HANDOFF_FROM=local: only an app on this computer or the home network may ask for the one-time sign-in address
+if (APP !== 'home') test('with HANDOFF_FROM=local, a linked-apps key is no use from the internet', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'links-local-')), port = await freePort();
+  const env2 = { ...env, DATA_DIR: path.join(dir, 'data'), PORT: String(port), HANDOFF_FROM: 'local' };
+  const run = (args, input = '') => { const r = spawnSync(process.execPath, [SERVER, ...args], { env: env2, input, encoding: 'utf8' }); return (r.stdout || '') + (r.stderr || ''); };
+  assert.match(run(['add-user', 'Ana'], 'ana-password\nana-password\n'), /Added/);
+  const key = keyFrom(run(['mcp-key', 'Ana', '--apps']));
+  const p2 = spawn(process.execPath, [SERVER], { env: env2, stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+      const on = d => { out += d; if (/running at/i.test(out)) { clearTimeout(t); res(); } }; p2.stdout.on('data', on); p2.stderr.on('data', on); });
+    const ask = from => fetch(`http://127.0.0.1:${port}/api/handoff`, { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', ...(from ? { 'X-Forwarded-For': from } : {}) }, body: '{}' });
+    assert.strictEqual((await ask('203.0.113.7')).status, 403, 'from the internet: no');
+    assert.strictEqual((await ask('')).status, 200, 'from this computer: yes');
+    assert.strictEqual((await ask('192.168.0.27')).status, 200, 'from the home network: yes');
+  } finally { const gone = new Promise(r => p2.on('exit', r)); p2.kill(); await gone; fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});

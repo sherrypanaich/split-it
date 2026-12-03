@@ -21,9 +21,11 @@ const readline = require('readline');
 const zlib = require('zlib');
 const net = require('net');
 const push = require('./push');
+// Phone notifications only go to public https addresses (push.js). PUSH_ALLOW names others to allow, split by commas.
+const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.4.1';
+const VERSION = '2.4.2';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -139,7 +141,7 @@ const diskError = e => { if (e && typeof e === 'object' && !e.storage) { e.stora
 const save = (file, obj) => {
   const tmp = file + '.tmp', name = path.basename(file);
   try {
-    const fd = fs.openSync(tmp, 'w');
+    const fd = fs.openSync(tmp, 'w', 0o600);   // readable by this computer's user only: sign-ins, emails and everyone's expenses
     try { fs.writeSync(fd, JSON.stringify(obj)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     fs.renameSync(tmp, file);   // on disk before it replaces the old file, so a power cut leaves one good copy
   } catch (e) {
@@ -216,6 +218,8 @@ function removeUser(id) {
   let n = 0;
   for (const [t, sess] of Object.entries(users.sessions)) if (sess.uid === id) { delete users.sessions[t]; n++; }
   delete users.users[id];
+  // remembered as someone who was here, so what they shared reads "Former member" (not "Someone"), as it does when a person deletes their own account
+  users.former = users.former || {}; users.former[id] = users.former[id] || Date.now();
   saveUsers();
   const subs = subsOf(id).length;
   delete pushes.subs[id]; savePushes();
@@ -390,6 +394,12 @@ function makeClientIp(ranges) {
   };
 }
 const clientIp = makeClientIp(trustList(process.env.TRUSTED_PROXY));
+// This computer or the home network (not the internet). Used by HANDOFF_FROM=local: with it set, the one-time sign-in
+// another app can ask for (/api/handoff) is only given to an app asking from here, so a linked-apps key that leaked
+// is no use from anywhere else. Leave it unset when your other apps reach this one through its public address.
+const HOME_NETS = PRIVATE_NETS.concat(['169.254.0.0/16', 'fe80::/10']).map(parseRange);
+const isHomeAddress = a => { const b = ipBytes(a); return !!b && HOME_NETS.some(r => inRange(b, r)); };
+const HANDOFF_LOCAL = /^local$/i.test((process.env.HANDOFF_FROM || '').trim());
 const LOOPBACK = ['127.0.0.0/8', '::1/128'].map(parseRange);
 const FORWARD_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'forwarded', 'cf-connecting-ip'];
 // Straight from this computer, not passed on by a proxy or tunnel running on it.
@@ -513,7 +523,10 @@ function entryProblem(uid, p, before, after, alsoNew = new Set()) {   // -> what
     if (!who(after.from) || !who(after.to)) return gid ? 'Both people in a payment have to be in the group.' : 'Both people in a payment need an account.';
     if (after.from === after.to) return 'A payment goes from one person to another.';
     // Only the person who was paid can say the money arrived. Someone without an account can't confirm, so theirs counts right away.
-    const nowCounts = after.confirmed !== false && (fresh || before.confirmed === false || before.amount < after.amount);
+    // That holds for every way a payment can start to count: a new one, a confirmed one made bigger or pointed at
+    // someone else, and an expense turned into a payment by an edit.
+    const nowCounts = after.confirmed !== false && (fresh || before.kind !== 'payment' || before.confirmed === false
+      || before.amount < after.amount || before.to !== after.to || before.from !== after.from);
     if (nowCounts && userOf(after.to) && after.to !== uid) return `Only ${nameFor(after.to)} can confirm they got this payment.`;
     return null;
   }
@@ -1016,13 +1029,13 @@ function restoreFile(file, pass = '', { photosDir = null } = {}) {
     }
     if (got.claims) { fs.writeFileSync(path.join(DATA_DIR, 'claims.json'), got.claims, { mode: 0o600 }); claims.reload(); }
     let photos = 0;
-    if (zip) for (const name of zip.names) if (/^photos\/[a-f0-9]{24}\.jpg$/.test(name)) { fs.writeFileSync(path.join(PHOTO_DIR, name.slice(7)), zip.read(name)); photos++; }
+    if (zip) for (const name of zip.names) if (/^photos\/[a-f0-9]{24}\.jpg$/.test(name)) { fs.writeFileSync(path.join(PHOTO_DIR, name.slice(7)), zip.read(name), { mode: 0o600 }); photos++; }
     if (photosDir && fs.existsSync(photosDir)) {
       const keys = new Map();
       for (const f of fs.readdirSync(photosDir)) {
         const m = f.match(/^([a-f0-9]{24}\.jpg)(\.locked)?$/); if (!m) continue;
         const to = path.join(PHOTO_DIR, m[1]); if (fs.existsSync(to)) continue;
-        try { const b = fs.readFileSync(path.join(photosDir, f)); fs.writeFileSync(to, m[2] ? unlockBuf(b, pass, keys) : b); photos++; }
+        try { const b = fs.readFileSync(path.join(photosDir, f)); fs.writeFileSync(to, m[2] ? unlockBuf(b, pass, keys) : b, { mode: 0o600 }); photos++; }
         catch (e) { if (!e.locked) throw e; }   // a photo locked with another passphrase is skipped
       }
     }
@@ -1534,6 +1547,8 @@ const SECURITY = {
 // One place that sends bytes: gzip when the phone accepts it, plus the security headers.
 function out(res, code, headers, body) {
   const req = res.req, h = { ...SECURITY, ...headers };
+  // Reached over https: the browser keeps to https for this address from now on, for half a year
+  if (req && secure(req)) h['Strict-Transport-Security'] = 'max-age=15552000';
   let buf = Buffer.isBuffer(body) ? body : Buffer.from(body == null ? '' : String(body));
   if (buf.length > 800 && !h['Content-Encoding'] && compressible(h['Content-Type'] || '') && gzOk(req)) { buf = zlib.gzipSync(buf, { level: 6 }); h['Content-Encoding'] = 'gzip'; h.Vary = 'Accept-Encoding'; }
   h['Content-Length'] = buf.length;
@@ -1622,13 +1637,16 @@ async function handle(req, res) {
   // Opening Split it from Home it or Budget it already signed in (links.js). The other app holds a linked-apps key
   // (mcp-key NAME --apps) and asks for a one-time address; that address signs this browser in once, within a minute.
   if (p === '/api/handoff' && req.method === 'POST') {
+    // HANDOFF_FROM=local: only an app asking from this computer or the home network gets one, whatever key it holds
+    if (HANDOFF_LOCAL && !isHomeAddress(clientIp(req))) return send(res, 403, { error: 'This Split it only hands a sign-in to apps on its own computer or home network.' });
     const who = mcp.appsKeyOwner(req); if (!who) return send(res, 401, { error: 'That needs a linked-apps key.' });
     return send(res, 200, { path: '/handoff?t=' + links.ticket(who) });
   }
   if (p === '/handoff' && req.method === 'GET') {
     const who = links.redeem(url.searchParams.get('t'));
     if (!who || !userOf(who)) { res.writeHead(302, { Location: uid ? '/' : '/login' }); return res.end(); }
-    if (who !== uid) accounts.startSession(req, res, who);
+    // A handed-over sign-in lasts a day and can't change how people get in or use the owner's tools (accounts.js)
+    if (who !== uid) accounts.startSession(req, res, who, { handoff: true });
     res.writeHead(302, { Location: '/' }); return res.end();
   }
   if (p === '/login' && req.method === 'GET') return file(res, 'login.html');
@@ -1661,6 +1679,9 @@ async function handle(req, res) {
   }
   const me = userOf(uid);
   if (!me.lastSeen || Date.now() - me.lastSeen > 3600e3) { me.lastSeen = Date.now(); try { saveUsers(); } catch {} }   // a full disk mustn't stop reading
+  // A sign-in handed over by another app can use Split it, but not run it, delete the account or hand out keys (accounts.js)
+  if ((p.startsWith('/api/admin/') || p === '/api/me/delete' || (p.startsWith('/api/assistants/') && req.method !== 'GET')) && accounts.handedOver(req))
+    return send(res, 403, { error: accounts.handedMsg, need: 'signin' });
 
   if (p === '/' || p === '/index.html') return file(res, 'index.html', null, 'private, no-cache');
   if (p === '/shim.js') return file(res, 'shim.js', null, 'private, no-cache');
@@ -1684,7 +1705,7 @@ async function handle(req, res) {
     const buf = await readRaw(req, 6e6);
     if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8) return send(res, 400, { error: 'not a jpeg' });
     const id = crypto.randomBytes(12).toString('hex');
-    try { fs.writeFileSync(path.join(PHOTO_DIR, id + '.jpg'), buf); }
+    try { fs.writeFileSync(path.join(PHOTO_DIR, id + '.jpg'), buf, { mode: 0o600 }); }
     catch (e) { try { fs.unlinkSync(path.join(PHOTO_DIR, id + '.jpg')); } catch {} return send(res, 507, { error: diskMessage(e) }); }
     photoCount.set(key, n + 1); if (photoCount.size > 500) photoCount.clear();
     return send(res, 200, { id });
@@ -1701,10 +1722,12 @@ async function handle(req, res) {
   if (p === '/api/push/who') return send(res, 200, { uids: Object.keys(pushes.subs).filter(id => pushes.subs[id].length) });
   if (p === '/api/push/subscribe' && req.method === 'POST') {
     const sub = await readBody(req);
-    if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth)
+    if (!sub || typeof sub.endpoint !== 'string' || !push.okEndpoint(sub.endpoint, PUSH_ALLOW) || typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string' || sub.keys.p256dh.length > 200 || sub.keys.auth.length > 100)
       return send(res, 400, { error: 'bad subscription' });
     for (const id in pushes.subs) pushes.subs[id] = pushes.subs[id].filter(s => s.endpoint !== sub.endpoint);
-    (pushes.subs[uid] = pushes.subs[uid] || []).push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+    const list = pushes.subs[uid] = pushes.subs[uid] || [];
+    list.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+    if (list.length > 10) list.splice(0, list.length - 10);   // a phone's old subscriptions, long replaced
     savePushes();
     return send(res, 200, { ok: true });
   }
@@ -1918,7 +1941,8 @@ const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveD
   home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
-  session: req => { const t = cookies(req).hs, s = sessionGet(users, t); return s && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
+  // a handed-over sign-in (s.ho) can't approve an assistant with one tap: the page asks for the name and password instead
+  session: req => { const t = cookies(req).hs, s = sessionGet(users, t); return s && !s.ho && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
 
 // The split engine and balance rules, for the tests (node --test test/*.test.js).
 module.exports = { ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, splitEqual, splitShares, itemsSplit, computeSplit, netOf, pairwiseOf, simplified, billDate, billNextKey, billFirstKey, billDueOn, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay };
@@ -1930,6 +1954,8 @@ if (require.main === module) {
     if (!Object.keys(users.users).length) console.log('No users yet. Add one with: node server.js add-user YOURNAME');
     if (+process.versions.node.split('.')[0] < 22) console.log(`Heads-up: this is Node ${process.version}. Split it is tested on Node 22 and 24; older ones no longer get security fixes.`);
     claimLock(); process.on('exit', dropLock);
+    // Files written before 2.4.2 could be read by other users of this computer: close them once, here
+    for (const f of ['db.json', 'users.json', 'push.json', 'push-keys.json', 'oauth.json', 'claims.json', 'users.json.bak', 'push.json.bak']) try { fs.chmodSync(path.join(DATA_DIR, f), 0o600); } catch {}
     for (const f of fs.readdirSync(WORK_DIR)) fs.rm(path.join(WORK_DIR, f), { force: true }, () => {});   // left by a crash
     if (process.env.TZ === undefined && serverZone() === 'UTC') console.log('Heads-up: the clock here is on UTC. Set TZ (for example TZ=America/Toronto) so reminders and "today" follow your time.');
     backup(true); setInterval(() => backup(false), 60 * 60e3);   // a copy at every start, then every 6 hours

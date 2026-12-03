@@ -10,7 +10,8 @@
 //     setCookie, cookies, clientIp, misses, tooManyTries, nameFor, readBody, send, file, secure, SESSION_DAYS, endSessions;
 //     optional: appName, envFile, cookieName, tagline, noteMiss, slowDown, notify, inviteInfo, onJoin, cancelClaim.
 //   handle also has: base(req) (the app's address), resetLink(req, uid), needsCode(uid), checkCode(uid, code),
-//     codeTicket(uid), codeOff(uid), totp(secret, step), startSession(req, res, uid), uniqueTag(name, but), ensureTags().
+//     codeTicket(uid), codeOff(uid), totp(secret, step), startSession(req, res, uid, { handoff }), handedOver(req),
+//     handedMsg, uniqueTag(name, but), ensureTags().
 //   Session helpers, also on module.exports: sessionKey(token) (the sha256 kept in users.json), sessionGet(store, token),
 //     sessionPut(store, token, rec), sessionDrop(store, token), migrateSessions(store), slideSession(rec, days, at).
 //
@@ -29,7 +30,7 @@ const crypto = require('crypto');
 
 // ---------- sessions (shared helpers; both apps' server.js use them too) ----------
 // A sign-in cookie holds a random token. users.json keeps only its sha256, so a copied backup can't sign anyone in.
-// Each record is { uid, exp, at (signed in), slid (last time exp was pushed on) }.
+// Each record is { uid, exp, at (signed in), slid (last time exp was pushed on), ho (handed over by another app) }.
 const sessionKey = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const sessionGet = (store, t) => { const k = t && sessionKey(t); return k && store.sessions && Object.hasOwn(store.sessions, k) ? store.sessions[k] : null; };
 const sessionPut = (store, t, rec) => { store.sessions = store.sessions || {}; store.sessions[sessionKey(t)] = rec; return rec; };
@@ -41,8 +42,9 @@ const migrateSessions = store => {
   store.sessions = out; store.sessionsHashed = true; return true;
 };
 // A session in use keeps going: each day it's used, it runs `days` from then. True when it moved (save, and send the cookie again).
+// One that another app handed over (ho) is never pushed on: it ends a day after it began.
 const slideSession = (s, days, at = Date.now()) => {
-  if (!s || s.exp < at || at - (s.slid || s.at || 0) < 864e5) return false;
+  if (!s || s.ho || s.exp < at || at - (s.slid || s.at || 0) < 864e5) return false;
   s.exp = at + days * 864e5; s.slid = at; return true;
 };
 
@@ -74,13 +76,20 @@ module.exports = function accounts(h) {
   }
   // A wrong try counts against the address it came from and, when we know it, the account it was aimed at.
   const miss = h.noteMiss || (req => { const ip = clientIp(req), m = misses.get(ip); misses.set(ip, { n: (m && now() - m.at < 15 * 60e3 ? m.n : 0) + 1, at: now() }); });
-  function startSession(req, res, uid) {
-    const t = crypto.randomBytes(32).toString('hex');
+  // A sign-in that another of your apps handed over (links.js, the "open it already signed in" button) came from a
+  // key kept on the laptop, not from your password and sign-in code. So it lasts a day, is never renewed, and can't
+  // change how people get in (password, email, sign-in code, Google, invite links) or use the owner's tools and
+  // assistant keys: for those you sign in here yourself. Using the app (your expenses, your budget) works as usual.
+  const HANDOFF_HOURS = 24;
+  function startSession(req, res, uid, { handoff = false } = {}) {
+    const t = crypto.randomBytes(32).toString('hex'), ms = handoff ? HANDOFF_HOURS * 3600e3 : SESSION_DAYS * 864e5;
     for (const [k, s] of Object.entries(U().sessions)) if (s.exp < now()) delete U().sessions[k];
-    sessionPut(U(), t, { uid, exp: now() + SESSION_DAYS * 864e5, at: now() });
+    sessionPut(U(), t, { uid, exp: now() + ms, at: now(), ...(handoff ? { ho: 1 } : {}) });
     saveUsers();
-    setCookie(req, res, t, SESSION_DAYS * 86400);
+    setCookie(req, res, t, Math.round(ms / 1000));
   }
+  const handedOver = req => { const s = sessionGet(U(), cookies(req)[COOKIE]); return !!(s && s.ho && s.exp > now()); };
+  const handedMsg = `You opened ${APP} from another of your apps, without typing your password. For this part, sign out and sign in here with your password.`;
   // Wrong tries aimed at one account slow that account's sign-in down; they never lock it (see slowDown in server.js).
   const pause = uid => (h.slowDown ? h.slowDown(uid) : null);
   // Add a cookie without dropping one this answer already sets (a refreshed sign-in, say).
@@ -300,7 +309,7 @@ module.exports = function accounts(h) {
     if (p === '/auth/google' && m === 'GET') {
       if (!G_ID || !G_SECRET) return back(res, '/login', `Google sign-in isn’t set up on this ${APP} yet.`), true;
       const mode = url.searchParams.get('mode');
-      if (mode === 'link') { if (!me) return back(res, '/login'), true; googleStart(req, res, 'link', uid); return true; }
+      if (mode === 'link') { if (!me) return back(res, '/login'), true; if (handedOver(req)) return back(res, '/', handedMsg), true; googleStart(req, res, 'link', uid); return true; }
       if (mode === 'join') { googleStart(req, res, 'join', null, url.searchParams.get('invite') || ''); return true; }
       googleStart(req, res, 'login', null, null, url.searchParams.get('next')); return true;
     }
@@ -371,6 +380,8 @@ module.exports = function accounts(h) {
     }
 
     if (!me) return false;   // everything below needs a signed-in person
+    // a handed-over sign-in can't change how people get in (see startSession)
+    if (m !== 'GET' && (p.startsWith('/api/account/') || p === '/api/invite') && handedOver(req)) return send(res, 403, { error: handedMsg, need: 'signin' }), true;
     if (!me.tag) ensureTags();
 
     if (p === '/api/invite' && m === 'POST') {
@@ -472,7 +483,7 @@ module.exports = function accounts(h) {
       if (!(me.emailVerified && me.email === e && !me.pendingEmail)) {
         const wait = tooManyTries(req, uid); if (wait) return send(res, 429, { error: wait }), true;
         const sess = sessionGet(U(), cookies(req)[COOKIE]);
-        const fresh = sess && sess.uid === uid && now() - (sess.at || 0) < 10 * 60e3;
+        const fresh = sess && sess.uid === uid && !sess.ho && now() - (sess.at || 0) < 10 * 60e3;
         let ok = false;
         if (current && me.hash) ok = pwOk(String(current), me);
         if (!ok && code && needsCode(uid)) { await pause(uid); ok = checkCode(uid, code); }
@@ -551,7 +562,7 @@ module.exports = function accounts(h) {
   handle.base = base;
   // A one-time reset link the owner can hand to someone who is locked out (works for a day).
   handle.resetLink = (req, uid) => `${base(req)}/login#reset=${makeCode('reset', { uid }, 60 * 24)}`;
-  Object.assign(handle, { needsCode, checkCode, codeTicket, codeOff, totp, startSession, uniqueTag, ensureTags });
+  Object.assign(handle, { needsCode, checkCode, codeTicket, codeOff, totp, startSession, handedOver, handedMsg, uniqueTag, ensureTags });
   ensureTags();
   return handle;
 };

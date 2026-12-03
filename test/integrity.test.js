@@ -101,7 +101,7 @@ before(async () => {
   PORT = await freePort();
   phones = await startPhones();
   env = { ...process.env, DATA_DIR: DATA, PORT: String(PORT), HOST: '127.0.0.1', BACKUP_COPY_DIR: '', UPDATE_CHECK: 'off', MAX_DOCS_PER_PERSON: '30',
-    RESEND_API_KEY: '', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', PUBLIC_URL: '', ...(phones ? { NODE_EXTRA_CA_CERTS: phones.cert } : {}) };
+    RESEND_API_KEY: '', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', PUBLIC_URL: '', ...(phones ? { NODE_EXTRA_CA_CERTS: phones.cert, PUSH_ALLOW: 'https://127.0.0.1:' + phones.port } : {}) };
   for (const name of ['Ana', 'Ben', 'Cat']) assert.match(cli(['add-user', name], name.toLowerCase() + '-password\n'), /Added/);
   proc = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
