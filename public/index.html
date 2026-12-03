@@ -1117,6 +1117,11 @@ const youOr = id => id === myUid ? 'You' : nameOf(id);
 const youOrLower = id => id === myUid ? 'you' : nameOf(id);
 const verb = (id, v) => id === myUid ? v : v+'s';
 const isGuest = id => { const r = personRec(id); return r && r.kind !== 'account'; };
+// Someone who had an account here and doesn't any more (the owner removed it): they can't sign in to confirm a payment.
+// (Only once the laptop has been asked about them: until then, not knowing isn't the same as gone.)
+const accountGone = id => LAPTOP && !!S.profGot?.has(id) && !!S.people[id] && (!S.prof[id] || !!S.prof[id].former);
+// A payment to someone who can't confirm it counts straight away (the server has the same rule).
+const cantConfirm = id => isGuest(id) || accountGone(id);
 const av = (id, size, gid) => { const c = colorOf(id); const gm = gid ? groupMembers(gid).find(m=>m.id===id) : null;
   const cls = 'av'+(size?' '+size:'')+(gm&&gm.active===false?' gone':'')+(personRec(id)?.kind==='guest'?' ghost':'');
   return `<span class="${cls}" style="background:${c};color:${inkOn(c)}" aria-hidden="true">${esc(nameOf(id).trim().charAt(0).toUpperCase())}</span>`; };
@@ -1125,8 +1130,10 @@ async function refreshProfiles(){
   if(!user || profBusy) return; const ids = Object.keys(S.people); if(!ids.length) return;
   profBusy = true;
   try{ const ps = await user.profiles(ids); let changed = false;
-    for(const id of ids) if((S.prof[id]?.name||'') !== (ps[id]?.name||'')) changed = true;
-    S.prof = bare({...S.prof, ...ps}); if(changed) schedule(); }
+    for(const id of ids) if((S.prof[id]?.name||'') !== (ps[id]?.name||'') || !S.prof[id] !== !ps[id]) changed = true;
+    // on the laptop, no answer for someone means their account was removed: forget the old answer too
+    const next = bare({...S.prof}); for(const id of ids){ if(ps[id]) next[id] = ps[id]; else if(LAPTOP) delete next[id]; }
+    S.prof = next; S.profGot = new Set([...(S.profGot||[]), ...ids]); if(changed) schedule(); }
   finally{ profBusy = false; }
 }
 
@@ -1141,6 +1148,9 @@ const ctxIsPrivate = ctx => ctx.type!=='group' && (ctx.priv || ctxIds(ctx).some(
 const ctxEntries = ctx => ctx.type==='group' ? groupEntries(ctx.id)
   : (ctxIsPrivate(ctx) ? S.privEntries : S.expensesRaw.filter(e=>e.groupId===null)).filter(e => ctxIds(ctx).every(id => e.people.includes(id)));
 const isContact = id => S.privFriends.some(f => f.id===id && f.kind==='contact');
+// Recorded as paid from one person to another in a place, and still waiting for the other person's yes.
+// It doesn't count yet, so the balance still shows it as owed: the Settle up rows take it off, so it isn't recorded twice.
+const pendingPaid = (ctx, from, to) => ctxIsPrivate(ctx) ? 0 : alive(ctxEntries(ctx)).filter(e => e.kind==='payment' && e.confirmed===false && e.from===from && e.to===to).reduce((t,e)=>t+e.amount,0);
 function netOf(list){
   const net = {};
   for(const e of counts(list)){
@@ -1966,10 +1976,11 @@ function nextPayer(gid){
 // Payments I marked as paid that the other person hasn't confirmed yet.
 function waitingNote(filter){
   const p = alive(S.expensesRaw).filter(e => e.kind==='payment' && e.confirmed===false && (e.from===myUid || e.to===myUid) && filter(e));
-  const out = p.filter(e=>e.from===myUid), inn = p.filter(e=>e.to===myUid);
+  const out = p.filter(e=>e.from===myUid && !cantConfirm(e.to)), stuck = p.filter(e=>e.from===myUid && cantConfirm(e.to)), inn = p.filter(e=>e.to===myUid);
   const parts = [];
   const sumBy = (l, k) => { const m = {}; l.forEach(e => m[e[k]] = (m[e[k]]||0) + e.amount); return Object.entries(m); };
   if(out.length) parts.push(`${sumBy(out,'to').map(([id,a])=>`${money(a)} pending to ${esc(firstName(id))}`).join(', ')}. It counts once they confirm they got it.`);
+  if(stuck.length) parts.push(`${sumBy(stuck,'to').map(([id,a])=>`${money(a)} to ${esc(firstName(id))}`).join(', ')} was never confirmed, and they aren’t on Split it any more. Open the payment to count it.`);
   if(inn.length) parts.push(`${sumBy(inn,'from').map(([id,a])=>`${money(a)} pending from ${esc(firstName(id))}`).join(', ')}. Confirm it once you’ve got it.`);
   return parts.length ? `<p class="note waiting">${icon('clock','tiny')} ${parts.join(' ')}</p>` : '';
 }
@@ -2406,9 +2417,13 @@ function viewGroup(gid){
     const sorted = plan.slice().sort((a,b)=> ((b.from===myUid||b.to===myUid)-(a.from===myUid||a.to===myUid)) || b.amount-a.amount);
     h += `<div class="card">` + sorted.map(p => { const mine = p.from===myUid || p.to===myUid, guestSide = isGuest(p.from) || isGuest(p.to);
       const txt = p.from===myUid ? `You pay ${esc(nameOf(p.to))}` : p.to===myUid ? `${esc(nameOf(p.from))} pays you` : `${esc(nameOf(p.from))} pays ${esc(nameOf(p.to))}`;
-      const waiting = !mine && waitingPay(gid, p), canRecord = canWrite && !waiting;
-      const data = esc(JSON.stringify({...p, gid}));
-      return `<div class="settle${mine?' mine':''}"><div class="line">${av(p.from,'',gid)}<span class="arrow">→</span>${av(p.to,'',gid)}<div class="who"><div class="amt">${money(p.amount)}</div><div class="desc">${txt}${waiting?` <span class="mut">· waiting for ${esc(firstName(p.to))} to confirm</span>`:''}</div></div></div>
+      // what's already recorded and waiting for a yes: all of it hides the buttons, part of it comes off what they offer
+      const pend = pendingPaid({type:'group', id:gid}, p.from, p.to), waiting = pend >= p.amount, canRecord = canWrite && !waiting;
+      const data = esc(JSON.stringify({...p, amount:p.amount-(waiting?0:pend), gid}));
+      const wait = !pend ? '' : p.to!==myUid && cantConfirm(p.to) ? `${money(pend)} was recorded and never confirmed. Open that payment to count it`
+        : waiting ? (p.to===myUid ? `${esc(firstName(p.from))} marked it paid. Confirm it under Needs you` : `waiting for ${esc(firstName(p.to))} to confirm`)
+        : `${money(pend)} of it is waiting for ${p.to===myUid?'you':esc(firstName(p.to))} to confirm`;
+      return `<div class="settle${mine?' mine':''}"><div class="line">${av(p.from,'',gid)}<span class="arrow">→</span>${av(p.to,'',gid)}<div class="who"><div class="amt">${money(p.amount)}</div><div class="desc">${txt}${wait?` <span class="mut">· ${wait}</span>`:''}</div></div></div>
         ${canRecord?`<div class="acts"><button class="btn sm${mine||guestSide?' primary':''}" data-pay='${data}'>${p.from===myUid?'I paid this':p.to===myUid?'I got this':'Record it'}</button><button class="btn sm" data-paypart='${data}'>Only part</button>${p.to===myUid?`<button class="btn sm" data-nudge='${data}'>Copy reminder</button>`:''}${p.from===myUid?etBtn(p.to):''}</div>`:''}</div>`; }).join('') + `</div>
       <p class="note">${simp?`${plan.length} transfer${plan.length>1?'s':''} clear${plan.length>1?'':'s'} the group.`:'Each person pays back exactly who covered them.'} Saw someone pay? Anyone in the group can record it, and the person who got the money confirms.</p>`;
   }
@@ -2722,7 +2737,6 @@ function openGroupEditor(gid){
   });
 }
 // a payment for this transfer is already recorded and waiting to be confirmed, so don't offer to record it twice
-const waitingPay = (gid, p) => groupEntries(gid).filter(e => e.kind==='payment' && e.confirmed===false && !e.deletedAt && e.from===p.from && e.to===p.to).reduce((t,e)=>t+e.amount,0) >= p.amount;
 function openMember(gid, id){
   const g = S.groups[gid], m = groupMembers(gid).find(x=>x.id===id); if(!m) return;
   const b = netOf(groupEntries(gid))[id]||0, guest = m.kind==='guest', isMe = id===myUid, creator = g.createdBy===myUid;
@@ -2749,7 +2763,7 @@ function openMember(gid, id){
        : !canOut ? `<p class="note" style="margin-top:0">${id===g.createdBy ? `${esc(firstName(id))} runs this group, so only they can leave it.` : `Only ${esc(nameOf(g.createdBy))}, who runs the group, can move ${esc(firstName(id))} out.`}</p>`
        : `<button class="btn block" id="out" ${b||paysBills.length?'disabled':''}>${isMe?'Leave this group':`Move ${esc(firstName(id))} out`}</button>
           <p class="note">${b?`Settle the ${money(Math.abs(b))} balance first.`:paysBills.length?`${isMe?'You pay':'They pay'} ${paysBills.map(r=>esc(r.title)).join(', ')}. Change who pays first.`:'History stays. They’re taken out of future bills.'}</p>
-          ${b && moving.length ? `<div class="card">${moving.map(p => { const w = waitingPay(gid, p); return `<div class="row"><div class="body"><div class="t">${esc(youOr(p.from))} ${verb(p.from,'pay')} ${esc(youOrLower(p.to))} <b>${money(p.amount)}</b></div>${w?`<small class="mut">Waiting for ${esc(youOrLower(p.to))} to confirm</small>`:''}</div>${w ? '' : `<button class="btn sm" data-mpay='${esc(JSON.stringify({...p, gid}))}'>Record</button>`}</div>`; }).join('')}</div>` : ''}
+          ${b && moving.length ? `<div class="card">${moving.map(p => { const pend = pendingPaid({type:'group', id:gid}, p.from, p.to), w = pend >= p.amount; return `<div class="row"><div class="body"><div class="t">${esc(youOr(p.from))} ${verb(p.from,'pay')} ${esc(youOrLower(p.to))} <b>${money(p.amount)}</b></div>${w?`<small class="mut">Waiting for ${esc(youOrLower(p.to))} to confirm</small>`:pend?`<small class="mut">${money(pend)} of it is waiting for ${esc(youOrLower(p.to))} to confirm</small>`:''}</div>${w ? '' : `<button class="btn sm" data-mpay='${esc(JSON.stringify({...p, amount:p.amount-pend, gid}))}'>Record</button>`}</div>`; }).join('')}</div>` : ''}
           ${!b && paysBills.length && heirs.length ? `<label class="f">Who pays ${paysBills.length>1?'these bills':esc(paysBills[0].title)} now?</label><div class="chips">${heirs.map(u=>`<button class="chip" data-heir="${esc(u)}">${av(u,'sm',gid)}${esc(youOr(u))}</button>`).join('')}</div>` : ''}`}`:''}
     ${guest && canWrite?`<div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="sv">Save</button></div>`:''}`, sh => {
     sh.querySelectorAll('[data-col]').forEach(x => x.onclick = () => { color = Number(x.dataset.col); sh.querySelectorAll('[data-col]').forEach(y=>y.setAttribute('aria-pressed', y===x)); });
@@ -3056,10 +3070,12 @@ function openExpense(opts={}){
       const pctSum = Object.values(inp.pct||{}).reduce((s,v)=>s+v,0);
       const typedAmts = [...(st.mode==='items' ? [...st.items.map(it=>it.p), st.tax, st.tip] : (st.repeat&&st.variable) ? [] : [$('#amt').value]), ...(st.two && !st.repeat && !st.refund ? [st.paid2] : [])];
       const badAmt = typedAmts.find(amtBad);
-      if(badAmt!==undefined){ msg = amtMsg(badAmt); bad=true; }
       // say it right under the amount box too, where the eye is (the split note is further down)
       const amtWrong = amtBad($('#amt').value) && !(st.repeat&&st.variable), an = $('#amtN');
       if(an){ an.hidden = !amtWrong; if(an.textContent !== (amtWrong ? amtMsg($('#amt').value) : '')) an.textContent = amtWrong ? amtMsg($('#amt').value) : ''; $('#amt').setAttribute('aria-invalid', amtWrong ? 'true' : 'false'); }
+      // One chain, first problem wins. Keep every check below an `else if` of this one: when the note under the
+      // amount box was slipped in between, none of them ran and Save stayed on for a split that didn't add up.
+      if(badAmt!==undefined){ msg = amtMsg(badAmt); bad=true; }
       else if((st.mode==='exact'||st.mode==='items') && st.repeat){ msg='Bills can be split equally, by shares or by %.'; bad=true; }
       else if(st.cur!==HOME && st.repeat){ msg=`Bills are in ${HOME}.`; bad=true; }
       else if(st.cur!==HOME && !rate()){ msg=`Enter how many ${HOME} one ${st.cur} is worth.`; bad=true; }
@@ -3097,8 +3113,10 @@ function openExpense(opts={}){
       box.querySelector('#addItem').onclick = () => { st.items.push({n:'',p:'',ids:new Set(act)}); drawItems(); box.querySelectorAll('[data-in]')[st.items.length-1].focus(); };
       box.querySelector('#tax').oninput = e => { st.tax = e.target.value; check(); };
       box.querySelector('#tip').oninput = e => { st.tip = e.target.value; check(); };
-      box.querySelectorAll('[data-tax]').forEach(b=>b.onclick=()=>{ st.tax = (itemsSum()*+b.dataset.tax/10000).toFixed(2); box.querySelector('#tax').value = st.tax; check(); });
-      box.querySelectorAll('[data-tipp]').forEach(b=>b.onclick=()=>{ st.tip = (itemsSum()*+b.dataset.tipp/10000).toFixed(2); box.querySelector('#tip').value = st.tip; check(); });
+      // whole cents first, then dollars: 13% of $10.50 is $1.37, where 1.365.toFixed(2) says 1.36
+      const pctOf = p => (Math.round(itemsSum()*p/100)/100).toFixed(2);
+      box.querySelectorAll('[data-tax]').forEach(b=>b.onclick=()=>{ st.tax = pctOf(+b.dataset.tax); box.querySelector('#tax').value = st.tax; check(); });
+      box.querySelectorAll('[data-tipp]').forEach(b=>b.onclick=()=>{ st.tip = pctOf(+b.dataset.tipp); box.querySelector('#tip').value = st.tip; check(); });
     }
     function drawRows(){
       $('#rows').innerHTML = mem.map(id => {
@@ -3340,9 +3358,12 @@ function openDetail(id, priv){
   let body, actions = '';
   if(e.kind==='payment'){
     const party = e._priv || myUid===e.from || myUid===e.to;
+    // waiting on someone who can't answer any more (their account is gone): anyone in it can count it instead
+    const stuck = !del && !e._priv && e.confirmed===false && e.to!==myUid && cantConfirm(e.to);
     body = `<div class="pair">${av(e.from,'lg')}<span class="mut">→</span>${av(e.to,'lg')}</div>
-      <p class="detail-amt">${money(e.amount)}</p><p class="note" style="font-size:.95rem;margin:6px 0 0">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))} on ${dayLabel(e.date)}, ${esc(ctxLabel(e))}. Logged by ${esc(by(e.addedBy))}.${e.note?' Note: '+esc(e.note)+'.':''}${e.confirmed===false?` Waiting for ${esc(youOrLower(e.to))} to confirm.`:''}</p>${delNote}`;
+      <p class="detail-amt">${money(e.amount)}</p><p class="note" style="font-size:.95rem;margin:6px 0 0">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))} on ${dayLabel(e.date)}, ${esc(ctxLabel(e))}. Logged by ${esc(by(e.addedBy))}.${e.note?' Note: '+esc(e.note)+'.':''}${stuck?` It was waiting for ${esc(nameOf(e.to))} to confirm, and they aren’t on Split it any more. If the money was paid, count it.`:e.confirmed===false?` Waiting for ${esc(youOrLower(e.to))} to confirm.`:''}</p>${delNote}`;
     if(canWrite && party) actions = del ? '<button class="btn primary" id="res">Restore</button>' : '<button class="btn danger" id="del">Delete payment</button>';
+    if(canTouch && stuck) actions += '<button class="btn primary" id="cnt">Count it</button>';
   } else {
     const [,,lab] = catOf(e.category), needs = e.status==='needs_amount';
     const rule = ({shares:'by shares', exact:'by exact amounts', pct:'by percentage', items:'by items'})[e.splitMode] || 'equally';
@@ -3362,6 +3383,8 @@ function openDetail(id, priv){
     ${canTouch?`<div class="cbox"><label for="ci" class="sr">Add a comment</label><input class="in" id="ci" placeholder="Add a comment" maxlength="300" autocomplete="off"><button class="btn primary" id="cs">Send</button></div>`:''}`:'')
     + (actions?`<div class="foot">${actions}</div>`:''), sh => {
       bindDelete(sh, e); markRead(e);
+      const cnt = sh.querySelector('#cnt'); if(cnt) cnt.onclick = async () => { cnt.disabled = true;
+        if(await write(()=>db.doc('expenses/'+e._id).update({confirmed:true}))){ closeSheet(); toast('Counted. Balances are up to date'); } else cnt.disabled = false; };
       const ed = sh.querySelector('#edit'); if(ed) ed.onclick = () => openExpense({existing:e});
       const dp = sh.querySelector('#dup'); if(dp) dp.onclick = () => openExpense({copyOf:e});
       const fv = sh.querySelector('#fav'); if(fv) fv.onclick = async () => { fv.disabled = true; await toggleFav(e); closeSheet(); };
@@ -3407,7 +3430,7 @@ function bindDelete(sh, e){
 /* ================= PAYMENTS ================= */
 async function recordPayment(ctx, from, to, amount, extra={}){
   const priv = ctxIsPrivate(ctx);
-  const recipientConfirms = !priv && to!==myUid && !isGuest(to);
+  const recipientConfirms = !priv && to!==myUid && !cantConfirm(to);
   const data = {kind:'payment', from, to, amount, date:extra.date && extra.date<=today() ? extra.date : today(), note:(extra.note||'').trim().slice(0,80)||null, createdAt:Date.now(), addedBy:myUid, confirmed: !recipientConfirms, people:[from,to]};
   const id = newId('p');
   if(priv) return write(()=>privDoc().collection('entries').doc(id).set({...data, friendId: from===myUid ? to : from}));
@@ -3425,7 +3448,7 @@ function confirmPay(p, ctx, opts={}){
       <div><label class="f" for="pnote">Note (optional)</label><input class="in" id="pnote" maxlength="80" placeholder="e-Transfer ref, cash…" autocomplete="off"></div></div>
     <div class="foot"><button class="btn" data-close>Not yet</button><button class="btn primary" id="ok">Save</button></div>`, sh => {
     const pa = sh.querySelector('#pa'), ok = sh.querySelector('#ok'), pn = sh.querySelector('#pn');
-    const base = p.to===myUid||(mine&&isGuest(other))||isGuest(p.to) ? 'Recorded straight away.' : `${firstName(p.to)} gets a quick “did you get it?” to confirm.`;
+    const base = p.to===myUid||(mine&&isGuest(other))||cantConfirm(p.to) ? 'Recorded straight away.' : `${firstName(p.to)} gets a quick “did you get it?” to confirm.`;
     bindCopy(sh, () => toCents(pa.value));
     const upd = () => { const a = toCents(pa.value); ok.disabled = !a || a > p.amount*2;
       pn.innerHTML = amtBad(pa.value) ? esc(amtMsg(pa.value)) : a > p.amount ? esc(`That’s ${money(a-p.amount)} more than owed, so ${youOrLower(p.to)} would then owe it back.`)
@@ -3436,33 +3459,42 @@ function confirmPay(p, ctx, opts={}){
       const before = myTotals().net;
       if(await recordPayment(ctx, p.from, p.to, a, {date:sh.querySelector('#pd').value, note:sh.querySelector('#pnote').value})){ closeSheet();
         const left = a < p.amount ? ` ${youOr(p.from)} still owe${p.from===myUid?'':'s'} ${youOrLower(p.to)} ${money(p.amount-a)}.` : '';
-        if(!mine) return toast((p.to!==myUid && !isGuest(p.to) ? `Saved. ${firstName(p.to)} gets asked to confirm.` : 'Payment saved.') + left);
+        if(!mine) return toast((p.to!==myUid && !cantConfirm(p.to) ? `Saved. ${firstName(p.to)} gets asked to confirm.` : 'Payment saved.') + left);
         a>=p.amount ? celebrate('Paid up. You’re square with them.', before === (p.from===myUid ? -p.amount : p.amount)) : toast(`Saved ${money(a)}.${left}`); } else ok.disabled = false; };
   });
 }
 function openFriendSettle(fid, opts={}){
-  const parts = friendParts(fid), total = parts.reduce((s,p)=>s+p.amount,0); if(!total) return;
+  // What's already recorded and waiting for a yes comes off each part, so the same money isn't recorded twice.
+  const owed = friendParts(fid), parts = owed.map(p => { const pend = p.amount>0 ? pendingPaid(p.ctx, fid, myUid) : pendingPaid(p.ctx, myUid, fid);
+    return {...p, amount: Math.sign(p.amount) * Math.max(0, Math.abs(p.amount) - pend)}; }).filter(p => p.amount);
+  const total = parts.reduce((s,p)=>s+p.amount,0);
+  if(!total){ if(owed.length && !parts.length) toast(friendTotal(fid)>0 ? `${firstName(fid)} already marked it paid. Confirm it once you’ve got it` : `Already recorded. Waiting for ${firstName(fid)} to confirm`); return; }
   const sel = new Set(parts.map((p,i)=>i));
-  openSheet(head(opts.part ? (total>0 ? esc(firstName(fid))+' paid you some' : 'You paid '+esc(firstName(fid))+' some') : 'Settle up with '+esc(firstName(fid))) + `<div class="pair">${av(total>0?fid:myUid,'lg')}<span class="mut">→</span>${av(total>0?myUid:fid,'lg')}</div>
-    <p class="detail-amt" id="tot">${money(Math.abs(total))}</p><p class="note" style="font-size:.95rem;margin:4px 0 0">${total>0?esc(firstName(fid))+' pays you':'You pay '+esc(firstName(fid))}</p>
+  openSheet(head(opts.part ? (total>0 ? esc(firstName(fid))+' paid you some' : 'You paid '+esc(firstName(fid))+' some') : 'Settle up with '+esc(firstName(fid))) + `<div class="pair" id="pair"></div>
+    <p class="detail-amt" id="tot">${money(Math.abs(total))}</p><p class="note" id="dir" style="font-size:.95rem;margin:4px 0 0"></p>
     ${parts.length>1?`<label class="f">What it covers</label><div class="split">${parts.map((p,i)=>`<label class="srow"><span class="nm">${esc(p.label)}</span><span class="share ${amtClass(p.amount)}">${signed(p.amount)}</span><input type="checkbox" data-part="${i}" checked></label>`).join('')}</div>
       <p class="note">Each one is recorded in its own group, so every group’s balance is right.</p>`:''}
     <label class="f" for="pa">How much was paid?</label>${payChips(Math.abs(total))}<div class="amount-wrap" style="margin-top:10px"><span>${CUR_SIGN}</span><input id="pa" inputmode="decimal" value="${(Math.abs(total)/100).toFixed(2)}" placeholder="0.00"></div>
     <p class="note" id="pn" aria-live="polite">Paid only part of it? Pick “Some of it” and type what was paid.</p>
-    ${total<0?etBox(fid):''}
+    <div id="etw" hidden>${etBox(fid)}</div>
     <div class="foot"><button class="btn" data-close>Not yet</button><button class="btn primary" id="ok">Record payment</button></div>`, sh => {
     const pa = sh.querySelector('#pa'), ok = sh.querySelector('#ok'), pn = sh.querySelector('#pn');
     const selTotal = () => parts.filter((p,i)=>sel.has(i)).reduce((s,p)=>s+p.amount,0);
     const valid = () => { const a = toCents(pa.value), t = Math.abs(selTotal()); return sel.size && t && a > 0 && a <= t; };
-    const from = total>0 ? fid : myUid, to = total>0 ? myUid : fid;
-    const upd = () => { const t = selTotal(); sh.querySelector('#tot').textContent = money(Math.abs(t)); ok.disabled = !valid();
-      const a = toCents(pa.value); pn.innerHTML = amtBad(pa.value) ? esc(amtMsg(pa.value)) : a > Math.abs(t) ? esc(`That’s more than the ${money(Math.abs(t))} owed.`) : a && a < Math.abs(t) ? stillOwedLine(Math.abs(t)-a, from, to) : a ? 'Clears it all.' : 'Type what was paid.'; };
+    // Who pays whom follows what is ticked: un-ticking a group can turn it around, and the sheet has to say so.
+    const upd = () => { const t = selTotal(), theyPay = t ? t > 0 : total > 0, from = theyPay ? fid : myUid, to = theyPay ? myUid : fid;
+      sh.querySelector('#pair').innerHTML = `${av(from,'lg')}<span class="mut">→</span>${av(to,'lg')}`;
+      if(opts.part) sh.querySelector('.head h3').textContent = theyPay ? `${firstName(fid)} paid you some` : `You paid ${firstName(fid)} some`;
+      sh.querySelector('#dir').textContent = !t ? 'Nothing to pay for what’s ticked.' : theyPay ? `${firstName(fid)} pays you` : `You pay ${firstName(fid)}`;
+      sh.querySelector('#etw').hidden = theyPay || !t;
+      sh.querySelector('#tot').textContent = money(Math.abs(t)); ok.disabled = !valid();
+      const a = toCents(pa.value); pn.innerHTML = amtBad(pa.value) ? esc(amtMsg(pa.value)) : !t ? '' : a > Math.abs(t) ? esc(`That’s more than the ${money(Math.abs(t))} owed.`) : a && a < Math.abs(t) ? stillOwedLine(Math.abs(t)-a, from, to) : a ? 'Clears it all.' : 'Type what was paid.'; };
     bindCopy(sh, () => toCents(pa.value));
     const marks = bindPayChips(sh, () => Math.abs(selTotal()), upd, opts.part);
     sh.querySelectorAll('[data-part]').forEach(c => c.onchange = () => { c.checked ? sel.add(Number(c.dataset.part)) : sel.delete(Number(c.dataset.part));
       if(pa.value) pa.value = (Math.abs(selTotal())/100).toFixed(2); marks(); upd(); });
     pa.oninput = upd; upd();
-    ok.onclick = async () => { if(!valid()) return; ok.disabled = true; let good = true;
+    ok.onclick = async () => { if(!valid()) return; ok.disabled = true;
       const t = selTotal(), dir = Math.sign(t), chosen = parts.filter((p,i)=>sel.has(i));
       // Parts going the other way are settled in full, so the money that changes hands is still the amount typed.
       const against = chosen.filter(p => Math.sign(p.amount) !== dir);
@@ -3470,12 +3502,14 @@ function openFriendSettle(fid, opts={}){
       const plan = against.map(p => [p, Math.abs(p.amount)]);
       for(const p of chosen.filter(p => Math.sign(p.amount) === dir).sort((a,b)=>Math.abs(b.amount)-Math.abs(a.amount))){
         const take = Math.min(budget, Math.abs(p.amount)); if(take > 0) plan.push([p, take]); budget -= take; }
-      for(const [p, amt] of plan) good = good && await recordPayment(p.ctx, p.amount>0?fid:myUid, p.amount>0?myUid:fid, amt);
+      // one after the other, and stop at the first that doesn't save: nothing later is recorded on top of a gap
+      let saved = 0;
+      for(const [p, amt] of plan){ if(!await recordPayment(p.ctx, p.amount>0?fid:myUid, p.amount>0?myUid:fid, amt)) break; saved++; }
       const paid = toCents(pa.value), full = paid >= Math.abs(t), before = myTotals().net;
       closeSheet();
-      if(!good) return toast('Some of it didn’t save. Check the balance');
+      if(saved < plan.length) return toast(saved ? `Only ${saved} of ${plan.length} payments saved. Open Settle up again for the rest` : 'That didn’t save. Try again');
       full ? celebrate('All settled. You’re square.', Math.abs(before) === Math.abs(t))
-        : toast(`Saved ${money(paid)}. ${sel.size===parts.length ? (total>0 ? `${firstName(fid)} still owes you ` : `You still owe ${firstName(fid)} `) + money(Math.abs(total)-paid) + '.' : 'The rest is still owed.'}`); };
+        : toast(`Saved ${money(paid)}. ${sel.size===parts.length ? (dir>0 ? `${firstName(fid)} still owes you ` : `You still owe ${firstName(fid)} `) + money(Math.abs(t)-paid) + '.' : 'The rest is still owed.'}`); };
   });
 }
 async function confirmReceived(id, yes){
@@ -3849,10 +3883,10 @@ function openImport(gid){
             const isPay = /^payment$/i.test(r[ci.category]||'');
             if(isPay){ const toI = nets.findIndex((v,i) => v < 0 && i !== payerI), to = map[toI]; if(!to){ bad++; continue; }
               b.set(db.doc('expenses/'+newId('e')), {kind:'payment', from:payer, to, amount:cost, date, createdAt:Date.now(), addedBy:myUid, confirmed: to===myUid || isGuest(to), people:[payer,to], groupId:gid, swKey:key}); n++; continue; }
-            const split = {}; nets.forEach((v,i) => { const id = map[i]; if(!id) return; const sh2 = i===payerI ? cost - v : -v; if(sh2 > 0) split[id] = (split[id]||0) + sh2; });
-            const sum = sumOf(split); if(!sum){ bad++; continue; }
-            if(sum !== cost){ const k = Object.keys(split)[0]; split[k] += cost - sum; }   // rounding dust
-            b.set(db.doc('expenses/'+newId('e')), {kind:'expense', groupId:gid, title, amount:cost, paidBy:payer, split, splitMode:'exact', splitInput:{exact:{...split}}, category:SW_CATS[r[ci.category]]||'other', date, note:'Imported from Splitwise', createdAt:Date.now(), addedBy:myUid, people:[...new Set([payer, ...Object.keys(split)])], swKey:key}); n++;
+            const row = swShares(nets, map, payerI, cost); if(!row){ bad++; continue; }
+            const { split, also } = row, base = {kind:'expense', groupId:gid, splitMode:'exact', category:SW_CATS[r[ci.category]]||'other', date, note:'Imported from Splitwise', createdAt:Date.now(), addedBy:myUid};
+            b.set(db.doc('expenses/'+newId('e')), {...base, title, amount:cost, paidBy:payer, split, splitInput:{exact:{...split}}, people:[...new Set([payer, ...Object.keys(split)])], swKey:key}); n++;
+            for(const [id, v] of also) b.set(db.doc('expenses/'+newId('e')), {...base, title:`${title.slice(0,36)} (${firstName(id).slice(0,12)} paid too)`, amount:v, paidBy:id, split:{[payer]:v}, splitInput:{exact:{[payer]:v}}, people:[id, payer], swKey:key+':'+id});
           }
         }, 'Importing from Splitwise'));
         if(ok){ closeSheet(); toast(`Imported ${n} row${n===1?'':'s'}${skipped?`, ${skipped} already there`:''}${bad?`, ${bad} couldn’t be read`:''}`); } else btn.disabled = false;
@@ -3902,6 +3936,18 @@ function csvCell(v){
   let t = String(v ?? '');
   if(/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t;
   return '"' + t.replace(/"/g,'""') + '"';
+}
+// One Splitwise row, as shares. A row only says how far ahead (+) or behind (−) each person ended up.
+// Everyone behind owes exactly that; whatever is left of the cost is the payer's own share (so a name set to Skip,
+// or a cent of rounding, never lands on someone else). If a second person is ahead too, they paid part of it:
+// `also` lists what the payer owes each of them, saved as one more line so their credit isn't lost.
+function swShares(nets, map, payerI, cost){
+  const payer = map[payerI], split = {}, also = []; let owed = 0; if(!payer) return null;
+  nets.forEach((v,i) => { const id = map[i]; if(!id || id===payer) return;
+    if(v < 0){ split[id] = (split[id]||0) - v; owed -= v; } else if(v > 0) also.push([id, v]); });
+  const own = cost - owed; if(own < 0) return null;
+  if(own) split[payer] = own;
+  return { split, also };
 }
 async function exportCsv(gid, ym){   // ym like 2026-12: only that month
   const q = csvCell, ms = groupMembers(gid).map(m=>m.id);

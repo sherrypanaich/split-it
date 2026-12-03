@@ -158,6 +158,19 @@ test('"today" is the server’s own day (TZ): a hand-over’s carried-over line 
   assert.match(exp.headers.get('content-disposition'), new RegExp(`split-it-my-data-${localDay()}\\.json`));
 });
 
+test('a chore marked done by an assistant moves on by whole days on the laptop’s calendar, not UTC’s', async () => {
+  // In this zone local noon is still the day before in UTC, so a date cut from a UTC string lands one day early.
+  const key = keyFor('Ana');
+  let r = await tool(key, 'add_chore', { group: 'Seams St', title: 'Bins', every: 'week', people: ['me', 'Ben'], first_due: '2031-03-10' });
+  assert.ok(!r.isError, r.content[0].text);
+  r = await tool(key, 'chore_done', { chore: 'Bins' });
+  assert.match(r.content[0].text, /due 2031-03-17\./, r.content[0].text);
+  r = await tool(key, 'add_chore', { group: 'Seams St', title: 'Filters', every: 'month', people: ['me'], first_due: '2031-01-31' });
+  assert.ok(!r.isError, r.content[0].text);
+  r = await tool(key, 'chore_done', { chore: 'Filters' });
+  assert.match(r.content[0].text, /due 2031-02-28\./, r.content[0].text);
+});
+
 test('on a full disk, the assistant’s private one-on-ones and hand-overs are refused, not kept only in memory', async () => {
   const key = keyFor('Ana'), root = `data/users/${ana.uid}/root`, blocker = path.join(DATA, 'db.json.tmp');
   fs.mkdirSync(blocker);   // the next save of db.json fails, the way a full disk does

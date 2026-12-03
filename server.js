@@ -218,6 +218,8 @@ function removeUser(id) {
   let n = 0;
   for (const [t, sess] of Object.entries(users.sessions)) if (sess.uid === id) { delete users.sessions[t]; n++; }
   delete users.users[id];
+  // remembered as someone who was here, so what they shared reads "Former member" (not "Someone"), as it does when a person deletes their own account
+  users.former = users.former || {}; users.former[id] = users.former[id] || Date.now();
   saveUsers();
   const subs = subsOf(id).length;
   delete pushes.subs[id]; savePushes();
@@ -521,7 +523,10 @@ function entryProblem(uid, p, before, after, alsoNew = new Set()) {   // -> what
     if (!who(after.from) || !who(after.to)) return gid ? 'Both people in a payment have to be in the group.' : 'Both people in a payment need an account.';
     if (after.from === after.to) return 'A payment goes from one person to another.';
     // Only the person who was paid can say the money arrived. Someone without an account can't confirm, so theirs counts right away.
-    const nowCounts = after.confirmed !== false && (fresh || before.confirmed === false || before.amount < after.amount);
+    // That holds for every way a payment can start to count: a new one, a confirmed one made bigger or pointed at
+    // someone else, and an expense turned into a payment by an edit.
+    const nowCounts = after.confirmed !== false && (fresh || before.kind !== 'payment' || before.confirmed === false
+      || before.amount < after.amount || before.to !== after.to || before.from !== after.from);
     if (nowCounts && userOf(after.to) && after.to !== uid) return `Only ${nameFor(after.to)} can confirm they got this payment.`;
     return null;
   }

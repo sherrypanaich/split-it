@@ -4,7 +4,6 @@
 
 Split it tracks who paid for what in a shared home: rent, hydro, groceries, the Netflix nobody admits to using. Housemates sign in from their phones, anywhere. Everything is stored on your own machine, with no ads and no tracking.
 
-- Support it: https://github.com/sponsors/sherrypanaich (running Split it and Budget it together costs $70 a month; Budget it's bank linking costs extra on top of that)
 - Licence: MIT (see `LICENSE`).
 
 What's in this repo:

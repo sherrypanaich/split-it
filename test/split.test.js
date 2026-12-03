@@ -114,3 +114,28 @@ test('zip: what goes in comes out, with a correct crc', () => {
   assert.equal(back['db.json'].toString(), '{"docs":{}}');
   assert.equal(S.crc32(Buffer.from('123456789')), 0xCBF43926);
 });
+
+// ---------- Splitwise import: one row of "how far ahead or behind" becomes exact shares ----------
+const swShares = new Function(grab('swShares') + '\nreturn swShares;')();
+test('a Splitwise row: everyone behind owes exactly that, the payer keeps the rest', () => {
+  // $90 dinner, Ana paid, three ways
+  assert.deepEqual(swShares([6000, -3000, -3000], ['ana', 'ben', 'cat'], 0, 9000), { split: { ben: 3000, cat: 3000, ana: 3000 }, also: [] });
+  // a third of $100: the odd cent stays where Splitwise put it
+  const r = swShares([6667, -3333, -3334], ['ana', 'ben', 'cat'], 0, 10000);
+  assert.deepEqual(r.split, { ben: 3333, cat: 3334, ana: 3333 }); assert.equal(sum(r.split), 10000);
+});
+test('a Splitwise name set to Skip never puts their share on someone else', () => {
+  // Ben is listed first, Ana paid, Cat is skipped: Ben still owes his $30 and not Cat's too
+  const r = swShares([-3000, 6000, -3000], ['ben', 'ana', ''], 1, 9000);
+  assert.deepEqual(r.split, { ben: 3000, ana: 6000 }); assert.equal(sum(r.split), 9000);
+  assert.equal(swShares([-3000, 6000, -3000], ['ben', '', 'cat'], 1, 9000), null, 'no payer, no row');
+});
+test('a Splitwise row two people paid keeps the second payer’s credit', () => {
+  // $100 three ways; Ana paid 60 and Ben 40, so Ana is ahead 26.67, Ben 6.67 and Cat behind 33.34
+  const nets = [2667, 667, -3334], ids = ['ana', 'ben', 'cat'], r = swShares(nets, ids, 0, 10000);
+  assert.equal(sum(r.split), 10000); assert.deepEqual(r.also, [['ben', 667]]);
+  // the balances the two lines give are Splitwise's own, to the cent
+  const net = { ana: 10000 - r.split.ana, ben: 0, cat: -r.split.cat };
+  for (const [id, v] of r.also) { net[id] += v; net.ana -= v; }
+  assert.deepEqual(net, { ana: 2667, ben: 667, cat: -3334 });
+});
