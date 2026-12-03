@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const files = ['public', 'public/art', 'docs/images'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => /\.(png|webp|svg)$/i.test(f)).map(f => path.join(d, f)));
+const files = ['public', 'docs/images'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => /\.(png|webp|svg)$/i.test(f)).map(f => path.join(d, f)));
 
 test('images carry no hidden metadata', async () => {
   const { strip } = await import('../scripts/strip-image-metadata.mjs');

@@ -233,7 +233,7 @@ test('a household goes through the app together and every phone agrees', { skip:
     const t = await until(o, /is paused/, 'the paused bill');
     assert.doesNotMatch(t, /Former left/, 'a former member is not called “Former”');
     await o.locator('[data-takeover]', { hasText: 'Split it between the rest' }).first().click();
-    await until(o, /Internet\s+\$60\.00, your share/, 'the bill running again');
+    await until(o, /Internet[\s\S]{0,40}\$60\.00\s+your share/, 'the bill running again');
     assert.ok(Object.entries(await dbNow()).filter(([k]) => k.startsWith('recurring/')).every(([, r]) => !r.takeover), 'nothing is left paused');
 
     // ---------- sign out and back in ----------

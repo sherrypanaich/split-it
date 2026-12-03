@@ -861,6 +861,33 @@ html:not(#_) .cal .d.today{outline-color:var(--focus)}
 .gacts .primary{grid-column:1/-1}
 @media (min-width:1100px){.gacts .primary{grid-column:auto}}
 @media (prefers-reduced-motion:reduce){html:not(#_) *{transition:none!important}}
+
+/* v2.4.0 drawn screens: hero halves, date discs, quiet chores, empty states, switches */
+html:not(#_) .hero.v2{min-height:0!important;margin-top:8px!important;display:block}
+html:not(#_) .hero.v2 .htext{width:100%!important}
+html:not(#_) .hero.v2 .halves{display:grid;grid-template-columns:1fr 1fr;margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+html:not(#_) .hero.v2 .halves>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+html:not(#_) .hero.v2 .halves>div+div{border-left:1px solid var(--line);padding-left:16px}
+html:not(#_) .hero.v2 .halves small{font-size:.8rem;color:var(--ink-500,var(--muted));font-weight:500}
+html:not(#_) .hero.v2 .halves b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
+html:not(#_) .hero.v2 .halves b.pos{color:var(--cool-ink)}html:not(#_) .hero.v2 .halves b.neg{color:var(--alert-ink)}
+html:not(#_) .tiles.one{grid-template-columns:1fr!important}
+html:not(#_) .row .date{flex:none;width:48px;height:48px;border-radius:16px;background:var(--surface-200);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+html:not(#_) .row .date b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.15rem;color:var(--ink)}
+html:not(#_) .row .date i{font-style:normal;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:3px}
+html:not(#_) .billrow .t .pill{vertical-align:2px;margin-left:6px}
+html:not(#_) .billrow .r{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+html:not(#_) .billrow .r small{font-size:.74rem}
+html:not(#_) .ic.alert,html:not(#_) .todo .ic{background:var(--alert-soft)!important;color:var(--alert-ink)!important}
+html:not(#_) .empty{border:1px solid var(--line)!important;border-style:solid!important;background:var(--surface-100)!important;border-radius:24px!important;padding:32px 20px!important;display:flex!important;flex-direction:column;align-items:center;gap:6px;text-align:center}
+html:not(#_) .empty strong{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.1rem}
+html:not(#_) .empty::before{content:"";width:56px;height:56px;border-radius:50%;margin-bottom:6px;background:var(--cool-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath fill='%230e5c8c' d='M229.66 77.66l-128 128a8 8 0 0 1-11.32 0l-56-56a8 8 0 0 1 11.32-11.32L96 188.69 218.34 66.34a8 8 0 0 1 11.32 11.32Z'/%3E%3C/svg%3E") center/26px no-repeat}
+html:not(#_) .empty .fig{display:none}
+html:not(#_) .toggle input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:52px;height:32px;border-radius:999px;background:var(--surface-300,var(--line));position:relative;cursor:pointer;transition:background .2s;margin:2px 0 0;border:0}
+html:not(#_) .toggle input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow)}
+html:not(#_) .toggle input[type=checkbox]:checked::after{transform:translateX(20px)}
+html:not(#_) .toggle input[type=checkbox]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -1957,10 +1984,10 @@ async function choreDone(id){
 }
 function choreRow(c, showGroup){
   const who = choreWho(c), late = c.due && daysUntil(c.due) < 0, mine = who===myUid;
-  return `<div class="row chore${mine?' mine':''}"><button class="choreopen" data-chore="${esc(c._id)}"><span class="ic">${icon('household')}</span><div class="body"><div class="t">${esc(c.title)}</div>
+  return `<div class="row chore${mine?' mine':''}"><button class="choreopen" data-chore="${esc(c._id)}"><span class="ic${mine?' alert':''}">${icon('household')}</span><div class="body"><div class="t">${esc(c.title)}</div>
     <div class="m">${esc(who ? youOr(who) : 'Nobody')}${who?(mine?'r turn':'’s turn'):''}${showGroup?', '+esc(S.groups[c.groupId]?.name||''):''}</div></div></button>
     <span class="pill${late?' late':daysUntil(c.due)<=1?' soon':''}">${choreWhen(c.due)}</span>
-    ${canWrite && (mine || activeIn(c.groupId).some(m=>m.id===myUid)) ? `<button class="btn sm${mine?' primary':''}" data-chore-done="${esc(c._id)}">Done</button>` : ''}</div>`;
+    ${canWrite && (mine || activeIn(c.groupId).some(m=>m.id===myUid)) ? `<button class="btn sm" data-chore-done="${esc(c._id)}">Done</button>` : ''}</div>`;
 }
 function openChore(gid, id){
   const c = id ? S.chores.find(x=>x._id===id) : null, mem = activeIn(gid || c.groupId);
@@ -2247,7 +2274,8 @@ function viewHome(){
   h += `<section class="hero v2 ${t.net>0?'up':t.net<0?'down':'even'}${showArt?' has-art':''}">
     <div class="htext"><p class="lbl">${t.net>0?'Overall, you’re owed':t.net<0?'Overall, you owe':'Overall'}</p>
     <p class="num" data-count="${t.net}" data-ck="home" data-fmt="big" data-zero="All square" style="${fitNum(t.net)}">${t.net===0?'All square':bigMoney(t.net)}</p>
-    <p class="hline">${t.net>0?(t.net>EVEN_ENOUGH?'Go collect. That’s theirs to fix.':'Time to collect.'):t.net<0?'Settle up when you can.':streakLine()}</p></div>
+    <p class="hline">${t.net>0?(t.net>EVEN_ENOUGH?'Go collect. That’s theirs to fix.':'Time to collect.'):t.net<0?'Settle up when you can.':streakLine()}</p>
+    <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
   h += newsCard();
   h += inboxCards();
@@ -2261,7 +2289,7 @@ function viewHome(){
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
   }
   const mine0 = myShareIn(cur);
-  h += `<div class="tiles"><div class="tile"><small>You owe</small><b class="neg${tileFit(t.owe)?' long':''}" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div><div class="tile"><small>You’re owed</small><b class="pos${tileFit(t.owed)?' long':''}" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div>
+  h += `<div class="tiles one">
     <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${sparkline(lastMonths(6).map(ym=>myShareIn(ym).total))}</button></div>`;
   h += installCard();
   h += favChips();
@@ -2310,7 +2338,7 @@ function needsYou(gid){
       <div class="acts"><button class="btn sm" data-bill="${esc(r._id)}">View</button></div></div>`); });
   myChores(gid).forEach(c => out.push(`<div class="todo"><div class="line"><span class="ic">${icon('household')}</span><div class="body"><div class="t">Your turn: ${esc(c.title)}</div>
       <div class="m">${choreWhen(c.due)}${gid?'':', '+esc(S.groups[c.groupId]?.name||'')}</div></div></div>
-      ${canWrite?`<div class="acts"><button class="btn sm primary" data-chore-done="${esc(c._id)}">Done</button></div>`:''}</div>`));
+      ${canWrite?`<div class="acts"><button class="btn sm" data-chore-done="${esc(c._id)}">Done</button></div>`:''}</div>`));
   const toConfirm = alive(S.expensesRaw).filter(e=>e.kind==='payment' && e.to===myUid && e.confirmed===false && (!gid || e.groupId===gid));
   // several waiting at once (after an import, say): one tap for the lot
   if(toConfirm.length >= 3 && canWrite) out.push(`<div class="todo"><div class="line"><span class="ic">${icon('coin')}</span><div class="body"><div class="t">${toConfirm.length} payments are waiting for you</div>
@@ -2379,8 +2407,9 @@ function viewGroup(gid){
   } else {
     h += `<div class="sec-h"><h2>Bills</h2><span>${bl.length?`<button class="link" id="gCal" data-gid="${esc(gid)}">Calendar</button>`:''}${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}">Add bill</button>`:''}</span></div>`;
     h += bl.length ? `<div class="card">${bl.slice().sort((a,b)=>(a.paused-b.paused)||(nextDue(a).date-nextDue(b).date)).map(r => { const d = nextDue(r), share = billShareOf(r, myUid);
-        return `<button class="row" data-bill="${esc(r._id)}"><span class="ic">${catIcon(r.category)}</span><div class="body"><div class="t">${esc(r.title)}${r.every&&r.every!=='month'?` <small class="mut">${r.every==='week'?'weekly':'yearly'}</small>`:''}</div>
-          <div class="m">${r.paused?'Paused':(r.variable?'Varies':money(r.amount))+(share?`, your share ${money(share)}`:'')}</div></div>${r.paused?'':`<span class="pill${d.days<=5?' soon':''}">${dueText(d)}</span>`}</button>`; }).join('')}</div>`
+        return `<button class="row billrow" data-bill="${esc(r._id)}">${r.paused?`<span class="ic">${catIcon(r.category)}</span>`:`<span class="date" aria-label="Due ${esc(d.date.toLocaleDateString('en-CA',{month:'long',day:'numeric'}))}"><b>${d.date.getDate()}</b><i>${d.date.toLocaleDateString('en-CA',{month:'short'}).replace('.','')}</i></span>`}<div class="body"><div class="t">${esc(r.title)}${!r.paused&&d.days<=5?` <span class="pill soon">${dueText(d)}</span>`:''}</div>
+          <div class="m">${r.paused?'Paused':`${r.every==='week'?'Weekly':r.every==='year'?'Yearly':'Monthly'} · ${esc(r.paidBy===myUid?'you pay':firstName(r.paidBy)+' pays')}`}</div></div>
+          <div class="r"><b>${r.variable&&!r.amount?'—':money(r.amount)}</b><small class="mut">${r.variable&&!r.amount?'amount needed':share?`your share ${money(share)}`:''}</small></div></button>`; }).join('')}</div>`
       : `<p class="note" style="margin-top:0">Rent, hydro or internet? Add them once and they post themselves.</p>`;
     h += `<div class="sec-h"><h2>Chores</h2>${canWrite?`<button class="link" id="gChore" data-gid="${esc(gid)}">Add chore</button>`:''}</div>`;
     h += ch.length ? `<div class="card">${ch.map(c=>choreRow(c)).join('')}</div>` : `<p class="note" style="margin-top:0">Trash, dishes, bathroom? Add a chore and it rotates between you${LAPTOP?', with a reminder when it’s someone’s turn':''}.</p>`;

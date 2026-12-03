@@ -9,10 +9,18 @@
 - "Ben paid me some" (or "I paid Ben some") button on a friend's page. It opens straight to an empty amount, so you just type what was paid.
 - "All of it", "Half" and "Some of it" choices above the amount whenever you settle up, in a friend's page or a group.
 - "Only part" button on every Settle up row in a group, next to "I paid this" or "I got this".
+- Bills show their due date as a date tile, with the amount, who pays and your share on the right. A "Due in 3 days" tag shows only when it's close.
+- On Home, the balance card now splits into "Owed to you" and "You owe".
 
 ### Improved
 - While you type a part amount, the sheet says what will still be owed ("Ben will still owe you $150.00"), and the message after saving says it again.
 - AI assistants are told that a payment can be part of what's owed.
+- Chores get a quiet Done button, since amber is kept for money. Things that need you get a soft rose icon.
+- On/off settings (Repeats, Archive, Remind) are now switches.
+- Empty lists are a calm card with a tick instead of a dashed box.
+
+### Removed
+- The guides (Luffy and Boa Hancock), their art, the wanted poster and the "PAID!" party screen. Milestones and thank-yous now show as a short message at the bottom.
 
 ## v2.3.0 · December 3, 2026
 
