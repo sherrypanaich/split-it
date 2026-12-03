@@ -12,8 +12,8 @@
 <meta name="theme-color" content="#f3ede4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon.svg?v=2" type="image/svg+xml">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
+<link rel="icon" href="/icon.svg?v=4" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4">
 <title>Split it</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,6 +42,8 @@
 *,*::before,*::after{box-sizing:inherit}
 [hidden]{display:none!important}
 html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none}
+/* nothing that slides or pops past the edge (a toast, a coin, a sheet) may make the page wider than the screen: a phone would zoom out and stay that way */
+@supports (overflow-x:clip){html,body{overflow-x:clip}}
 html::-webkit-scrollbar,body::-webkit-scrollbar,.sheet::-webkit-scrollbar{display:none;width:0;height:0}
 body,.sheet{scrollbar-width:none;-ms-overflow-style:none}
 .pick{width:22px;height:22px;accent-color:var(--accent);flex:none}
@@ -97,6 +99,7 @@ button{cursor:pointer}
 .sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:28px 2px 10px}
 .sec-h h2{font-size:1.12rem;font-weight:800;margin:0;letter-spacing:-.01em}
 .sec-h .side{color:var(--muted);font-size:.85rem;text-align:right}
+.sec-h .links{display:inline-flex;align-items:center;gap:16px}
 .link{background:none;border:none;color:var(--accent);font-weight:600;padding:6px 2px;white-space:nowrap}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden}
 .empty{background:var(--surface);border:1.5px dashed var(--line);border-radius:20px;padding:22px 18px;color:var(--muted);text-align:center}
@@ -809,7 +812,8 @@ html:not(#_) .seg button{color:var(--ink-muted);font-weight:600}
 html:not(#_) .seg button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink);box-shadow:none;border-radius:10px}
 html:not(#_) .qbtn{border:0;border-radius:999px;background:var(--surface-200);color:var(--ink)}
 html:not(#_) .qbtn.go{background:var(--glow);color:var(--on-glow)}
-html:not(#_) .colors button{border:2px solid var(--line)}
+html:not(#_) .colors{gap:8px}
+html:not(#_) .colors button{width:36px;height:36px;border:2px solid var(--line)}
 html:not(#_) .colors button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--surface-000),0 0 0 6px var(--glow)}
 html:not(#_) .guidebtn[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}
 
@@ -888,11 +892,19 @@ html:not(#_) .toggle input[type=checkbox]::after{content:"";position:absolute;to
 html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow)}
 html:not(#_) .toggle input[type=checkbox]:checked::after{transform:translateX(20px)}
 html:not(#_) .toggle input[type=checkbox]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* v2.4.1: one focus ring per field. The field's own border turns blue; the input inside a wrapped field gets no second outline. */
+html:not(#_) :is(.amount-wrap,.quick,.search) :is(input,select):is(:focus,:focus-visible){outline:none!important;box-shadow:none!important}
+html:not(#_) :is(.amount-wrap,.quick,.search) input{border:0!important;background:transparent!important;box-shadow:none!important}
+html:not(#_) :is(.in,.sel,.raterow input,.srow input[type=number]):is(:focus,:focus-visible){outline:none!important}
+html:not(#_) :is(.amount-wrap:focus-within,.quick:focus-within,.search:focus-within,.in:focus,.sel:focus,.raterow input:focus,.srow input[type=number]:focus){border-color:var(--focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)!important}
+html:not(#_) .srow .amount-wrap:focus-within input{box-shadow:none!important}
+html:not(#_) nav.tabs .brand .mark.logo{background:none!important;padding:0;border-radius:12px;overflow:hidden}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"><div class="loader"><div class="dots"><i></i><i></i><i></i></div>Opening your house…</div></div>
-<nav class="tabs" id="tabs" hidden><div class="in"><div class="brand" aria-hidden="true"><span class="mark">Si</span><span class="word">Split it <small>by Budget it</small></span></div>
+<nav class="tabs" id="tabs" hidden><div class="in"><div class="brand" aria-hidden="true"><span class="mark logo"><svg width="46" height="46" aria-hidden="true" viewBox="0 0 120 120"><g transform="translate(0 0) scale(1)"><defs><linearGradient id="tgN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26211c"></stop><stop offset="1" stop-color="#151210"></stop></linearGradient><radialGradient id="glN" cx="0.35" cy="0.5333333333333333" r="0.62"><stop offset="0" stop-color="#ffb545" stop-opacity="0.34"></stop><stop offset="0.55" stop-color="#ffb545" stop-opacity="0.08"></stop><stop offset="1" stop-color="#ffb545" stop-opacity="0"></stop></radialGradient><clipPath id="tcN"><rect width="120" height="120" rx="27"></rect></clipPath></defs><rect width="120" height="120" rx="27" fill="url(#tgN)"></rect><rect width="120" height="120" fill="url(#glN)" clip-path="url(#tcN)"></rect><path d="M26 57.21A5 5 0 0 1 27.63 53.51L58.51 25.36A2.21 2.21 0 0 1 61.49 25.36L61.52 25.39A3.5 3.5 0 0 1 62.6 28.64L50.05 93.17A3.5 3.5 0 0 1 46.62 96L36 96A10 10 0 0 1 26 86Z" fill="#ffb545"></path><path d="M67.73 38.25A3.5 3.5 0 0 1 73.52 36.33L92.37 53.51A5 5 0 0 1 94 57.21L94 86A10 10 0 0 1 84 96L60.75 96A3.5 3.5 0 0 1 57.31 91.83Z" fill="#f6f0e7"></path></g></svg></span><span class="word">Split it <small>by Budget it</small></span></div>
   <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button class="tab" data-tab="groups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.6c3 .1 6 1.8 6 5.4"/></svg>Groups</button>
   <button class="add" id="addBtn" aria-label="Add an expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="addlbl">Add expense</span></button>
@@ -2405,7 +2417,7 @@ function viewGroup(gid){
   if(!bl.length && !ch.length){
     h += `<p class="note" style="margin-top:18px">No bills or chores yet. ${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}" style="padding:0">Add a bill</button> that posts itself, or <button class="link" id="gChore" data-gid="${esc(gid)}" style="padding:0">a chore</button> that rotates.`:''}</p>`;
   } else {
-    h += `<div class="sec-h"><h2>Bills</h2><span>${bl.length?`<button class="link" id="gCal" data-gid="${esc(gid)}">Calendar</button>`:''}${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}">Add bill</button>`:''}</span></div>`;
+    h += `<div class="sec-h"><h2>Bills</h2><span class="links">${bl.length?`<button class="link" id="gCal" data-gid="${esc(gid)}">Calendar</button>`:''}${canWrite?`<button class="link" id="gBill" data-gid="${esc(gid)}">Add bill</button>`:''}</span></div>`;
     h += bl.length ? `<div class="card">${bl.slice().sort((a,b)=>(a.paused-b.paused)||(nextDue(a).date-nextDue(b).date)).map(r => { const d = nextDue(r), share = billShareOf(r, myUid);
         return `<button class="row billrow" data-bill="${esc(r._id)}">${r.paused?`<span class="ic">${catIcon(r.category)}</span>`:`<span class="date" aria-label="Due ${esc(d.date.toLocaleDateString('en-CA',{month:'long',day:'numeric'}))}"><b>${d.date.getDate()}</b><i>${d.date.toLocaleDateString('en-CA',{month:'short'}).replace('.','')}</i></span>`}<div class="body"><div class="t">${esc(r.title)}${!r.paused&&d.days<=5?` <span class="pill soon">${dueText(d)}</span>`:''}</div>
           <div class="m">${r.paused?'Paused':`${r.every==='week'?'Weekly':r.every==='year'?'Yearly':'Monthly'} · ${esc(r.paidBy===myUid?'you pay':firstName(r.paidBy)+' pays')}`}</div></div>
@@ -2651,7 +2663,7 @@ function openGroupEditor(gid){
         <div class="amount-wrap" style="max-width:9em"><input id="gfee" inputmode="decimal" value="${esc(String(g.cardFee ?? 2.5))}" aria-describedby="gfeeN"><span>%</span></div>
         <p class="note" id="gfeeN">Cards charge about 2.5% on top of the bank rate, so whoever paid by card gets it back. Use 0 if you pay cash or have a card with no fee.</p></div>
       <label class="toggle"><input type="checkbox" id="arch" ${g.archived?'checked':''}><span><b>Archive this group</b><small>Hides it from Home. Balances still count.</small></span></label>
-      ${downloads?`<button class="btn block" id="gx" style="margin-top:12px">Export to a spreadsheet</button>`:''}
+      ${downloads?`<button class="btn block" id="gx" style="margin-top:12px">Export to a spreadsheet</button><button class="btn block" id="gxm" style="margin-top:8px">Export this month only</button>`:''}
       <button class="btn block" id="gImport" style="margin-top:8px">Import from Splitwise (CSV)</button>
       <button class="btn block" id="gSummary" style="margin-top:8px">Trip or month summary</button>`:''}
     <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">${isNew?'Create group':'Save'}</button></div>`, sh => {
@@ -2673,6 +2685,7 @@ function openGroupEditor(gid){
     sh.querySelectorAll('[data-simp]').forEach(b => b.onclick = () => sh.querySelectorAll('[data-simp]').forEach(x=>x.setAttribute('aria-pressed', x===b)));
     const gcur = sh.querySelector('#gcur'); if(gcur) gcur.onchange = () => { sh.querySelector('#gfeeBox').hidden = gcur.value===HOME; };
     const gx = sh.querySelector('#gx'); if(gx) gx.onclick = () => exportCsv(gid);
+    const gxm = sh.querySelector('#gxm'); if(gxm) gxm.onclick = () => exportCsv(gid, today().slice(0,7));
     const gi = sh.querySelector('#gImport'); if(gi) gi.onclick = () => openImport(gid);
     const gsum = sh.querySelector('#gSummary'); if(gsum) gsum.onclick = () => openSummary(gid);
     sh.querySelectorAll('[data-ds]').forEach(b => b.onclick = () => { sh.querySelectorAll('[data-ds]').forEach(x=>x.setAttribute('aria-pressed', x===b)); sh.querySelector('#dsBox').hidden = b.dataset.ds!=='shares'; });
@@ -3890,15 +3903,15 @@ function csvCell(v){
   if(/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'" + t;
   return '"' + t.replace(/"/g,'""') + '"';
 }
-async function exportCsv(gid){
+async function exportCsv(gid, ym){   // ym like 2026-12: only that month
   const q = csvCell, ms = groupMembers(gid).map(m=>m.id);
   const rows = [['Date','Type','Description','Category','Amount','Paid by', ...ms.map(id=>nameOf(id)+' share'),'Note','Status'].map(q).join(',')];
-  groupEntries(gid).slice().sort((a,b)=>byDate(b,a)).forEach(e => {
+  groupEntries(gid).filter(e => !ym || String(e.date||'').slice(0,7) === ym).sort((a,b)=>byDate(b,a)).forEach(e => {
     const status = e.deletedAt?'Deleted':e.status==='needs_amount'?'Needs amount':e.confirmed===false?'Not confirmed':'';
     if(e.kind==='payment') rows.push([e.date,'Settle-up',`${nameOf(e.from)} paid ${nameOf(e.to)}`,'',(e.amount/100).toFixed(2),nameOf(e.from),...ms.map(()=>''),'',status].map(q).join(','));
     else rows.push([e.date,e.recurringId?'Monthly bill':'Expense',e.title,catOf(e.category)[2],(e.amount/100).toFixed(2),nameOf(e.paidBy),...ms.map(id=>e.split?.[id]?(e.split[id]/100).toFixed(2):''),e.note||'',status].map(q).join(','));
   });
-  try{ await downloads.save({filename:(S.groups[gid].name||'group').replace(/[^\w\- ]/g,'')+' '+today()+'.csv', data:rows.join('\n')}); }
+  try{ await downloads.save({filename:(S.groups[gid].name||'group').replace(/[^\w\- ]/g,'')+' '+(ym||today())+'.csv', data:rows.join('\n')}); }
   catch(e){ if(!['cancelled','declined','dismissed'].includes(e?.code)) toast('Couldn’t export right now'); }
 }
 

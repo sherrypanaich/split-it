@@ -219,7 +219,7 @@ test('a household goes through the app together and every phone agrees', { skip:
     const m = await phone(null); await m.goto(link); await m.waitForSelector('#n');
     assert.strictEqual(await m.inputValue('#n'), 'Mohit', 'the join page fills in his name');
     await m.fill('#pw', PW); await m.click('#go'); await m.click('text=Get started'); m.who = 'Mohit';
-    await until(m, /Olivia has history for you/, 'the history waiting for him');
+    await until(m, /Olivia has history for you/, 'the history waiting for him', 20000);   // a brand-new account's first load, slow when every test file runs at once
     await m.click('[data-claim-open]'); await m.click('button:has-text("Yes, that’s me")');
     await toastSaid(m, /It’s all yours now/);
     assert.strictEqual(await m.locator('.party').count(), 0, 'no “PAID!” celebration: nobody paid anything');
@@ -243,9 +243,20 @@ test('a household goes through the app together and every phone agrees', { skip:
     await a.waitForSelector('#tabs:not([hidden])', { timeout: 15000 });
     await agree([o, a], GID, uids);
 
+    // ---------- this month's spreadsheet ----------
+    await group(o); await o.click('#gSettings'); await o.waitForSelector('#gxm');
+    const [dl] = await Promise.all([o.waitForEvent('download'), o.click('#gxm')]);
+    const csv = fs.readFileSync(await dl.path(), 'utf8').split('\n'), ym = await o.evaluate(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); });
+    assert.match(dl.suggestedFilename(), new RegExp(ym + '\\.csv$'), 'the file is named after the month');
+    assert.match(csv[0], /^"?Date"?,"?Type"?,/, 'it has the spreadsheet headings');
+    assert.ok(csv.length > 5 && csv.slice(1).every(r => r.replace(/^"/, '').startsWith(ym)), 'every row is from this month');
+    await closeSheets(o);
+
     // ---------- nothing overflows a phone screen ----------
     for (const p of [o, a]) { await group(p);
-      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${p.who}'s group page fits the screen`); }
+      assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${p.who}'s group page fits the screen`);
+      // a phone that once saw the page wider than itself stays zoomed out (innerWidth grows with it), so compare with the real 390 too
+      assert.deepStrictEqual(await p.evaluate(() => [innerWidth, Math.round(visualViewport.scale * 100)]), [390, 100], `${p.who}'s phone was never pushed wider or zoomed`); }
     assert.deepStrictEqual(errors, [], 'the page threw errors');
   } finally {
     if (browser) await browser.close().catch(() => {});

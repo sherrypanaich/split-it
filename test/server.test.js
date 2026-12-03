@@ -504,6 +504,53 @@ test('an assistant can do what its person can, and nothing more', async () => {
   assert.ok(!/Hydro/.test((await tool(catKey, 'recent_expenses', {})).text));
 });
 
+test('an assistant can do the v2.4 things too: part payments both ways, confirming, bill amounts and chores', async () => {
+  const anaKey = /(hsk_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const names = (await mcpCall(anaKey, 'tools/list')).data.result.tools.map(t => t.name);
+  for (const t of ['what_needs_me', 'confirm_payment', 'fill_bill_amount', 'list_chores', 'chore_done', 'add_chore']) assert.ok(names.includes(t), t);
+
+  // Ben's assistant said he paid Ana 12.50: it waits for her, and her assistant can confirm it
+  let r = await tool(anaKey, 'what_needs_me');
+  assert.match(r.text, /Ben says they paid you \$12\.50/, r.text);
+  const several = await tool(anaKey, 'confirm_payment', { from: 'Ben' });
+  if (several.isError) assert.match(several.text, /Say which amount/, 'with more than one waiting, it asks which');
+  r = several.isError ? await tool(anaKey, 'confirm_payment', { from: 'Ben', amount: 12.5 }) : several;
+  assert.ok(!r.isError, r.text); assert.match(r.text, /Confirmed: Ben paid you \$12\.50/);
+  const docsNow = async () => (await ana.col('expenses')).data.docs;
+  assert.ok((await docsNow()).some(d => d.data.kind === 'payment' && d.data.amount === 1250 && d.data.confirmed === true));
+  assert.doesNotMatch((await tool(anaKey, 'what_needs_me')).text, /\$12\.50/, 'confirmed once, it stops waiting');
+
+  // "Ben paid me $10": recorded by the person who got it, so it counts right away, and the reply says what's left
+  r = await tool(anaKey, 'record_payment', { from: 'Ben', to: 'me', amount: 10, group: 'Maple St' });
+  assert.ok(!r.isError, r.text);
+  assert.match(r.text, /^Recorded: Ben paid you \$10\.00 for "Maple St[^"]*"\.( Ben still owes you| You still owe Ben| You and Ben are square)/, r.text);
+  const got = (await docsNow()).map(d => d.data).find(e => e.kind === 'payment' && e.amount === 1000 && e.from === ben.uid);
+  assert.deepStrictEqual([got.to, got.confirmed], [ana.uid, true]);
+  assert.ok((await tool(anaKey, 'record_payment', { from: 'me', to: 'me', amount: 5, group: 'Maple St' })).isError, 'nobody pays themselves');
+
+  // a bill whose amount changes: the assistant types it in and it's split like the bill
+  assert.strictEqual((await ana.set('expenses/e_hydro_dec', { kind: 'expense', title: 'Hydro bill', amount: 0, split: {}, paidBy: ana.uid, people: [ana.uid], groupId: GID, date: '2026-12-01', category: 'utilities', status: 'needs_amount', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, createdAt: Date.now(), addedBy: ana.uid })).status, 200);
+  assert.match((await tool(anaKey, 'what_needs_me')).text, /Bill amount needed: "Hydro bill"/);
+  r = await tool(anaKey, 'fill_bill_amount', { bill: 'hydro', amount: 81.01 });
+  assert.ok(!r.isError, r.text);
+  const hy = (await ana.doc('expenses/e_hydro_dec')).data.data;
+  assert.deepStrictEqual([hy.amount, hy.status ?? null, hy.split[ana.uid] + hy.split[ben.uid]], [8101, null, 8101]);
+  assert.match((await tool(anaKey, 'fill_bill_amount', { bill: 'hydro', amount: 5 })).text, /No bills are waiting|No bill waiting for an amount called "hydro"/, 'filled once, it is not waiting any more');
+
+  // chores: add one, it's Ana's turn first, done passes it to Ben
+  r = await tool(anaKey, 'add_chore', { group: 'Maple St', title: 'Clean the fridge', every: '2 weeks', people: ['me', 'Ben'], first_due: '2026-12-01' });
+  assert.ok(!r.isError, r.text);
+  assert.match((await tool(anaKey, 'list_chores', { group: 'Maple St' })).text, /"Clean the fridge": your turn, due 2026-12-01, every 2 weeks/);
+  r = await tool(anaKey, 'chore_done', { chore: 'fridge' });
+  assert.match(r.text, /Ben’s turn next, due \d{4}-\d\d-\d\d\./, r.text);
+  assert.match((await tool(anaKey, 'list_chores', { group: 'Maple St' })).text, /"Clean the fridge": Ben’s turn/);
+
+  // Cat isn't in the group: none of it reaches her
+  const catKey = /(hsk_\S+)/.exec(cli(['mcp-key', 'Cat']))[1];
+  assert.ok((await tool(catKey, 'chore_done', { chore: 'fridge' })).isError);
+  assert.ok(!/fridge|Hydro/i.test((await tool(catKey, 'what_needs_me')).text));
+});
+
 test('each person links their own assistants from the app, and only they can disconnect them', async () => {
   assert.strictEqual((await browser().get('/api/assistants')).status, 401, 'needs a sign-in');
   let r = await cat.get('/api/assistants');
