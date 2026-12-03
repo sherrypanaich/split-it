@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.4.0 · Draft, not released yet
+## v2.4.0 · December 3, 2026
 
 **A new look, and part payments.** Split it now wears the Split iT design from the Home iT family, and you can record "he paid me $100" without settling the whole balance.
 
