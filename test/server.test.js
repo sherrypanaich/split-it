@@ -551,6 +551,43 @@ test('an assistant can do the v2.4 things too: part payments both ways, confirmi
   assert.ok(!/fridge|Hydro/i.test((await tool(catKey, 'what_needs_me')).text));
 });
 
+test('Budget it can send a charge to "To split", and hears back once it is split', async () => {
+  const key = /(hsk_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const call = async (name, args) => { const r = await mcpCall(key, 'tools/call', { name, arguments: args }); return { ...r.data.result, text: r.data.result.content[0].text }; };
+  let r = await call('inbox_add', { title: 'Costco', amount: 84.2, ref: 'bud_tx_123', date: '2026-12-02', from: 'Budget it' });
+  assert.ok(!r.isError, r.text); assert.deepStrictEqual([r.structuredContent.ref, r.structuredContent.duplicate], ['bud_tx_123', false]);
+  const id = r.structuredContent.id;
+  r = await call('inbox_add', { title: 'Costco again', amount: 1, ref: 'bud_tx_123' });
+  assert.strictEqual(r.structuredContent.duplicate, true, 'the same ref is added once'); assert.strictEqual(r.structuredContent.id, id);
+  await call('inbox_add', { title: 'Lunch', amount: 20, ref: 'bud_tx_456' });
+  // it's private: Ana sees it, Ben doesn't
+  assert.strictEqual((await ana.doc(`data/users/${ana.uid}/root/inbox/${id}`)).data.data.amount, 8420);
+  assert.strictEqual((await ben.doc(`data/users/${ana.uid}/root/inbox/${id}`)).status, 403);
+  r = await call('inbox_status', { refs: ['bud_tx_123', 'nope'] });
+  assert.deepStrictEqual(r.structuredContent.items.map(i => i.state), ['waiting', 'unknown']);
+  assert.match((await call('list_split_inbox', {})).text, /"Costco" \$84\.20 on 2026-12-02 from "Budget it"/);
+  assert.match((await call('what_needs_me', {})).text, /To split: "Costco"/);
+
+  // split it in the group, evenly: it becomes an expense paid by Ana and leaves the list
+  r = await call('split_inbox_item', { item: 'costco', group: 'Maple St' });
+  assert.ok(!r.isError, r.text);
+  const eid = r.structuredContent.id, exp = (await ana.doc('expenses/' + eid)).data.data;
+  assert.deepStrictEqual([exp.amount, exp.paidBy, Object.values(exp.split).reduce((t, v) => t + v, 0)], [8420, ana.uid, 8420]);
+  r = await call('inbox_status', { refs: ['bud_tx_123'] });
+  assert.deepStrictEqual({ ...r.structuredContent.items[0], group: !!r.structuredContent.items[0].group },
+    { ref: 'bud_tx_123', state: 'split', group: true, friend: null, totalCents: 8420, yourShareCents: exp.split[ana.uid], currency: 'CAD' });
+  assert.doesNotMatch((await call('list_split_inbox', {})).text, /Costco/);
+
+  // "not shared" takes it off the list
+  r = await call('dismiss_inbox_item', { item: 'Lunch' });
+  assert.ok(!r.isError, r.text);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_456'] })).structuredContent.items[0].state, 'removed');
+
+  // if the expense is deleted later, Budget it sees the charge as waiting again
+  assert.strictEqual((await ana.write({ op: 'delete', path: 'expenses/' + eid })).status, 200);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_123'] })).structuredContent.items[0].state, 'waiting');
+});
+
 test('each person links their own assistants from the app, and only they can disconnect them', async () => {
   assert.strictEqual((await browser().get('/api/assistants')).status, 401, 'needs a sign-in');
   let r = await cat.get('/api/assistants');
