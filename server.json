@@ -4,7 +4,7 @@
   "title": "Split it",
   "description": "Self-hosted bill splitting for housemates: balances, expenses, payments and bills",
   "version": "2.4.0",
-  "websiteUrl": "https://splitit.budgetit.ca",
+  "websiteUrl": "https://github.com/sherrypanaich/split-it",
   "repository": {
     "url": "https://github.com/sherrypanaich/split-it",
     "source": "github"
