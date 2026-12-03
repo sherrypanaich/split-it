@@ -56,7 +56,7 @@ async function start(name, extraEnv = {}, prepare) {
   const list = async k => (await (await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })).json()).result.tools;
   const stop = async () => { const gone = new Promise(r => proc.on('exit', r)); proc.kill(); await gone; };
-  return { data, as, key, tool, list, stop };
+  return { data, as, key, tool, list, stop, url: `http://127.0.0.1:${port}` };
 }
 
 let S, ana, ben, benKey;
@@ -215,6 +215,67 @@ test('someone who moves out is taken out of the chore rotation, and whoever’s 
   assert.deepStrictEqual(trash.order, [ana.uid, ben.uid]); assert.strictEqual(who(trash), ben.uid, 'it stays Ben’s turn');
   assert.deepStrictEqual(dishes.order, [ana.uid, ben.uid]); assert.strictEqual(who(dishes), ben.uid, 'it was Eve’s turn, so the next person takes it');
   assert.deepStrictEqual([floor.order, floor.turn], [[ana.uid, ben.uid], 0], 'a chore without Eve is left alone');
+});
+
+test('what needs you, bills and chores also come back as numbers, for Home it and Budget it', async () => {
+  const pad = n => String(n).padStart(2, '0'), ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = ymd(new Date()), far = '2099-01';
+  // a bill Ben pays that doesn't split to the cent: Ana's share is the one the bill will be posted with
+  assert.strictEqual((await ana.write({ op: 'set', path: 'recurring/r_gym', data: { groupId: HOUSE, title: 'Gym, "family" plan', amount: 10001, paidBy: ben.uid, splitMode: 'equal',
+    splitInput: { ids: [ana.uid, ben.uid] }, day: 15, every: 'month', startMonth: far, lastPosted: null, paused: false, createdAt: Date.now(), addedBy: ana.uid } },
+    { op: 'set', path: 'recurring/r_hydro', data: { groupId: HOUSE, title: 'Hydro', variable: true, amount: 0, paidBy: ana.uid, splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, day: 20, every: 'month', startMonth: far, lastPosted: null, paused: false, createdAt: Date.now(), addedBy: ana.uid } })).status, 200);
+  const anaKey = S.key('Ana');
+  let r = await S.tool(anaKey, 'list_bills', { group: 'Maple St' });
+  assert.strictEqual(r.data.currency, 'CAD');
+  const gym = r.data.bills.find(b => b.title === 'Gym, "family" plan'), hydro = r.data.bills.find(b => b.title === 'Hydro');
+  assert.deepStrictEqual([gym.group, gym.every, gym.due, gym.paused, gym.variable, gym.amount, gym.amountCents, gym.paidBy, gym.paidByYou], ['Maple St', 'month', far + '-15', false, false, 100.01, 10001, 'Ben', false]);
+  assert.strictEqual(gym.yourShareCents, P.computeSplit(10001, 'equal', { ids: [ana.uid, ben.uid] }, 'r_gym' + far)[ana.uid], 'the same cent the posted bill will give her');
+  assert.strictEqual(gym.yourShare, gym.yourShareCents / 100);
+  const benGym = (await S.tool(benKey, 'list_bills', { group: 'Maple St' })).data.bills.find(b => b.title === 'Gym, "family" plan');
+  assert.strictEqual(gym.yourShareCents + benGym.yourShareCents, 10001, 'the two shares make the whole bill');
+  assert.deepStrictEqual([benGym.paidBy, benGym.paidByYou], ['Ben', true]);
+  assert.deepStrictEqual([hydro.variable, hydro.amount, hydro.yourShare, hydro.paidByYou, hydro.due], [true, null, null, true, far + '-20'], 'a bill that changes has no amount yet');
+  assert.ok(r.data.bills.some(b => b.paused && b.due === null), 'a paused bill is there, without a day');
+  assert.strictEqual(r.text.split('\n').length, r.data.bills.length, 'one row of data per line');
+  assert.match(r.text, /Next due 2099-01-15: "Gym, \\"family\\" plan": \$100\.01, monthly, Ben pays \["Maple St"\]/, 'the sentence is unchanged');
+
+  // what needs Ana: money to confirm, a bill amount to type in, a chore that is hers and due
+  assert.strictEqual((await S.tool(benKey, 'record_payment', { to: 'Ana', amount: 12.5, group: 'Maple St' })).isError, false);
+  assert.strictEqual((await ana.write({ op: 'set', path: 'expenses/e_hydro_now', data: { kind: 'expense', title: 'Hydro', amount: 0, split: {}, paidBy: ana.uid, people: [ana.uid], groupId: HOUSE, date: today, category: 'utilities', status: 'needs_amount', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, createdAt: Date.now(), addedBy: ana.uid } },
+    { op: 'set', path: 'chores/c_bins', data: { groupId: HOUSE, title: 'Bins out', every: 7, order: [ana.uid, ben.uid], turn: 0, due: today, createdAt: Date.now(), addedBy: ana.uid } })).status, 200);
+  r = await S.tool(anaKey, 'what_needs_me');
+  assert.deepStrictEqual(r.data.payments.find(p => p.amountCents === 1250), { from: 'Ben', amount: 12.5, amountCents: 1250, date: today, group: 'Maple St' });
+  assert.deepStrictEqual(r.data.bills, [{ title: 'Hydro', date: today, group: 'Maple St', paidByYou: true }]);
+  assert.deepStrictEqual(r.data.chores, [{ title: 'Bins out', due: today, group: 'Maple St' }]);
+  assert.deepStrictEqual(r.data.toSplit, [], 'nothing moved over from Budget it yet');
+  const n = r.data.payments.length + 2;   // an earlier test left one more payment waiting for her
+  assert.deepStrictEqual([r.data.count, r.data.currency, r.text.split('\n').length], [n, 'CAD', n]);
+  assert.match(r.text, /^Confirm: Ben says they paid you \$12\.50 on \d{4}-\d\d-\d\d \["Maple St"\]\. Use confirm_payment once the money is in\.$/m, 'the sentences are unchanged');
+  const his = await S.tool(benKey, 'what_needs_me');   // the bill amount is asked of everyone in the group; the rest is only hers
+  assert.deepStrictEqual([his.data.count, his.data.payments, his.data.chores, his.data.bills], [1, [], [], [{ title: 'Hydro', date: today, group: 'Maple St', paidByYou: false }]]);
+  assert.strictEqual((await ana.write({ op: 'delete', path: 'expenses/e_hydro_now' })).status, 200);
+  const quiet = await S.tool(benKey, 'what_needs_me');
+  assert.deepStrictEqual([quiet.text, quiet.data], ['Nothing needs you right now.', { currency: 'CAD', count: 0, toSplit: [], payments: [], bills: [], chores: [] }]);
+  // a charge Budget it moved over to divide later is waiting too
+  assert.strictEqual((await S.tool(benKey, 'inbox_add', { title: 'Costco', amount: 84.6, currency: 'CAD', date: today, ref: 'bi-txn-1' })).isError, false);
+  const moved = await S.tool(benKey, 'what_needs_me');
+  assert.strictEqual(moved.data.count, 1);
+  assert.deepStrictEqual(moved.data.toSplit.map(({ id, ...x }) => x), [{ title: 'Costco', amount: 84.6, amountCents: 8460, currency: 'CAD', date: today }]);
+  assert.ok(moved.data.toSplit[0].id, 'with the id split_inbox_item takes');
+  assert.strictEqual((await S.tool(benKey, 'dismiss_inbox_item', { item: moved.data.toSplit[0].id })).isError, false);
+  assert.strictEqual((await S.tool(benKey, 'what_needs_me')).data.count, 0);
+
+  // chores: whose turn, as data
+  r = await S.tool(anaKey, 'list_chores', { group: 'Maple St' });
+  const bins = r.data.chores.find(c => c.title === 'Bins out'), trash = r.data.chores.find(c => c.title === 'c_trash');
+  assert.deepStrictEqual(bins, { title: 'Bins out', group: 'Maple St', due: today, everyDays: 7, yourTurn: true, who: 'you' });
+  assert.deepStrictEqual([trash.yourTurn, trash.who], [false, 'Ben']);
+  assert.strictEqual(r.text.split('\n').length, r.data.chores.length);
+
+  // an assistant that asks is told what the other two apps are for
+  const init = await (await fetch(S.url + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + anaKey },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }) })).json();
+  assert.match(init.result.instructions, /Budget it/); assert.match(init.result.instructions, /Home it/);
 });
 
 test('another home currency, and rates from an older day when the service is down', async () => {
