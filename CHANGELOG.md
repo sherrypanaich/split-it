@@ -1,5 +1,18 @@
 # What's new in Split it
 
+## v2.4.0 · Draft, not released yet
+
+**Part payments, one tap away.** Record "he paid me $100" without settling the whole balance.
+
+### New
+- "Ben paid me some" (or "I paid Ben some") button on a friend's page. It opens straight to an empty amount, so you just type what was paid.
+- "All of it", "Half" and "Some of it" choices above the amount whenever you settle up, in a friend's page or a group.
+- "Only part" button on every Settle up row in a group, next to "I paid this" or "I got this".
+
+### Improved
+- While you type a part amount, the sheet says what will still be owed ("Ben will still owe you $150.00"), and the message after saving says it again.
+- AI assistants are told that a payment can be part of what's owed.
+
 ## v2.3.0 · December 3, 2026
 
 **Your apps, linked.** Split it, Budget it and Home it now know about each other and run together on one computer.
