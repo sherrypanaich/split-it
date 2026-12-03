@@ -36,17 +36,19 @@ form{border:1px solid var(--line);border-radius:24px;box-shadow:var(--lift);padd
 h1{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;font-size:32px;line-height:36px}
 label{color:var(--ink);font-size:14px}
 input{border:2px solid var(--edge);border-radius:16px;background:var(--bg);min-height:56px}
-input:focus{outline:3px solid var(--focus);outline-offset:3px}
+input:focus{outline:none;border-color:var(--focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)}
 button,.btn{min-height:56px;border:0;border-radius:16px;background:var(--hl);color:var(--on-hl);box-shadow:var(--halo);font-weight:600;font-size:17px}
 button:active:not(:disabled),.btn:active{transform:scale(.98);box-shadow:var(--halo)}
 .btn.alt,button.alt{background:transparent;color:var(--ink);border:2px solid var(--edge);box-shadow:none}
 .links a,a.link{color:var(--link);text-decoration:none}
 .or::before,.or::after{background:var(--line);opacity:1}
 .msg{background:var(--well)}
+.appmark{display:block;margin:0 0 14px;border-radius:12px}
 </style>
 </head>
 <body>
 <form id="f">
+  <svg class="appmark" viewBox="0 0 256 256" width="44" height="44" aria-hidden="true"><rect width="256" height="256" rx="64" fill="#12100e"/><rect x="51.2" y="51.2" width="64" height="153.6" rx="19.2" fill="#3a332c"/><rect x="140.8" y="51.2" width="64" height="153.6" rx="19.2" fill="#ffb545"/></svg>
   <h1>Split it</h1>
   <p class="by">by Budget it</p>
   <p id="lead">Checking your invite…</p>
