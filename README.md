@@ -10,7 +10,7 @@ What's in this repo:
 
 - `server.js` runs the app. No npm packages to install, just Node.js 22 or newer.
 - `public/` is the app page and sign-in pages.
-- `data/` is created on first run and never committed. It holds everything: `db.json` (groups and expenses), `users.json` (sign-ins), `photos/` (receipt photos), `push.json` and `push-keys.json` (phone notifications), and `backups/` (a copy of the records at every start and every 6 hours, one a day for 30 days, and one every Sunday for a year).
+- `data/` is created on first run and never committed. It holds everything: `db.json` (groups and expenses), `users.json` (sign-ins), `photos/` (receipt photos), `push.json` and `push-keys.json` (phone notifications), `paylinks.json` and `paylink.key` (pay links), and `backups/` (a copy of the records at every start and every 6 hours, one a day for 30 days, and one every Sunday for a year).
 - `test/` checks the split rules and the whole server (who can see what, the money rules, sign-in, backups). `node --test test/*.test.js` runs it. `test/e2e-flows.test.js` walks a whole household through the app on three phones; it needs Playwright with Chromium (otherwise it's skipped) and takes about 2 minutes. `scripts/smoke-docker.sh` checks the Docker image before a release.
 - `Dockerfile` and `compose.yaml` if you'd rather run it in a container (`docker compose up -d`, then `docker compose exec split-it node server.js add-user YOU`). Inside the container the app runs as an ordinary user, not root.
 
@@ -121,13 +121,14 @@ Settings go in a file called `split-it.env` next to `server.js` (copy `split-it.
 | `BACKUP_COPY_DIR` | A second place for backups, off the laptop's disk. See "Backups". |
 | `BACKUP_PASSPHRASE` | Locks the copies off the laptop. See "Backups". |
 | `TZ` | The house's time zone, like `America/Toronto`. See "Time zone". |
-| `REMIND_HOUR` | The hour (0 to 23, in `TZ`) after which bill reminders go out. 9 unless you change it. |
+| `REMIND_HOUR` | The hour (0 to 23, in `TZ`) after which bill reminders go out. On the 1st it is also when last month closes and the month statement is sent. 9 unless you change it. |
 | `HOME_CURRENCY` | The currency balances, bills and notifications are kept in: `CAD`, `USD`, `EUR`, `GBP`… CAD unless you change it. Set it once, before you add expenses; changing it later doesn't convert anything already saved. |
 | `RATES_URL` | Exchange rates for trip groups come from frankfurter.app (European Central Bank rates, free, no key) once a day, into `data/rates.json`. Write `off` to stop that; people then type the rate themselves. |
 | `TRUSTED_PROXY` | Addresses or ranges of your proxies, comma separated (like `10.0.2.6,172.18.0.0/16`). Empty: this computer and private network addresses. `none`: never believe forwarded headers. See "Running behind a proxy". |
 | `UPDATE_CHECK` | Write `off` to stop the owner's page asking GitHub whether a newer Split it is out. |
 | `HANDOFF_FROM` | Write `local` and the one-time sign-in that Home it or Budget it can ask for is only given to an app asking from this computer or your home network. Leave it empty when your other apps reach Split it through its public address. |
 | `PUSH_ALLOW` | Phone notifications only go to public https push services. To allow another one (a push service of your own), list its address here, comma separated. |
+| `CIMD_PRIVATE` | Write `yes` only if an assistant you run yourself keeps its client id document on your home network. Otherwise Split it refuses to read such a document from a private address. |
 
 Split it is built for Canada first: e-Transfer and hydro wording, and HST 13% on the receipt splitter, stay as they are whatever `HOME_CURRENCY` says.
 
@@ -195,6 +196,8 @@ If the laptop's disk fills up, Split it keeps running and showing everything. Ne
 
 **Housemates** only see the groups they're in and the expenses they're part of. Private one-on-ones with friends who aren't on the app are seen only by you. Your profile says this too.
 
+**Someone with a pay link** sees one page: what they owe, the expenses they're part of (date, title, who paid, their share) and the e-Transfer details of the person who made the link. No notes, photos, other people's shares or anyone else's details. Whoever has the link can open it until its maker switches it off.
+
 **The person who runs the laptop** can see everything. The owner's "Download everything" zip, the backups and the `data/` folder hold everyone's data, including private one-on-ones and groups the owner isn't in. Choose someone you trust to run it.
 
 **Your own data.** Anyone can download their own data (profile, then **Your data and privacy**, then **Download my data**) or delete it (**Delete my data**, confirmed with your password). Deleting keeps the expenses you share with others, shown as "Former member", so nobody's balance changes, and groups you made pass to someone still in them. The laptop's backups still hold a copy until they roll off (daily copies 30 days, weekly copies a year). The owner can still remove anyone from **People, backups and health**.
@@ -215,7 +218,7 @@ On the laptop, `data/backups/` keeps a copy of the records at every start and ev
 - From the laptop (best for big backups, and works while the app runs): `node server.js restore FILE`. In Docker: `docker compose exec split-it node server.js restore /backup-copy/split-it-backup-2026-11-11.locked` (the file has to be inside the container, for example in the mounted backup folder). It accepts a `.zip`, a `.locked` file or a daily `db-….json`. For a locked file it uses `BACKUP_PASSPHRASE`, or asks for the passphrase if that isn't set. To type a different one: `BACKUP_PASSPHRASE= node server.js restore FILE`. Photos are brought back from the `photos/` folder next to the file.
 - From the app: tap your picture, then **People, backups and health**, then **Restore a backup**. It takes a zip, a locked file (it asks for the passphrase) or any of the daily files. Cloudflare's free plan stops uploads over 100 MB, so use the laptop command for anything bigger.
 - A restore checks the whole file first and refuses one that isn't Split it data. What was there before is kept in `data/backups/before-restore-…`, so a restore can be undone.
-- A restore keeps the sign-ins, phone notification settings and connected AI assistants the laptop has now. After a move to a new laptop, everyone signs in again and turns phone notifications back on.
+- A restore keeps the sign-ins, phone notification settings and connected AI assistants the laptop has now. After a move to a new laptop, everyone signs in again and turns phone notifications back on. Pay links aren't in a backup either: on a new laptop, make them again.
 - Assistants that were connected only in the backup have to connect again. On a new laptop with no assistants yet, the assistants from the backup are kept.
 - Do one test restore into a spare copy of the app before you need a real one.
 
@@ -278,6 +281,8 @@ You can also **say it**: the microphone button uses the phone's own speech recog
 - **Default split:** in group settings, give each person a weight (rooms, couples) and new expenses start that way.
 - **Wanted poster:** the group page puts a bounty on whoever owes the most. Tap it to share the picture.
 - **Summary:** from Stats or group settings, a trip or month summary to copy or share as a picture.
+- **Month statement:** a month closes on the 1st of the next one, at `REMIND_HOUR` (9 am unless you change it). Everyone with phone notifications gets "Your November statement", and the statement itself (Your spending, then Month statement) lists every group, every expense with your share, and where you stand today. Nothing is locked after the close: an entry that is added, changed, removed or moved to another month afterwards is marked "after close" on that month's statement. Copy it as text, or print it or save it as a PDF.
+- **Pay link:** for someone who isn't on the app (a guest in a group, or a contact of yours), open their page and tap **Make a pay link**. They get one private page, no account needed: what they owe, the expenses behind it, and your e-Transfer details to copy. Add your e-Transfer email or phone in your profile first. Anyone who has the link can see that page, so send it only to them; make a new link or switch it off from the same place. It needs the https address from step 6 to work away from home.
 - **Import from Splitwise:** group settings, then pick the CSV that Splitwise exports.
 - **Keyboard:** N adds an expense, / jumps to search or quick add.
 
@@ -312,9 +317,13 @@ and give Muse the key it prints (it's a "Bearer" token). If there's only a box f
 
 **Disconnect:** tap Disconnect next to it under AI assistants in your profile. On the laptop, `node server.js mcp-revoke Sam` signs out every assistant and key for that person. You can also remove the connector in Muse. Keys and assistant connections that nobody uses for 90 days stop working; make a new one in your profile if that happens.
 
-**What an assistant can do:** see balances (`get_balances`), groups, recent expenses, a month's spending, bills and chores; see what's waiting on you (`what_needs_me`); add an expense (even split, shares or exact amounts, foreign currencies on trips); record a payment either way, including part of what's owed ("Ben paid me $100"); confirm money you got; type in a bill amount that changes each time; add a chore or mark one done; and undo its own last entry within 10 minutes. It asks you before it changes anything.
+**What an assistant can do:** see balances (`get_balances`), groups, recent expenses, a month's spending, your month statement (`month_statement`), bills and chores; see what's waiting on you (`what_needs_me`); add an expense (even split, shares or exact amounts, foreign currencies on trips); record a payment either way, including part of what's owed ("Ben paid me $100"); confirm money you got; type in a bill amount that changes each time; add a chore or mark one done; and undo its own last entry within 10 minutes. It asks you before it changes anything.
 
 **For Budget it and other apps using the connector:** `add_expense` returns `structuredContent` `{ id, title, date, group, total, totalCents, yourShare, yourShareCents, currency, paidByYou, duplicate, original }` (amounts in currency units and in cents; `currency` is always the home currency; `original` is the foreign amount, rate and card fee, or null). `record_payment` returns `{ id, amount, amountCents, currency, to, date, group, waitingToConfirm, duplicate }`, and `get_balances` returns `{ currency, net, netCents, people: [{ name, owesYou, owesYouCents }] }`. Read `yourShare` from there instead of the sentence.
+
+**Routines:** three ready-made requests come with the connector: **Month close** (`month_close`), **The hydro bill email came** (`hydro_bill_email`) and **Sunday money check-in** (`sunday_money_checkin`). An assistant that shows MCP prompts lists them by itself. For any other, copy the words from **AI assistants** in your profile (Routines to ask for) and paste them in a chat. The same names are used by Budget it and Home it, so one request can reach across all three.
+
+**Which assistants work:** the connector speaks the MCP revisions from 2024-11-05 to 2025-11-25 (with the opening handshake) and 2026-07-28 (no handshake, each request stands alone), on the same `/mcp` address. On 2026-07-28, a key inside the link (`?key=`) is refused, so put the key in the key field; a tool that removes something asks "are you sure?" when the assistant can show a question; and an assistant may give a web address as its client id (a Client ID Metadata Document), which Split it reads without ever following it to the laptop or the home network.
 
 If the sign-in link points at the wrong address, set `PUBLIC_URL=https://YOUR-ADDRESS` in `split-it.env` and restart the app.
 

@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Split it">
 <meta name="application-name" content="Split it">
 <meta name="home-currency" content="CAD">
+<meta name="close-hour" content="9">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f3ede4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
@@ -40,6 +41,7 @@
   --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
+details *{box-sizing:border-box}   /* what is inside <details> sits in the browser's own wrapper, which doesn't pass box-sizing down */
 [hidden]{display:none!important}
 html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none}
 /* nothing that slides or pops past the edge (a toast, a coin, a sheet) may make the page wider than the screen: a phone would zoom out and stay that way */
@@ -900,6 +902,31 @@ html:not(#_) :is(.in,.sel,.raterow input,.srow input[type=number]):is(:focus,:fo
 html:not(#_) :is(.amount-wrap:focus-within,.quick:focus-within,.search:focus-within,.in:focus,.sel:focus,.raterow input:focus,.srow input[type=number]:focus){border-color:var(--focus)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)!important}
 html:not(#_) .srow .amount-wrap:focus-within input{box-shadow:none!important}
 html:not(#_) nav.tabs .brand .mark.logo{background:none!important;padding:0;border-radius:12px;overflow:hidden}
+
+/* v2.6.0: the month statement, and printing it on one page */
+.stm-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}.stm-nav b{font-size:1.05rem}.stm-nav .btn{min-width:44px}.stm-nav svg{width:18px;height:18px}
+.stm-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.stm-sum>div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.stm-sum small{display:block;color:var(--muted);font-size:.78rem}.stm-sum b{display:block;font-size:1rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stm-sum.big b{font-size:1.2rem}
+.stm .sec-h{margin-top:20px}
+.stm-row{min-height:54px}.stm-row.gone .t,.stm-row.gone .r b{text-decoration:line-through;color:var(--muted)}
+.stm-late{color:var(--owe);font-weight:700}
+.stm .row .m{white-space:normal}
+.print-only{display:none}.stm-title{font-size:1.5rem;font-weight:800;margin:0 0 4px}
+@media print{
+  body.print-statement{background:#fff!important}
+  body.print-statement>*:not(#layer){display:none!important}
+  body.print-statement #layer .scrim{position:static;display:block;background:none}
+  body.print-statement #layer .sheet{position:static;max-width:none;max-height:none;overflow:visible;border-radius:0;box-shadow:none;padding:0;background:#fff;color:#000;animation:none;transform:none}
+  body.print-statement #layer,body.print-statement #layer *{animation:none!important;transition:none!important}
+  body.print-statement .no-print,body.print-statement .head,body.print-statement .grab{display:none!important}
+  body.print-statement .print-only{display:block}
+  body.print-statement .card,body.print-statement .stm-sum>div{background:#fff;border-color:#bbb;break-inside:avoid}
+  body.print-statement .row{min-height:0;padding:6px 10px;break-inside:avoid}
+  body.print-statement .sec-h{margin-top:12px;break-after:avoid}
+  @page{margin:14mm}
+}
 </style>
 </head>
 <body>
@@ -1546,6 +1573,8 @@ function bind(){
   on('[data-nudge]','onclick',el=>nudge(JSON.parse(el.dataset.nudge)));
   on('[data-et]','onclick',el=>copy(el.dataset.et, 'e‑Transfer address copied'));
   on('#mySpend','onclick',()=>openMySpending());
+  on('#stmOpen','onclick',()=>openStatement(prevYm(ymOf(new Date()))));
+  on('#stmLater','onclick',()=>{ try{ localStorage.setItem('hs.stmSeen', prevYm(ymOf(new Date()))); }catch(e){} render(); });
   on('#showOlder','onclick',()=>{ S.older = true; render(); });
   on('[data-link]','onclick',el=>{ const [gid,from,to]=el.dataset.link.split('|'); linkGuest(gid,from,to); });
   on('[data-filter]','onclick',el=>{ S.filter=el.dataset.filter; render(); });
@@ -1814,9 +1843,13 @@ async function drawAssistants(box){
       <ol style="margin:6px 0 0;padding-left:20px"><li>In Claude, open Settings, then Connectors, and tap Add custom connector.</li><li>Name it Split it and paste your link.</li><li>Tap Connect. Split it opens: sign in with your own name and password and tap Allow.</li><li>In a chat, turn Split it on in the tools menu.</li></ol>
       <p style="margin:6px 0 0">Muse and ChatGPT work the same way. If your assistant asks for an API key or token instead, make a key below.</p></details>
     ${a.list.length ? `<div class="card" style="margin-top:10px">${a.list.map(row).join('')}</div>` : `<p class="note">No assistants connected yet.</p>`}
+    ${(a.prompts||[]).length ? `<details class="note" style="margin:10px 0 0"><summary style="font-weight:600">Routines to ask for</summary>
+      <p style="margin:6px 0 0">Ready-made requests. Your assistant may list them by itself once Split it is connected. If it doesn’t, copy one and paste it in a chat. Nothing is recorded until you say yes.</p>
+      <div class="card" style="margin-top:8px">${a.prompts.map((x,i) => `<div class="row"><div class="body"><div class="t">${esc(x.title||x.name)}</div><div class="m" style="white-space:normal">${esc(x.description||'')}</div></div><button class="btn sm" data-ai-pr="${i}">Copy</button></div>`).join('')}</div></details>` : ''}
     <div id="aiForm"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="aiKey">Make a key</button>${a.list.length>1?'<button class="btn" id="aiAll">Disconnect all</button>':''}</div>`;
   box.querySelector('#aiCopy').onclick = () => copyIt(a.url, 'Link copied');
+  box.querySelectorAll('[data-ai-pr]').forEach(b => b.onclick = () => copyIt(a.prompts[+b.dataset.aiPr].text, 'Copied. Paste it in a chat with your assistant'));
   box.querySelectorAll('[data-ai-off]').forEach(b => b.onclick = async () => { if(!confirmTap(b, 'Tap again')) return;
     try{ await api('/api/assistants/remove', { id: b.dataset.aiOff }); toast('Disconnected'); drawAssistants(box); }catch(e){ toast(e.message); } });
   const all = box.querySelector('#aiAll'); if(all) all.onclick = async () => { if(!confirmTap(all, 'Tap again to disconnect all')) return;
@@ -1834,7 +1867,7 @@ async function drawAssistants(box){
         form.innerHTML = `<div class="card" style="padding:12px 14px;margin-top:10px"><div class="t" style="font-weight:800">Your key</div>
           <p class="note" style="margin:6px 0 8px">Copy it now. It won’t be shown again. Paste it where your assistant asks for an API key or token, with the link above as the address.</p>
           <div class="cbox"><label for="aiK" class="sr">Key</label><input class="in" id="aiK" readonly value="${esc(r.key)}"><button class="btn" id="aiKc">Copy</button></div>
-          <p class="note">Only if it has no place for a key: <button class="link" id="aiKl" style="padding:0">copy the link with the key in it</button>. Keep that link private.</p>
+          <p class="note">Only if it has no place for a key: <button class="link" id="aiKl" style="padding:0">copy the link with the key in it</button>. Keep that link private. Newer assistants refuse a key inside a link, so use the key field when there is one.</p>
           <button class="btn primary block" id="aiDone" style="margin-top:10px">I copied it</button></div>`;
         form.querySelector('#aiKc').onclick = () => copyIt(r.key, 'Key copied');
         form.querySelector('#aiKl').onclick = () => copyIt(withKey, 'Link with key copied');
@@ -2091,6 +2124,37 @@ function bindLinkBox(sh, url, msg){
   qrInto(sh.querySelector('#lkQr'), url);
 }
 
+/* -------- pay link: a private page for someone who isn't on the app (laptop only; paylinks.js on the server) -------- */
+// who: { gid, pid } for a guest in a group, { pid } for a contact of yours
+const payLinkSlot = () => LAPTOP ? `<label class="f">Pay link</label><div id="plBox"><p class="note" style="margin-top:0">Loading…</p></div>` : '';
+async function drawPayLink(box, who){
+  if(!box) return;
+  const first = esc(firstName(who.pid)), q = (who.gid ? 'gid=' + encodeURIComponent(who.gid) + '&' : '') + 'pid=' + encodeURIComponent(who.pid);
+  const act = async (extra, done) => { try{ paint(await api('/api/paylink', { ...who, ...extra })); if(done) toast(done); }catch(e){ toast(e.message); } };
+  const paint = l => {
+    if(!l.on){
+      box.innerHTML = `<p class="note" style="margin-top:0">A private page for ${first}, no account needed: what they owe, what it’s made of, and how to pay you. You can switch it off any time.</p>
+        <button class="btn block" id="plMake">Make a pay link</button>`;
+      box.querySelector('#plMake').onclick = e => { e.currentTarget.disabled = true; act({}); };
+      return;
+    }
+    const url = location.origin + l.path, msg = `Hi ${firstName(who.pid)}, here’s your page on Split it: what you owe and how to pay me. ${url}`;
+    box.innerHTML = `<div class="cbox"><label for="plUrl" class="sr">Pay link</label><input class="in" id="plUrl" readonly value="${esc(url)}"><button class="btn" id="plCopy">Copy</button></div>
+      ${navigator.share?'<button class="btn primary block" id="plShare" style="margin-top:8px">Send it…</button>':''}
+      <div class="qrbox" id="plQr" aria-label="QR code for the pay link"></div>
+      <p class="note">${l.views ? `Opened ${l.views} time${l.views===1?'':'s'}, last ${esc(ago(l.seen))}.` : 'Not opened yet.'} Anyone who has this link can see the page, so send it only to ${first}.${S.people[myUid]?.etransfer ? '' : ' Add your e‑Transfer email in your profile and the page shows how to pay you.'}</p>
+      <div style="display:flex;gap:10px"><button class="btn" id="plNew" style="flex:1">New link</button><button class="btn" id="plOff" style="flex:1">Switch off</button></div>`;
+    box.querySelector('#plCopy').onclick = () => copy(msg, 'Copied. Paste it in a message');
+    const sh = box.querySelector('#plShare'); if(sh) sh.onclick = () => navigator.share({ title:'Split it', text: msg }).catch(()=>{});
+    box.querySelector('#plUrl').onfocus = e => e.target.select();
+    qrInto(box.querySelector('#plQr'), url);
+    const nw = box.querySelector('#plNew'), off = box.querySelector('#plOff');
+    nw.onclick = () => { if(confirmTap(nw, 'Tap again: the old link stops')) act({ fresh:true }, 'New link made. The old one stopped working'); };
+    off.onclick = () => { if(confirmTap(off, 'Tap again to switch off')) act({ on:false }, 'Pay link switched off'); };
+  };
+  try{ paint(await api('/api/paylink?' + q)); }catch(e){ box.innerHTML = `<p class="note" style="margin-top:0">${esc(e.message)}</p>`; }
+}
+
 /* -------- Home: requests waiting for you -------- */
 const NOT_THEM = 'hs-notthem';
 const notThem = () => { try{ return JSON.parse(lsGet(NOT_THEM)||'[]'); }catch(e){ return []; } };
@@ -2277,10 +2341,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.4.0', lines:[
-  ['A new look', 'Split iT’s Day and Night themes, calmer cards and new icons. Pick a theme under Look in your profile.'],
-  ['Part payments', 'Got $100 of what someone owes? Open their page and tap “paid me some”. The rest stays owed.'],
-  ['Still owed', 'While you type, it shows what will still be owed after.'] ] };
+const NEWS = { v:'2.6.0', lines:[
+  ['Month statement', 'On the 1st, last month closes and you get a statement: what the house spent, your share, and who pays whom. Find it under Your spending. Anything changed after the close is marked.'],
+  ['Pay link', 'Someone you track by name only? Open their page and make a pay link. They see what they owe and how to pay you, with no account.'],
+  ['Routines for your assistant', 'Month close, the hydro bill email and a Sunday check-in, ready to copy under Assistants in your profile.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2304,6 +2368,7 @@ function viewHome(){
     <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
   h += newsCard();
+  h += statementCard();
   h += inboxCards();
   h += notSavedCard();
   if(canWrite){
@@ -2760,6 +2825,7 @@ function openMember(gid, id){
     ${guest && LAPTOP && canWrite && m.active!==false ? `<label class="f">On Split it, or joining?</label>
       <p class="note" style="margin-top:0">${esc(firstName(id))} can take over everything logged under this name. They say yes first, and the group is told.</p>
       <button class="btn block" data-handover='${esc(JSON.stringify({guest:{gid, id}}))}'>Hand over ${esc(firstName(id))}’s history</button>`:''}
+    ${guest && canWrite ? payLinkSlot() : ''}
     ${guest && !LAPTOP && creator && (accounts.length>1 || outsiders.length) ? `<label class="f">They joined Split it?</label>
       <p class="note" style="margin-top:0">Link their account and their history in this group moves to them. Only you can do this, because you created the group.</p>
       <div class="chips" style="margin-top:8px">${[...accounts.filter(x=>x.id!==myUid).map(x=>x.id), ...outsiders].map(u=>`<button class="chip" data-linkto="${esc(u)}">${av(u,'sm')}${esc(nameOf(u))}</button>`).join('')}</div>`:''}
@@ -2777,6 +2843,7 @@ function openMember(gid, id){
     if(sv) sv.onclick = async () => { const v = sh.querySelector('#pn').value.trim().slice(0,24); if(!v) return;
       if(await write(()=>db.doc(`groups/${gid}/members/${id}`).update({name:v, color}))){ closeSheet(); toast('Saved'); } };
     sh.querySelectorAll('[data-linkto]').forEach(x => x.onclick = () => linkGuest(gid, id, x.dataset.linkto));
+    drawPayLink(sh.querySelector('#plBox'), { gid, pid: id });
     const out = sh.querySelector('#out');
     if(out) out.onclick = async () => {
       if(await write(()=>writeAll(b => { b.update(db.doc(`groups/${gid}/members/${id}`), {active:false, leftAt:Date.now()}); stripFromBills(gid, id, b); }, isMe ? 'Leaving the group' : `Moving ${firstName(id)} out`))){ closeSheet(); toast(isMe?'You left the group':firstName(id)+' moved out'); if(isMe) go('groups'); } };
@@ -2896,12 +2963,14 @@ function openContact(fid){
   const inGroups = myGroups(true).some(g=>groupMembers(g.id).some(m=>m.id===fid)), withOthers = privateEntries(fid).some(e=>othersIn(e).length>1);
   openSheet(head('Edit contact') + `<label class="f" for="cn">Name</label><input class="in" id="cn" maxlength="24" value="${esc(f.name)}">
     <label class="f">Colour</label><div class="colors">${COLORS.map((c,i)=>`<button data-col="${i}" style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===color}"></button>`).join('')}</div>
+    ${canWrite ? payLinkSlot() : ''}
     <button class="btn danger block" id="del" style="margin-top:18px" ${bal||inGroups||withOthers?'disabled':''}>Remove contact</button>
     <p class="note">${bal?'Settle up first to remove them.':inGroups?'They’re in a group. Move them out of it first.':withOthers?'They’re in expenses with other friends, so they stay.':'Their history is removed too.'}</p>
     <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`, sh => {
     sh.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { color = Number(b.dataset.col); sh.querySelectorAll('[data-col]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
     sh.querySelector('#sv').onclick = async () => { const v = sh.querySelector('#cn').value.trim().slice(0,24); if(!v) return;
       if(await write(()=>privDoc().collection('friends').doc(fid).update({name:v, color}))){ closeSheet(); toast('Saved'); } };
+    drawPayLink(sh.querySelector('#plBox'), { pid: fid });
     const d = sh.querySelector('#del');
     d.onclick = async () => { if(d.dataset.armed!=='1'){ d.dataset.armed='1'; d.textContent='Tap again to remove'; return; }
       const ok = await write(() => writeAll(b => { for(const e of privateEntries(fid)) b.delete(privDoc().collection('entries').doc(e._id)); b.delete(privDoc().collection('friends').doc(fid)); }, `Removing ${nameOf(fid)}`));
@@ -3751,10 +3820,12 @@ function openMySpending(){
   const strip = catStrip(now.cats);
   const bar = (v, tot) => `<div class="bar"><i style="background:var(--accent);width:${tot?v/tot*100:0}%"></i></div>`;
   openSheet(head('Your spending') + `<p class="detail-amt" data-count="${now.total}">${money(now.total)}</p><p class="note" style="margin:4px 0 12px">Your share in ${monthName(cur)}${diff!==null?`, <span class="${diff>0?'neg':'pos'}">${diff>0?'+':''}${diff}%</span> vs all of ${monthLabel(prevYm(cur),true)}`:''}. This is what your part cost, not what you paid at the till.</p>
+    <button class="btn block" id="stmBtn" style="margin:0 0 14px">${icon('chart','tiny')} Month statement</button>
     ${card.html(range())}
     ${paceCard(pace, 'in everyday spending (bills left out)')}
     ${Object.keys(now.cats).length?`<label class="f">By category in ${monthName(cur)}</label>${strip.html}<div class="card">${catRows(now.cats, now.total, strip.shown)}</div>`:''}
     ${Object.keys(where).length?`<label class="f">By group or friend</label><div class="card">${Object.entries(where).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="row"><div class="body"><div class="t ell">${esc(k)}</div>${bar(v,now.total)}</div><div class="r"><b>${money(v)}</b></div></div>`).join('')}</div>`:''}`, sh => {
+    sh.querySelector('#stmBtn').onclick = () => openStatement();
     bindMonthCard(sh, card, series, ym => mySpendEntries().filter(e=>(e.date||'').startsWith(ym)));
     bindTrack(sh, '.pace', paceRead(pace)); countUp(sh); });
 }
@@ -3831,7 +3902,9 @@ function openSummary(gid, scope){
     <p class="detail-amt" data-count="${total}">${money(total)}</p><p class="note" style="margin:4px 0 12px">${list.length} expense${list.length===1?'':'s'}${span?`, ${esc(span)}`:''}. ${big?`Biggest: ${esc(big.title)}, ${money(big.amount)}.`:''}</p>
     <label class="f">Each person’s share</label><div class="card">${people.map(id => `<div class="row">${av(id,'',gid)}<div class="body"><div class="t ell">${esc(youOr(id))}</div>${bar(share[id]||0, maxS)}<div class="m">paid ${money(paid[id]||0)} at the till</div></div><div class="r"><b>${money(share[id]||0)}</b></div></div>`).join('')}</div>
     ${topCats.length?`<label class="f">Where it went</label><div class="card">${topCats.map(([c,v]) => `<div class="row"><span class="ic">${catIcon(c)}</span><div class="body"><div class="t">${catOf(c)[2]}</div>${bar(v,total)}</div><div class="r"><b>${money(v)}</b><small class="mut">${Math.round(v/total*100)}%</small></div></div>`).join('')}</div>`:''}
+    <button class="btn block" id="sumStm" style="margin-top:14px">Your month statement</button>
     <div class="foot"><button class="btn" id="sumCopy">Copy as text</button><button class="btn primary" id="sumImg">Share as a picture</button></div>`, sh => {
+    sh.querySelector('#sumStm').onclick = () => openStatement(scope==='month' ? cur : undefined);
     sh.querySelectorAll('[data-scope]').forEach(b => b.onclick = () => openSummary(gid, b.dataset.scope));
     sh.querySelector('#sumCopy').onclick = () => copy(text, 'Summary copied');
     sh.querySelector('#sumImg').onclick = async () => {
@@ -3854,6 +3927,107 @@ function openSummary(gid, scope){
     countUp(sh);
   });
 }
+/* ================= MONTH STATEMENT (v2.6.0) =================
+   One page per person per month: what each house spent, your share, what you paid, the entries behind it,
+   and who you owe right now with their e-Transfer details. It can be printed or saved as a PDF.
+   A month closes on the 1st of the next month at 9 in the morning, when the laptop sends everyone their statement.
+   Anything in that month that was added, edited, removed or moved away after that is marked "changed after close". */
+const CLOSE_HOUR = (() => { const v = +(document.querySelector('meta[name="close-hour"]')?.content); return v >= 0 && v <= 23 ? v : 9; })();
+const closeTime = ym => { const [y,m] = ym.split('-').map(Number); return new Date(y, m, 1, CLOSE_HOUR, 0, 0, 0).getTime(); };   // month m (1 to 12) is next month's index
+function afterClose(e, ym){   // -> 'added' | 'edited' | 'removed' | 'moved' | null (the server works it out the same way)
+  const t = closeTime(ym); if(Date.now() < t) return null;
+  const log = e.changes||[], late = log.filter(c => c.at > t), inMonth = (e.date||'').startsWith(ym);
+  if(!inMonth) return !e.deletedAt && late.some(c => c.diff && c.diff.date && String(c.diff.date[0]||'').startsWith(ym)) ? 'moved' : null;
+  if(e.deletedAt) return late.some(c => c.what==='removed') || e.deletedAt > t ? 'removed' : null;
+  if(((log.find(c => c.what==='added')||{}).at || e.createdAt || 0) > t) return 'added';
+  return (e.editedAt||0) > t || late.some(c => c.what==='edited' || c.what==='restored') ? 'edited' : null;
+}
+const shortDay = d => d ? new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric'}) : '';
+const CLOSE_WORD = { added:'added after close', edited:'changed after close', removed:'removed after close', moved:'moved to another month after close' };
+function statementData(ym){
+  const part = (label, gid, all) => {
+    const rows = all.filter(e => e.kind!=='payment' && e.status!=='needs_amount').map(e => ({e, late: afterClose(e, ym)}))
+      .filter(x => x.e.deletedAt ? x.late==='removed' : ((x.e.date||'').startsWith(ym) || x.late==='moved')).sort((a,b) => byDate(b.e, a.e));
+    const live = rows.filter(x => x.late!=='removed' && x.late!=='moved').map(x => x.e);
+    return { label, gid, rows, n: live.length, total: live.reduce((t,e)=>t+e.amount,0), share: live.reduce((t,e)=>t+((e.split||{})[myUid]||0),0),
+      paid: live.filter(e=>e.paidBy===myUid).reduce((t,e)=>t+e.amount,0), changed: rows.filter(x=>x.late).length };
+  };
+  const parts = myGroups(true).map(g => part(g.name, g.id, groupEntries(g.id))).filter(x => x.rows.length);
+  const ones = part('Outside groups', null, S.expensesRaw.filter(e => e.groupId===null && e.people.includes(myUid)).concat(S.privEntries));
+  if(ones.rows.length) parts.push(ones);
+  const now = friendIds().map(id => ({id, v: friendTotal(id)})).filter(x => x.v).sort((a,b) => a.v-b.v);   // what you owe first
+  return { ym, closed: Date.now() >= closeTime(ym), closeAt: closeTime(ym), parts, now,
+    total: parts.reduce((t,x)=>t+x.total,0), share: parts.reduce((t,x)=>t+x.share,0), paid: parts.reduce((t,x)=>t+x.paid,0), changed: parts.reduce((t,x)=>t+x.changed,0) };
+}
+function statementText(d){
+  const out = [`${monthLabel(d.ym)} statement for ${nameOf(myUid)}, from Split it.`];
+  for(const x of d.parts) out.push(`${x.label}: ${x.gid?'the house spent':'together you spent'} ${money(x.total)} across ${plural(x.n,'expense','expenses')}. Your share ${money(x.share)}, you paid ${money(x.paid)}.`);
+  if(!d.parts.length) out.push('Nothing was spent that month.');
+  const owe = d.now.filter(x=>x.v<0), owed = d.now.filter(x=>x.v>0);
+  if(owe.length) out.push('Right now you owe ' + owe.map(x => { const et = S.people[x.id]?.etransfer; return `${nameOf(x.id)} ${money(-x.v)}${et?` (e‑Transfer to ${et})`:''}`; }).join(', ') + '.');
+  if(owed.length) out.push('Owed to you: ' + owed.map(x => `${nameOf(x.id)} ${money(x.v)}`).join(', ') + '.');
+  if(!d.now.length) out.push('Right now you’re all square.');
+  if(d.changed) out.push(`${plural(d.changed,'entry was','entries were')} changed after the month closed.`);
+  return out.join('\n');
+}
+// The months worth offering: from the first month you have anything in, to this one.
+function statementMonths(){
+  const first = counts(myEntries()).concat(S.privEntries).map(e => (e.date||'').slice(0,7)).filter(x => /^\d{4}-\d\d$/.test(x)).sort()[0], cur = ymOf(new Date());
+  const out = []; let m = cur; for(let i=0; i<36 && (!first || m >= first); i++){ out.push(m); m = prevYm(m); if(!first) break; }
+  return out.length ? out : [cur];
+}
+function openStatement(ym){
+  const cur = ymOf(new Date()), months = statementMonths();
+  ym = /^\d{4}-\d\d$/.test(ym||'') ? ym : (months.includes(prevYm(cur)) ? prevYm(cur) : cur);
+  const d = statementData(ym), at = new Date(d.closeAt);
+  const closeLine = d.closed ? `Closed ${at.toLocaleDateString('en-CA',{month:'long',day:'numeric'})}. ${d.changed ? `<b class="neg">${plural(d.changed,'entry','entries')} changed since.</b>` : 'Nothing has changed since.'}`
+    : `Still open. It closes ${at.toLocaleDateString('en-CA',{month:'long',day:'numeric'})} at ${at.toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})}, and the numbers can still move.`;
+  const row = x => { const e = x.e, share = (e.split||{})[myUid]||0, gone = x.late==='removed' || x.late==='moved';
+    return `<button class="row stm-row${gone?' gone':''}" data-exp="${esc(e._id)}"${e._priv?' data-priv="1"':''}><div class="body"><div class="t">${esc(e.title||'Expense')}</div>
+      <div class="m">${esc(shortDay(e.date))}, ${esc(youOr(e.paidBy))} paid${x.late?` · <span class="stm-late">${CLOSE_WORD[x.late]}</span>`:''}</div></div>
+      <div class="r"><b>${money(e.amount)}</b><small class="mut">${gone?'not counted':share?'your share '+money(share):'not yours'}</small></div></button>`; };
+  const partHtml = x => `<div class="sec-h"><h2>${x.gid?gIcon(S.groups[x.gid],'ttl')+' ':''}${esc(x.label)}</h2><span class="side">${plural(x.n,'expense','expenses')}</span></div>
+    ${d.parts.length > 1 ? `<div class="stm-sum"><div><small>Spent</small><b>${money(x.total)}</b></div><div><small>Your share</small><b>${money(x.share)}</b></div><div><small>You paid</small><b>${money(x.paid)}</b></div></div>` : ''}
+    <div class="card">${x.rows.map(row).join('')}</div>`;
+  const stand = d.now.length ? `<div class="card">${d.now.map(x => { const et = x.v<0 && !isGuest(x.id) ? S.people[x.id]?.etransfer : '';
+      return `<div class="row">${av(x.id)}<div class="body"><div class="t">${x.v<0?`You owe ${esc(nameOf(x.id))}`:`${esc(nameOf(x.id))} owes you`}</div>
+        ${et?`<div class="m">e‑Transfer to <b>${esc(et)}</b></div>`:x.v<0&&!isGuest(x.id)?`<div class="m">No e‑Transfer details on their profile yet</div>`:''}</div>
+        <div class="r"><b class="${amtClass(x.v)}">${money(Math.abs(x.v))}</b>${et?`<button class="btn sm no-print" data-copy="${esc(et)}" data-msg="Email copied" style="margin-top:4px">Copy</button>`:''}</div></div>`; }).join('')}</div>
+      <p class="note no-print">This is where things stand today, across everything, so it already counts payments made since.${d.now.some(x=>x.v<0)?' To record a payment, open the person from Friends and tap Settle up.':''}</p>`
+    : `<div class="empty"><strong>You’re all square ${icon('sparkle','tiny')}</strong>Nobody owes anybody right now.</div>`;
+  openSheet(head('Statement') + `<div class="stm">
+    <div class="stm-nav no-print"><button class="btn sm" id="stmPrev" ${months.includes(prevYm(ym))?'':'disabled'} aria-label="Earlier month">${BACK}</button><b>${esc(monthLabel(ym))}</b><button class="btn sm" id="stmNext" ${ym<cur?'':'disabled'} aria-label="Later month" style="transform:scaleX(-1)">${BACK}</button></div>
+    <p class="stm-title print-only">${esc(monthLabel(ym))} statement</p>
+    <p class="note" style="margin:0 0 6px">For ${esc(nameOf(myUid))}. ${closeLine}</p>
+    <div class="stm-sum big"><div><small>Spent together</small><b>${money(d.total)}</b></div><div><small>Your share</small><b>${money(d.share)}</b></div><div><small>You paid</small><b>${money(d.paid)}</b></div></div>
+    <div class="sec-h"><h2>Where you stand now</h2></div>${stand}
+    ${d.parts.length ? d.parts.map(partHtml).join('') : `<div class="empty" style="margin-top:14px">Nothing was spent in ${esc(monthName(ym))}.</div>`}
+    <p class="note print-only">From Split it, printed ${esc(new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'}))}.</p>
+    </div><div class="foot no-print"><button class="btn" id="stmCopy">Copy as text</button>${LAPTOP ? '<button class="btn primary" id="stmPrint">Print or PDF</button>' : ''}</div>`, sh => {
+    sh.classList.add('stm-sheet');
+    sh.querySelector('#stmPrev').onclick = () => openStatement(prevYm(ym));
+    sh.querySelector('#stmNext').onclick = () => openStatement(nextYm(ym));
+    sh.querySelector('#stmCopy').onclick = () => copy(statementText(d), 'Statement copied');
+    const pr = sh.querySelector('#stmPrint');
+    if(pr) pr.onclick = () => { document.body.classList.add('print-statement');
+      const done = () => { document.body.classList.remove('print-statement'); removeEventListener('afterprint', done); };
+      addEventListener('afterprint', done); setTimeout(() => { try{ window.print(); }catch(e){ done(); toast('This device can’t print from here. Use Copy as text.'); } }, 50); };
+    sh.querySelectorAll('[data-exp]').forEach(b => b.onclick = () => openDetail(b.dataset.exp, !!b.dataset.priv));
+    bindCopy(sh, () => 0);
+    try{ localStorage.setItem('hs.stmSeen', ym); }catch(e){}
+  });
+}
+// On Home for the first week of a month: last month's statement is ready (once you've looked, it goes).
+function statementCard(){
+  const now = new Date(), last = prevYm(ymOf(now));
+  if(now.getDate() > 7 || Date.now() < closeTime(last)) return '';
+  try{ if(localStorage.getItem('hs.stmSeen') === last) return ''; }catch(e){}
+  const d = statementData(last); if(!d.parts.length && !d.now.length) return '';
+  return `<div class="banner" id="stmCard" style="margin-top:14px"><b>Your ${esc(monthName(last))} statement is ready</b>
+    <div style="margin-top:4px">${d.parts.length?`Your share was ${money(d.share)}.`:''} ${d.now.some(x=>x.v<0)?`You owe ${money(-d.now.filter(x=>x.v<0).reduce((t,x)=>t+x.v,0))} in all.`:d.now.length?`You’re owed ${money(d.now.reduce((t,x)=>t+x.v,0))} in all.`:'You’re all square.'}</div>
+    <div style="display:flex;gap:10px;margin-top:10px"><button class="btn sm primary" id="stmOpen">See it</button><button class="btn sm" id="stmLater">Not now</button></div></div>`;
+}
+
 /* ================= Splitwise CSV import ================= */
 // Splitwise exports: Date, Description, Category, Cost, Currency, then one column per person with their net
 // for that row (what they paid minus their share). Payments are rows with Category "Payment".
@@ -4337,6 +4511,7 @@ function openAdminPerson(p){
 }
 /* ================= home-screen shortcuts (?do=add, ?do=settle) ================= */
 let pendingDo = new URLSearchParams(location.search).get('do');
+const pendingMonth = new URLSearchParams(location.search).get('m');
 // Shared from another app (a banking app, a message, a note): the words arrive as ?text= and go through quick add.
 let pendingShare = (() => { const q = new URLSearchParams(location.search); return [q.get('title'), q.get('text')].filter(Boolean).join(' ').replace(/\s+/g,' ').trim().slice(0,200) || null; })();
 if(pendingDo || pendingShare){ try{ history.replaceState(history.state, '', location.pathname); }catch(e){} }
@@ -4347,6 +4522,7 @@ function runPendingDo(){
   const d = pendingDo; pendingDo = null;
   setTimeout(() => {
     if(d==='add') document.getElementById('addBtn').click();
+    else if(d==='statement') openStatement(pendingMonth);
     else if(d==='settle'){ const worst = friendIds().map(id=>({id, v:friendTotal(id)})).filter(x=>x.v<0).sort((a,b)=>a.v-b.v)[0];
       if(worst){ go('friends', {type:'friend', id:worst.id}); openFriendSettle(worst.id); } else { go('friends'); toast('You don’t owe anyone right now'); } }
   }, 300);

@@ -116,7 +116,8 @@ if (APP !== 'home') test('a handed-over sign-in lasts a day and can’t change h
   assert.strictEqual((await b.get('/api/apps')).status, 200, 'the app itself works');
   assert.strictEqual((await b.get('/api/account')).status, 200, 'and looking at the account is fine');
   for (const [u, body] of [['/api/account/code/start', {}], ['/api/account/password', { current: 'ana-password', next: 'a new password 1' }], ['/api/account/email', { email: 'x@example.com', current: 'ana-password' }],
-    ['/api/account/signout-all', {}], ['/api/invite', {}], ['/api/assistants/key', { name: 'Sneaky' }], ['/api/admin/reset-link', { id: 'x' }], ['/api/me/delete', { password: 'ana-password', name: 'Ana', confirm: 'Ana' }]]) {
+    ['/api/account/signout-all', {}], ['/api/invite', {}], ['/api/assistants/key', { name: 'Sneaky' }], ['/api/admin/reset-link', { id: 'x' }], ['/api/me/delete', { password: 'ana-password', name: 'Ana', confirm: 'Ana' }],
+    ...(APP === 'split' ? [['/api/paylink', { pid: 'x' }]] : [])]) {
     const x = await b.post(u, body);
     assert.strictEqual(x.status, 403, u); assert.strictEqual(x.data.need, 'signin', u); assert.match(x.data.error, /sign in here with your password/, u);
   }
