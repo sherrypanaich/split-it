@@ -25,7 +25,7 @@ const push = require('./push');
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -212,7 +212,7 @@ const findUser = who => {   // by name, or by a checked email
 // Taking someone out: signs them out everywhere, turns off their phones, revokes assistants. Their expenses stay.
 function removeUser(id) {
   const u = userOf(id); if (!u) return null;
-  mcp.revoke(id);
+  mcp.revoke(id); paylinks.forget(id);
   // bills they're in stop until their groups pick who takes over
   for (const k of Object.keys(db.docs)) { const s = segs(k); if (s[0] === 'groups' && s.length === 4 && s[2] === 'members' && s[3] === id && db.docs[k] && db.docs[k].active !== false) leftGroup(s[1], id, null, nameFor(id)); }
   let n = 0;
@@ -1426,18 +1426,60 @@ function allDebts() {
   return debts;
 }
 
-// On the 1st: last month's share and where you stand now.
-async function monthlySummaries(now) {
+// ---------- month close and the statement ----------
+// A month closes on the 1st of the next month at REMIND_HOUR, when everyone's statement goes out. Anything in that
+// month that is added, edited, removed or moved away after that counts as "changed after close". Nothing is locked:
+// the mark is there so nobody is surprised by a number that moved. The page works it out the same way.
+const closeTime = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 1, REMIND_HOUR, 0, 0, 0).getTime(); };
+function afterClose(e, ym, now = Date.now()) {   // -> 'added' | 'edited' | 'removed' | 'moved' | null
+  const t = closeTime(ym); if (now < t) return null;
+  // the times this computer stamped in the change log count first; the times the page sent are for entries older than the log
+  const log = e.changes || [], late = log.filter(c => c.at > t), inMonth = (e.date || '').startsWith(ym);
+  if (!inMonth) return !e.deletedAt && late.some(c => c.diff && c.diff.date && String(c.diff.date[0] || '').startsWith(ym)) ? 'moved' : null;
+  if (e.deletedAt) return late.some(c => c.what === 'removed') || e.deletedAt > t ? 'removed' : null;
+  if (((log.find(c => c.what === 'added') || {}).at || e.createdAt || 0) > t) return 'added';
+  return (e.editedAt || 0) > t || late.some(c => c.what === 'edited' || c.what === 'restored') ? 'edited' : null;
+}
+// One person's month, group by group: what the house spent, their share, what they paid, and how many entries changed
+// after the month closed. Then who they owe and who owes them right now, between people on the app.
+function statementFor(uid, ym, now = Date.now()) {
+  const all = Object.entries(db.docs).filter(([k, e]) => { const s = segs(k); return s[0] === 'expenses' && s.length === 2 && e && e.kind !== 'payment' && e.status !== 'needs_amount'; }).map(([, e]) => e);
+  const part = (name, gid, list) => {
+    const rows = list.map(e => ({ e, late: afterClose(e, ym, now) })).filter(x => x.e.deletedAt ? x.late === 'removed' : ((x.e.date || '').startsWith(ym) || x.late === 'moved'));
+    const live = rows.filter(x => x.late !== 'removed' && x.late !== 'moved').map(x => x.e);
+    return { name, gid, n: live.length, total: live.reduce((t, e) => t + e.amount, 0), share: live.reduce((t, e) => t + ((e.split || {})[uid] || 0), 0),
+      paid: live.filter(e => e.paidBy === uid).reduce((t, e) => t + e.amount, 0), changed: rows.filter(x => x.late).map(x => ({ title: x.e.title || 'Expense', what: x.late })) };
+  };
+  const parts = [];
+  for (const [k, g] of Object.entries(db.docs)) {
+    const sg = segs(k); if (sg[0] !== 'groups' || sg.length !== 2 || !g || !memberOf(uid, sg[1])) continue;
+    const x = part(g.name || 'Group', sg[1], all.filter(e => e.groupId === sg[1])); if (x.n || x.changed.length) parts.push(x);
+  }
+  const ones = part('Outside groups', null, all.filter(e => !e.groupId && inEntry(uid, e))); if (ones.n || ones.changed.length) parts.push(ones);
+  const owes = [], owed = [];
+  for (const [k, amount] of Object.entries(allDebts())) { const [from, to] = k.split('|'); if (from === uid) owes.push({ id: to, amount }); else if (to === uid) owed.push({ id: from, amount }); }
+  owes.sort((a, b) => b.amount - a.amount); owed.sort((a, b) => b.amount - a.amount);
+  return { ym, closed: now >= closeTime(ym), closeAt: closeTime(ym), parts, owes, owed,
+    total: parts.reduce((t, x) => t + x.total, 0), share: parts.reduce((t, x) => t + x.share, 0), paid: parts.reduce((t, x) => t + x.paid, 0), changed: parts.reduce((t, x) => t + x.changed.length, 0) };
+}
+const listWords = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
+// On the 1st: last month's statement. One message each: what the house spent, your share, and who you owe.
+// Tapping it opens the statement in the app, with the e-Transfer details to copy.
+function statementMessage(uid, now) {
   const last = new Date(now.getFullYear(), now.getMonth() - 1, 1), ym = `${last.getFullYear()}-${pad2(last.getMonth() + 1)}`;
-  const monthName = last.toLocaleDateString('en-CA', { month: 'long' });
-  const list = sharedEntries(), net = netOf(list);
+  const monthName = last.toLocaleDateString('en-CA', { month: 'long' }), d = statementFor(uid, ym, now.getTime());
+  if (!d.parts.length && !d.owes.length && !d.owed.length) return null;
+  const houses = d.parts.filter(x => x.gid), bits = [];
+  if (d.parts.length) bits.push(`${houses.length === 1 && d.parts.length === 1 ? houses[0].name : 'Your groups'} spent ${cad(d.total)}. Your share was ${cad(d.share)}.`);
+  bits.push(d.owes.length ? `You owe ${listWords(d.owes.slice(0, 3).map(x => `${nameFor(x.id)} ${cad(x.amount)}`))}${d.owes.length > 3 ? ' and more' : ''}.`
+    : d.owed.length ? `You’re owed ${cad(d.owed.reduce((t, x) => t + x.amount, 0))}.` : 'You’re all square.');
+  return { title: `Your ${monthName} statement`, body: bits.join(' '), tag: 'summary-' + ym, url: `/?do=statement&m=${ym}` };
+}
+async function monthlySummaries(now) {
   for (const uid of Object.keys(pushes.subs)) {
     if (!userOf(uid) || !pushes.subs[uid].length) continue;
-    const share = list.filter(e => e.kind !== 'payment' && (e.date || '').startsWith(ym)).reduce((t, e) => t + ((e.split || {})[uid] || 0), 0);
-    const v = net[uid] || 0;
-    if (!share && !v) continue;
-    const stand = v > 0 ? `You’re owed ${cad(v)} overall.` : v < 0 ? `You owe ${cad(-v)} overall.` : 'You’re all square.';
-    await notify([uid], { title: `Your ${monthName} in Split it`, body: `Your share was ${cad(share)}. ${stand}`, tag: 'summary-' + ym });
+    const m = statementMessage(uid, now);
+    if (m) await notify([uid], m);
   }
 }
 
@@ -1482,6 +1524,7 @@ function forgetPerson(uid) {
   // users.json first: if the disk refuses it, nothing has changed yet (not half a deletion with the account still there)
   users.former = users.former || {}; users.former[uid] = Date.now();
   try { saveUsers(); } catch (e) { delete users.former[uid]; throw e; }
+  paylinks.forget(uid);
   const put = (k, d) => { if (!Object.hasOwn(before, k)) before[k] = db.docs[k]; if (d == null) delete db.docs[k]; else db.docs[k] = d; changed.push(k); };
   // first, while they still count as in their groups: pause the bills they're in and take them out of chores
   for (const [k, d] of Object.entries(db.docs)) { const s = segs(k); if (s[0] === 'groups' && s.length === 4 && s[2] === 'members' && s[3] === uid && d && d.active !== false) leftGroup(s[1], uid, null, nameFor(uid)); }
@@ -1590,6 +1633,8 @@ function staticFile(name) {
   let data = fs.readFileSync(fp);
   // the page learns this install's home currency from a tag in its head, so it can format money before anything loads
   if (name === 'index.html' && HOME !== 'CAD') data = Buffer.from(data.toString('utf8').replace('<meta name="home-currency" content="CAD">', `<meta name="home-currency" content="${HOME}">`));
+  // and the hour a month closes (REMIND_HOUR), for "changed after close" on the statement
+  if (name === 'index.html' && REMIND_HOUR !== 9) data = Buffer.from(data.toString('utf8').replace('<meta name="close-hour" content="9">', `<meta name="close-hour" content="${REMIND_HOUR}">`));
   const etag = '"' + crypto.createHash('sha1').update(data).digest('base64url').slice(0, 20) + '"';
   const entry = { data, etag, mtime, type: TYPES[path.extname(name).toLowerCase()] || 'application/octet-stream' };
   fileCache.set(name, entry); return entry;
@@ -1634,6 +1679,9 @@ async function handle(req, res) {
     if (!who) return send(res, 404, 'Not found', 'text/plain');
     return out(res, 200, { 'Content-Type': 'text/calendar; charset=utf-8', 'Cache-Control': 'private, max-age=3600' }, icsFor(who[0]));
   }
+  // A pay link: one private page for someone who isn't on the app (paylinks.js). No sign-in; the address is the key.
+  const pay = p.match(/^\/pay\/([A-Za-z0-9_.-]{20,80})$/);
+  if (pay && (req.method === 'GET' || req.method === 'HEAD')) return paylinks.page(req, res, pay[1]);
   // Opening Split it from Home it or Budget it already signed in (links.js). The other app holds a linked-apps key
   // (mcp-key NAME --apps) and asks for a one-time address; that address signs this browser in once, within a minute.
   if (p === '/api/handoff' && req.method === 'POST') {
@@ -1680,7 +1728,7 @@ async function handle(req, res) {
   const me = userOf(uid);
   if (!me.lastSeen || Date.now() - me.lastSeen > 3600e3) { me.lastSeen = Date.now(); try { saveUsers(); } catch {} }   // a full disk mustn't stop reading
   // A sign-in handed over by another app can use Split it, but not run it, delete the account or hand out keys (accounts.js)
-  if ((p.startsWith('/api/admin/') || p === '/api/me/delete' || (p.startsWith('/api/assistants/') && req.method !== 'GET')) && accounts.handedOver(req))
+  if ((p.startsWith('/api/admin/') || p === '/api/me/delete' || (p.startsWith('/api/assistants/') && req.method !== 'GET') || (p === '/api/paylink' && req.method !== 'GET')) && accounts.handedOver(req))
     return send(res, 403, { error: accounts.handedMsg, need: 'signin' });
 
   if (p === '/' || p === '/index.html') return file(res, 'index.html', null, 'private, no-cache');
@@ -1756,7 +1804,15 @@ async function handle(req, res) {
   }
 
   // ---------- your own AI assistants: the link, keys you make, and disconnecting them (see mcp.js) ----------
-  if (p === '/api/assistants' && req.method === 'GET') return send(res, 200, { url: mcp.address(req), list: mcp.mine(uid) });
+  if (p === '/api/assistants' && req.method === 'GET') return send(res, 200, { url: mcp.address(req), list: mcp.mine(uid), prompts: mcp.prompts() });
+  // Pay links for people you track by name only (paylinks.js): { gid, pid } for a guest in a group, { pid } for a private contact
+  if (p === '/api/paylink') {
+    try {
+      if (req.method === 'GET') return send(res, 200, paylinks.mine(uid, { gid: url.searchParams.get('gid') || null, pid: url.searchParams.get('pid') }));
+      if (req.method === 'POST') { const b = await readBody(req), who = { gid: b.gid ? String(b.gid) : null, pid: String(b.pid || ''), fresh: !!b.fresh };
+        return send(res, 200, b.on === false ? paylinks.off(uid, who) : paylinks.make(uid, who)); }
+    } catch (e) { if (e.status) return send(res, e.status, { error: e.message }); throw e; }
+  }
   if (p === '/api/assistants/key' && req.method === 'POST') {
     const { name } = await readBody(req);
     try { return send(res, 200, { key: mcp.makeKey(uid, name), url: mcp.address(req) }); } catch (e) { return send(res, 400, { error: e.message }); }
@@ -1936,7 +1992,7 @@ const claims = require('./claims')({ DATA_DIR, docs: () => db.docs, users: () =>
   notify: (uids, msg) => { inboxFor(uids); return notify(uids, msg).catch(e => console.error(e)); }, nameFor, segs, memberOf, cad, readBody, send, stamp: (uid, path, before, after) => stampEntry(uid, path, before, after) });
 
 // AI assistant connector (Muse, Claude...): see mcp.js
-const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf,
+const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf, statementFor,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
   home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
@@ -1944,8 +2000,12 @@ const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveD
   // a handed-over sign-in (s.ho) can't approve an assistant with one tap: the page asks for the name and password instead
   session: req => { const t = cookies(req).hs, s = sessionGet(users, t); return s && !s.ho && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
 
+// Pay links (paylinks.js). A wrong address counts against the caller's own tally (not the sign-in one), 20 in 15 minutes.
+const paylinks = require('./paylinks')({ DATA_DIR, db: () => db, users: () => users, segs, memberOf, nameFor, cad, netOf, pairwiseOf, simplified, secure,
+  miss: req => bump('pay:' + clientIp(req)), tooMany: req => recent('pay:' + clientIp(req)) >= 20 });
+
 // The split engine and balance rules, for the tests (node --test test/*.test.js).
-module.exports = { ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, splitEqual, splitShares, itemsSplit, computeSplit, netOf, pairwiseOf, simplified, billDate, billNextKey, billFirstKey, billDueOn, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay };
+module.exports = { ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, splitEqual, splitShares, itemsSplit, computeSplit, netOf, pairwiseOf, simplified, billDate, billNextKey, billFirstKey, billDueOn, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, closeTime, afterClose, statementFor, statementMessage };
 
 if (require.main === module) {
   if (process.argv[2]) {
@@ -1955,7 +2015,7 @@ if (require.main === module) {
     if (+process.versions.node.split('.')[0] < 22) console.log(`Heads-up: this is Node ${process.version}. Split it is tested on Node 22 and 24; older ones no longer get security fixes.`);
     claimLock(); process.on('exit', dropLock);
     // Files written before 2.4.2 could be read by other users of this computer: close them once, here
-    for (const f of ['db.json', 'users.json', 'push.json', 'push-keys.json', 'oauth.json', 'claims.json', 'users.json.bak', 'push.json.bak']) try { fs.chmodSync(path.join(DATA_DIR, f), 0o600); } catch {}
+    for (const f of ['db.json', 'users.json', 'push.json', 'push-keys.json', 'oauth.json', 'claims.json', 'paylinks.json', 'paylink.key', 'mcp-state.key', 'users.json.bak', 'push.json.bak']) try { fs.chmodSync(path.join(DATA_DIR, f), 0o600); } catch {}
     for (const f of fs.readdirSync(WORK_DIR)) fs.rm(path.join(WORK_DIR, f), { force: true }, () => {});   // left by a crash
     if (process.env.TZ === undefined && serverZone() === 'UTC') console.log('Heads-up: the clock here is on UTC. Set TZ (for example TZ=America/Toronto) so reminders and "today" follow your time.');
     backup(true); setInterval(() => backup(false), 60 * 60e3);   // a copy at every start, then every 6 hours

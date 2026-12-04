@@ -77,6 +77,7 @@ const READ_API = /^\/api\/(col|doc|me|profiles|auth-options|push\/who|push\/key)
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (url.origin !== self.location.origin || req.method !== 'GET') return;
+  if (url.pathname.startsWith('/pay/')) return;   // a pay link's page is someone else's: never kept on this phone, always asked for fresh
   if (url.pathname === '/api/logout') { e.respondWith(setWho('').then(() => fetch(req))); return; }
   if (req.mode === 'navigate') {
     e.respondWith((async () => {

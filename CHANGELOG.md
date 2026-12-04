@@ -1,5 +1,31 @@
 # What's new in Split it
 
+## v2.6.0 · December 4, 2026
+
+**A statement when the month closes, and a pay link for people who aren't on the app.** Plus ready-made routines for your assistant.
+
+### New
+- **Month statement.** On the 1st at 9 am, last month closes and everyone with phone notifications gets "Your November statement": what the house spent, your share, and who you owe. Tap it for the whole statement: every group, every expense with your share, and where you stand today, with e-Transfer details to copy. You can open any month's statement under Your spending or from a group's summary, and for the first week of a month Home has a card for the one that just closed.
+- **Changed after close.** Nothing is locked, but anything added, changed, removed or moved to another month after a month closed is marked on that month's statement, so a number that moved is never a surprise. The laptop's own clock decides, not the date typed on the expense.
+- **Copy or print a statement.** "Copy as text" for a message, "Print or PDF" for a clean page.
+- **Pay link.** For someone you track by name only (a guest in a group, or a contact of yours): open their page and tap "Make a pay link". They get one private page with no account and no sign-in. It shows what they owe, the expenses behind it, and your e-Transfer details with Copy buttons, and it follows the numbers as you record payments. You see how often it was opened, you can make a new link (the old one stops working), and you can switch it off.
+- **Routines for your assistant.** Three ready-made requests: Month close, The hydro bill email came, and Sunday money check-in. An assistant that supports them lists them by itself. For one that doesn't, copy the words from AI assistants in your profile. Nothing is recorded until you say yes.
+- Assistants can read your month statement (`month_statement`), with what changed after the close and who to pay.
+
+### Improved
+- The connector also speaks the newest assistant standard (MCP 2026-07-28) next to the one it spoke before, so an assistant on either keeps working.
+- When an assistant removes something ("undo my last entry") and it is able to show you a question, you are asked "are you sure?" first.
+- An assistant can introduce itself with a document at its own web address, so it doesn't have to register with your laptop first.
+
+### Fixed
+- Lists inside a fold-out (like "How to add it to Claude") could run a few pixels past the edge of their card.
+
+### Security
+- **A pay link can't be guessed or rebuilt.** The address is long and random, and the file on the laptop holds only part of what opens it, so a copy of that file opens nobody's page. The page shows only the expenses that person is part of: never notes, photos, other people's shares, or anyone's contact details but yours. Search engines are told to stay away, twenty wrong addresses from one place mean a 15 minute wait, and the links of a removed account stop working.
+- A sign-in handed over by Home it or Budget it can look at a pay link, but can't make one or switch one off.
+- On the newest assistant standard, a key inside the link is refused: the key goes in the key field. An older assistant that only has a box for the link works as before.
+- When Split it reads an assistant's document, it refuses an address that points at the laptop or the home network.
+
 ## v2.5.0 · December 3, 2026
 
 **Move a charge from Budget it to Split it, and split it later.** Something you paid that's really shared lands in a private "To split" list, and you divide it between friends or a group whenever you're ready.
