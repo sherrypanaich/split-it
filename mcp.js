@@ -599,7 +599,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         exact_amounts: { type: 'object', additionalProperties: { type: 'number' }, description: 'Uneven split by amount, in the same currency as amount: name to amount, e.g. {"me": 30, "Alex": 24.20}. Must add up to the total. Use instead of split_between.' },
         category: { type: 'string', enum: CATS },
         date: { type: 'string', description: 'YYYY-MM-DD, defaults to today' },
-        note: { type: 'string' } } },
+        note: { type: 'string' },
+        ref: { type: 'string', maxLength: 60, description: 'Optional stable id of the charge where it came from (another app sends its own charge id). An expense with the same ref that you added before is never added again.' } } },
       outputSchema: EXPENSE_OUT,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       needsRates: a => a.currency && String(a.currency).trim().toUpperCase() !== HOME,
@@ -636,7 +637,10 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (!(amount > 0) || amount > 1e9) throw new Error('That amount is too big.');
         const where = g ? 'g:' + g.id : 'p:' + pool[1];
         const dupKey = ['exp', uid, ctx.caller || '', title.toLowerCase(), typed, cur, date, where].join('|');
-        const dup = a.again === true ? null : already(dupKey);
+        const ref = typeof a.ref === 'string' ? a.ref.trim().slice(0, 60) : '';
+        // The same charge sent again (a retry after a lost answer, even hours later) finds the one it added
+        const byRef = ref && Object.entries(docs()).find(([p, e]) => e && e.kind === 'expense' && !e.deletedAt && e.addedBy === uid && e.srcRef === ref && (p.startsWith('expenses/') || p.startsWith(privRoot(uid) + 'entries/')));
+        const dup = byRef ? { id: byRef[0].split('/').pop(), e: byRef[1] } : a.again === true ? null : already(dupKey);
         if (dup) return { text: `Already added: ${q(dup.e.title)} ${cad(dup.e.amount)} on ${dup.e.date} (id ${dup.id}). It was not added again (if it really is a second one, ask again with again: true). ${dup.e.split?.[uid] ? 'Your share: ' + cad(dup.e.split[uid]) + '.' : 'You’re not in this split.'}`, data: expenseData(uid, dup.id, dup.e, g, true) };
         const who = n => { const r = pick(n, pool); if (r.err) throw new Error(r.err); return r.id === '__me__' ? uid : r.id; };
         const paidBy = a.paid_by ? who(a.paid_by) : uid;
@@ -663,7 +667,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const priv = !g && isContact(uid, pool[1]);
         const data = { kind: 'expense', title, amount, paidBy, split, splitMode, splitInput, category: CATS.includes(a.category) ? a.category : 'other',
           date, note: String(a.note || '').slice(0, 200), orig: cur === HOME ? null : { cur, amount: typed, rate, fee, ...(rateDate ? { rateDate } : {}) }, photo: null, people: [...new Set([paidBy, ...ids])],
-          ...(priv ? { friendId: pool[1] } : { groupId: g ? g.id : null }), createdAt: Date.now(), addedBy: uid, via: 'assistant' };
+          ...(priv ? { friendId: pool[1] } : { groupId: g ? g.id : null }), createdAt: Date.now(), addedBy: uid, via: 'assistant', ...(ref ? { srcRef: ref } : {}) };
         save(uid, id, data, priv);
         remember(dupKey, id, (priv ? privRoot(uid) + 'entries/' : 'expenses/') + id);
         const conv = cur === HOME ? '' : ` (${inCur(typed, cur)} at 1 ${cur} = ${rate} ${HOME}${fee ? `, includes ${fee}% card fee` : ''}${rateDate && h.ratesView().stale ? `, rate from ${rateDate}` : ''})`;

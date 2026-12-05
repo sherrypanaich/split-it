@@ -219,6 +219,21 @@ test('an assistant’s sign-in can’t ride in the web address, and impossible d
   assert.ok(!ok.isError, ok.text);
 });
 
+// BI-12 (Budget it sends its charge id as ref)
+test('the same charge sent again with its ref is added once, even long after', async () => {
+  const key = /(hsk_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+  const gid = await newGroup(ana, [ben]), name = (await ana.doc('groups/' + gid)).data.data.name;
+  const one = await tool(key, 'add_expense', { title: 'Costco', amount: 80, group: name, ref: 'budget-it:t1' });
+  assert.ok(!one.isError, one.text);
+  // again: true stands in for a retry after the 2-minute window
+  const two = await tool(key, 'add_expense', { title: 'Costco', amount: 80, group: name, ref: 'budget-it:t1', again: true });
+  assert.match(two.text, /Already added/);
+  const other = await tool(key, 'add_expense', { title: 'Costco', amount: 80, group: name, ref: 'budget-it:t2', again: true });
+  assert.ok(!other.isError && !/Already added/.test(other.text), other.text);
+  const mine = (await ana.col('expenses')).data.docs.filter(d => d.data.groupId === gid);
+  assert.strictEqual(mine.length, 2);
+});
+
 // SI-7
 test('an assistant’s retry of a chore doesn’t pass the turn twice or add it twice', async () => {
   const key = /(hsk_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];

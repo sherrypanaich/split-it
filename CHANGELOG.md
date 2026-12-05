@@ -21,6 +21,7 @@
 - **The month statement and the 1st and 15th reminders are sent late instead of skipped** when the laptop was off that day.
 - **An assistant's retry no longer does it twice.** Typing in a bill amount, marking a chore done and adding a chore are each done once. When two months of a bill are waiting, the assistant is asked which month instead of filling the oldest.
 - An assistant can't add an expense on a date that doesn't exist (like 2026-99-99), and saying "me" to confirm a payment gives a clear answer.
+- **A charge sent from Budget it is added once**, even when the answer was lost and Budget it tries again later (assistants can give add_expense a ref).
 - **The Splitwise import leaves out rows in another currency** and says so, instead of bringing them in as Canadian dollars.
 
 ### Improved
