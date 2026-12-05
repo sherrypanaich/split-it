@@ -26,6 +26,7 @@ const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const rand = (n = 32) => crypto.randomBytes(n).toString('base64url');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const SIDE = require('./sidefile');
 module.exports = function makeMcp(h) {
   // h: helpers from server.js
   const FILE = path.join(h.DATA_DIR, 'oauth.json');
@@ -33,7 +34,7 @@ module.exports = function makeMcp(h) {
   let store = {}, loadedAt = -1;
   const fresh = () => {
     let m = 0; try { m = fs.statSync(FILE).mtimeMs; } catch {}
-    if (m !== loadedAt) { try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { store = {}; } loadedAt = m; }
+    if (m !== loadedAt) { try { store = SIDE.readJson(FILE, () => ({})); } catch { store = {}; } try { m = fs.statSync(FILE).mtimeMs; } catch { m = 0; } loadedAt = m; }
     store.clients = store.clients || {}; store.codes = store.codes || {}; store.tokens = store.tokens || {};
   };
   // The file holds who each key belongs to, so only this computer's user may read it.
@@ -115,9 +116,12 @@ module.exports = function makeMcp(h) {
   }
   // The newer revision takes the key in the Authorization header only: was this one in the link?
   const inLink = (req, url) => !/^Bearer\s+\S+/i.test(req.headers.authorization || '') && !!url.searchParams.get('key');
+  // A key in the web address (?key=) can end up in logs along the way, so only a key made on the laptop (hsk_) is taken
+  // there; an assistant's sign-in token only in the Authorization header.
+  const linkKey = url => { const k = url.searchParams.get('key'); return k && k.startsWith('hsk_') ? k : null; };
   function whoIs(req, url) {
     const m = /^Bearer\s+(\S+)/i.exec(req.headers.authorization || '');
-    const t = m ? m[1] : url.searchParams.get('key');
+    const t = m ? m[1] : linkKey(url);
     const rec = t && store.tokens[sha(t)];
     if (!rec || rec.kind === 'refresh' || (rec.exp && rec.exp < Date.now()) || !h.users().users[rec.uid]) return null;
     if (idle(rec, lastUse())) { tidy(); saveStore(); return null; }
@@ -133,7 +137,7 @@ module.exports = function makeMcp(h) {
   }
   // Which assistant is calling (one per app that signed in, one per key), for the duplicate guard. Never shown.
   const callerOf = (req, url) => {
-    const m = /^Bearer\s+(\S+)/i.exec(req.headers.authorization || ''), t = m ? m[1] : url.searchParams.get('key'), rec = t && store.tokens[sha(t)];
+    const m = /^Bearer\s+(\S+)/i.exec(req.headers.authorization || ''), t = m ? m[1] : linkKey(url), rec = t && store.tokens[sha(t)];
     return !rec ? '' : rec.kind === 'key' ? 'k:' + sha(t).slice(0, 16) : 'a:' + rec.client;
   };
   // How many assistants act as this person, and a way to sign them all out (used by the owner's admin page).
@@ -292,9 +296,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         uid = await h.checkLogin(req, q.name, q.password);
         if (!uid) return authorizeForm(res, q, c, who, 'That name and password don’t match.');
         if (h.needsCode && h.needsCode(uid)) {
-          if (h.slowDown) await h.slowDown(uid);
-          if (!h.checkCode(uid, q.code)) { h.noteMiss(req, uid); return authorizeForm(res, q, c, who, 'Enter the 6-digit code from your authenticator app.'); }
+          const blocked = h.codesBlocked && h.codesBlocked(uid); if (blocked) return authorizeForm(res, q, c, who, blocked);
+          if (h.slowDown && await h.slowDown(uid) === false) return authorizeForm(res, q, c, who, 'Too many tries for this account right now. Wait a minute and try again.');
+          if (!h.checkCode(uid, q.code)) { h.noteMiss(req, uid); if (h.codeMiss) h.codeMiss(uid); return authorizeForm(res, q, c, who, 'Enter the 6-digit code from your authenticator app.'); }
         }
+        if (h.signedIn) h.signedIn(req, uid);
       }
       tidy();
       c.used = Date.now();
@@ -328,6 +334,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       if (!h.users().users[uid]) return json(res, 400, { error: 'invalid_grant' });
       tidy(); c.used = Date.now();
       const more = c.doc ? { since, cname: c.name } : { since };   // a document client isn't kept in the list of apps, so its name rides along
+      // a refresh replaces the tokens it came from: the older access tokens of this sign-in stop working now
+      if (m.grant_type === 'refresh_token') for (const [k, t] of Object.entries(store.tokens)) if (t.uid === uid && t.client === m.client_id && t.kind === 'access' && (t.since || t.at) === since) delete store.tokens[k];
       const access = issue(uid, m.client_id, 'access', ACCESS_DAYS, more), refresh = issue(uid, m.client_id, 'refresh', REFRESH_DAYS, more);
       saveStore();
       return json(res, 200, { access_token: access, token_type: 'Bearer', expires_in: ACCESS_DAYS * 86400, refresh_token: refresh, scope: 'split-it' });
@@ -445,6 +453,17 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     return e && !e.deletedAt ? { id: w.id, e } : null;   // undone in the meantime: it can be added again
   }
   const remember = (key, id, p) => recentWrites.set(key, { id, path: p, at: Date.now() });
+  // The same for tools that change something instead of adding it: the same call within 2 minutes gets the first answer.
+  const recentDone = new Map();
+  function once(key, fn) {
+    const now = Date.now();
+    for (const [k, w] of recentDone) if (now - w.at > DUP_MS) recentDone.delete(k);
+    const w = recentDone.get(key); if (w) return w.out;
+    const out = fn(); recentDone.set(key, { out, at: now }); return out;
+  }
+  const realDate = d => { if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false;
+    const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, day));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
 
   // The numbers next to the sentence, so another app (Budget it) never has to read them out of the words.
   // Amounts are in currency units (30.5) and in cents (3050); currency is always the home currency.
@@ -588,7 +607,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const typed = Math.round(Number(a.amount) * 100);
         if (!(typed > 0) || typed > 1e8) throw new Error('Amount must be more than 0.');
         const title = String(a.title || '').trim().slice(0, 60); if (!title) throw new Error('A title is needed.');
-        const date = a.date || today(); if (!/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error('Date must look like 2026-11-06.');
+        const date = a.date || today(); if (!realDate(date)) throw new Error('Date must be a real day that looks like 2026-11-06.');
         let g = null, pool;
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); g = r.g; pool = memberDocs(g.id).filter(m => m.active !== false).map(m => m.id); }
         else {
@@ -715,6 +734,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const list = waitingForMe(uid);
         if (!list.length) return 'No payments are waiting for you to confirm.';
         const r = pick(a.from, [...new Set(list.map(e => e.from))]); if (r.err) throw new Error(r.err);
+        if (r.id === '__me__') throw new Error('from is the person who paid you, not you. Waiting from: ' + [...new Set(list.map(e => nameOf(e.from)))].join(', ') + '.');
         let hits = list.filter(e => e.from === r.id);
         if (a.amount != null) hits = hits.filter(e => e.amount === Math.round(Number(a.amount) * 100));
         if (!hits.length) throw new Error(`No payment of that amount from ${nameOf(r.id)} is waiting. Waiting from them: ${list.filter(e => e.from === r.id).map(e => cad(e.amount)).join(', ')}.`);
@@ -727,9 +747,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       get description() { return `Types in the amount for a bill that changes each time (like hydro) once the bill arrives, so it's added to everyone's balance, split the way the bill is set up. Amount in ${HOME}. Confirm with the user before calling.` + USER_TEXT; },
       inputSchema: { type: 'object', additionalProperties: false, required: ['bill', 'amount'], properties: {
         bill: { type: 'string', description: 'The bill’s name, e.g. "Hydro"' }, amount: { type: 'number', description: `Amount on the bill in ${HOME}` },
-        group: { type: 'string', description: 'Group name, if the bill name is in more than one group' } } },
+        group: { type: 'string', description: 'Group name, if the bill name is in more than one group' },
+        period: { type: 'string', description: 'Which month’s bill, as YYYY-MM (or the bill’s date, YYYY-MM-DD). Needed when more than one month is waiting.' } } },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-      run(uid, a) {
+      run(uid, a, ctx = {}) {
+        // a retry of the same call within 2 minutes gets the first answer instead of filling the next month too
+        return once(['fill', uid, ctx.caller || '', norm(a.bill), a.amount, a.group || '', a.period || ''].join('|'), () => {
         let list = billsToFill(uid);
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); list = list.filter(e => e.groupId === r.g.id); }
         if (!list.length) return 'No bills are waiting for an amount.';
@@ -740,7 +763,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const oneBill = hits.length > 1 && hits.every(e => norm(e.title) === norm(hits[0].title) && e.groupId === hits[0].groupId);
         if (!f.x && !oneBill) throw new Error(hits.length > 1 && new Set(hits.map(e => e.groupId)).size > 1 && hits.every(e => norm(e.title) === norm(hits[0].title))
           ? `${q(hits[0].title)} is waiting for an amount in more than one group: ${[...new Set(hits.map(e => gName(e.groupId)))].join(', ')}. Say which group.` : f.err);
-        const e = f.x || hits[0];
+        // two months of it waiting: the amount goes on the month the person names, never on a guess
+        const months = oneBill ? hits : [f.x];
+        let e = months[0];
+        if (a.period) { const p = String(a.period).trim(); e = months.find(x => (x.date || '').startsWith(p)); if (!e) throw new Error(`No ${q(months[0].title)} bill for ${p} is waiting. Waiting: ${months.map(x => x.date).join(', ')}.`); }
+        else if (months.length > 1) throw new Error(`${q(months[0].title)} is waiting for an amount for ${months.length} dates: ${months.map(x => x.date).join(', ')}. Say which one with period (YYYY-MM).`);
         const amount = Math.round(Number(a.amount) * 100); if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
         const rb = docs()['recurring/' + e.recurringId] || {};
         const mode = e.splitMode || rb.splitMode || 'equal', input = e.splitInput || rb.splitInput || { ids: memberDocs(e.groupId).filter(m => m.active !== false).map(m => m.id) };
@@ -748,6 +775,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (Object.values(split).reduce((t, v) => t + v, 0) !== amount) throw new Error('That bill’s split doesn’t work out. Type the amount in the app.');
         write1(uid, [{ op: 'update', path: 'expenses/' + e.id, data: { amount, split, splitMode: mode, splitInput: input, status: null, people: [...new Set([e.paidBy, ...Object.keys(split)])], editedAt: Date.now(), editedBy: uid, v: e.v || 0 } }], 'Nothing was changed.');
         return `Added ${q(e.title || 'the bill')} for ${e.date}: ${cad(amount)} [${gName(e.groupId)}], split ${Object.entries(split).map(([id, c]) => label(id, uid) + ' ' + cad(c)).join(', ')}.${split[uid] ? ' Your share: ' + cad(split[uid]) + '.' : ''}`;
+        });
       } },
     { name: 'list_chores', title: 'Chores',
       description: 'Lists the chores in the signed-in person’s Split it groups: whose turn it is, how often, and when each is next due. Optionally only one group.' + USER_TEXT,
@@ -765,7 +793,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       description: 'Marks a chore done and passes the turn to the next person, like the Done button in the app. Confirm with the user before calling.' + USER_TEXT,
       inputSchema: { type: 'object', additionalProperties: false, required: ['chore'], properties: { chore: { type: 'string', description: 'The chore’s name' }, group: { type: 'string', description: 'Group name (optional)' } } },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-      run(uid, a) {
+      run(uid, a, ctx = {}) {
+        // a retry within 2 minutes must not pass the turn twice
+        return once(['chore', uid, ctx.caller || '', norm(a.chore), a.group || ''].join('|'), () => {
         let gs = groupsOf(uid).filter(g => !g.archived);
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); gs = [r.g]; }
         const ids = new Set(gs.map(g => g.id)), f = findOne(chores().filter(c => ids.has(c.groupId)), a.chore, 'chore'); if (f.err) throw new Error(f.err);
@@ -773,6 +803,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         write1(uid, [{ op: 'update', path: 'chores/' + c.id, data: { turn, due, lastBy: uid, lastAt: Date.now() } }], 'Nothing was changed.');
         const nx = (c.order || [])[turn];
         return `Done: ${q(c.title)}. ${!nx || n === 1 ? '' : nx === uid ? 'Your turn again next, ' : nameOf(nx) + '’s turn next, '}due ${due}.`;
+        });
       } },
     { name: 'add_chore', title: 'Add a chore',
       description: 'Adds a chore to a Split it group that people take turns on. Confirm with the user before calling.' + USER_TEXT,
@@ -782,16 +813,20 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         people: { type: 'array', items: { type: 'string' }, description: 'Who takes turns, in order. Defaults to everyone in the group. Include "me" for the signed-in person.' },
         first_due: { type: 'string', description: 'YYYY-MM-DD, defaults to today' } } },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-      run(uid, a) {
+      run(uid, a, ctx = {}) {
         const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err);
         const title = String(a.title || '').trim().slice(0, 40); if (!title) throw new Error('Name the chore.');
         const pool = memberDocs(r.g.id).filter(m => m.active !== false).map(m => m.id);
         const who = n => { const p = pick(n, pool); if (p.err) throw new Error(p.err); return p.id === '__me__' ? uid : p.id; };
         const order = [...new Set(a.people?.length ? a.people.map(who) : pool)];
-        const due = a.first_due || today(); if (!/^\d{4}-\d\d-\d\d$/.test(due)) throw new Error('first_due must look like 2026-12-05.');
+        const due = a.first_due || today(); if (!realDate(due)) throw new Error('first_due must be a real day that looks like 2026-12-05.');
         const every = { week: 7, '2 weeks': 14, month: 30 }[a.every || 'week'] || 7;
+        // the same chore asked for again within 2 minutes (a retry) is not added twice
+        const dupKey = ['chore-add', uid, ctx.caller || '', r.g.id, title.toLowerCase()].join('|'), dup = already(dupKey);
+        if (dup) return `Already added: the chore ${q(dup.e.title)} in ${q(r.g.name)}. It was not added again.`;
         const id = 'c' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
         write1(uid, [{ op: 'set', path: 'chores/' + id, data: { groupId: r.g.id, title, every, order, due, turn: 0, createdAt: Date.now(), addedBy: uid } }], 'Nothing was added.');
+        remember(dupKey, id, 'chores/' + id);
         return `Added the chore ${q(title)} in ${q(r.g.name)}, ${EVERY_WORD[every]}, first due ${due}. Turns: ${order.map(id => label(id, uid)).join(', ')}.`;
       } },
     // ---------- "To split": a charge from Budget it (or an assistant) that waits until it's shared ----------
@@ -811,7 +846,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const amount = Math.round(Number(a.amount) * 100); if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
         const title = String(a.title || '').trim().slice(0, 60); if (!title) throw new Error('A title is needed.');
         const currency = a.currency ? String(a.currency).trim().toUpperCase() : HOME; if (!/^[A-Z]{3}$/.test(currency)) throw new Error('currency has to be a 3-letter code like CAD.');
-        const date = a.date || today(); if (!/^\d{4}-\d\d-\d\d$/.test(date)) throw new Error('Date must look like 2026-12-03.');
+        const date = a.date || today(); if (!realDate(date)) throw new Error('Date must be a real day that looks like 2026-12-03.');
         write1(uid, [{ op: 'set', path: p, data: { title, amount, currency, date, ref, note: String(a.note || '').slice(0, 200), from: String(a.from || '').slice(0, 30) || null, state: 'waiting', createdAt: Date.now(), via: 'assistant' } }], 'Nothing was added.');
         return { text: `Added to "To split": ${q(title)} ${inCur(amount, currency)} on ${date}. Share it in Split it when you're ready.`, data: { id, ref, duplicate: false } };
       } },
