@@ -7,7 +7,7 @@
 ### Improved
 - **Home leads with one glowing card.** “Overall, you’re owed” glows amber, with what you’re owed and what you owe side by side in two soft tiles underneath. When you owe overall, the card turns a soft red instead, so you can tell at a glance.
 - **This month’s spend reads in one line,** with the number bigger and the six-month line beside it.
-- **Notices** (like What’s new or a month statement) are plain cards with an amber edge, so they don’t run into the card above.
+- **Notices** (like What’s new or a month statement) are plain cards, so they don’t run into the card above.
 - **A friend’s page is tidier.** Add expense, Settle up, Remind and the part-payment button sit two by two instead of in a long row. The part-payment button now just says “Ben paid some” or “I paid some”.
 - **Settle up answers stay on one line** on a phone.
 - **The page you’re on is marked with a soft pill** in the tab bar, on the phone too.
