@@ -1875,7 +1875,7 @@ async function drawAccount(box){
   if(go) go.onclick = async () => { try{ await api('/api/account/google', null, 'DELETE'); toast('Google disconnected'); drawAccount(box); }catch(e){ toast(e.message); } };
   box.querySelector('#acPw').onclick = () => ask(`${a.hasPassword?`<label class="f" for="acC" style="margin-top:0">Current password</label><input class="in" id="acC" type="password" autocomplete="current-password">`:''}
       <label class="f" for="acN"${a.hasPassword?'':' style="margin-top:0"'}>New password</label><input class="in" id="acN" type="password" autocomplete="new-password" minlength="8">
-      <p class="note">At least 8 characters. You stay signed in here; other phones get signed out.</p>
+      <p class="note">At least 8 characters. You stay signed in here; other phones and your assistants get signed out.</p>
       <div class="foot" style="position:static;padding:10px 0 0"><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-go>Save password</button></div>`,
     async () => { await api('/api/account/password', { current: form.querySelector('#acC')?.value || '', next: form.querySelector('#acN').value }); toast('Password saved'); drawAccount(box); });
   // Sign-in code: a 6-digit code from an authenticator app, asked for after the password.
@@ -1895,8 +1895,9 @@ async function drawAccount(box){
         <a class="btn block" href="${esc(st.uri)}">Open my authenticator app</a>
         <div class="row" style="padding:10px 0 0"><div class="body"><div class="m">Key</div><div class="t" style="font-family:ui-monospace,monospace;font-size:.85rem;word-break:break-all">${esc(st.secret.replace(/(.{4})/g,'$1 ').trim())}</div></div><button class="btn sm" id="acKeyCopy" type="button">Copy</button></div>
         <label class="f" for="acK"><b>2.</b> The 6-digit code it shows</label><input class="in" id="acK" inputmode="numeric" autocomplete="one-time-code" maxlength="7">
+        ${a.hasPassword?`<label class="f" for="acKP"><b>3.</b> Your password</label><input class="in" id="acKP" type="password" autocomplete="current-password">`:''}
         <div class="foot" style="position:static;padding:10px 0 0"><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-go>Turn on</button></div>`,
-      async () => { const r = await api('/api/account/code/confirm', { code: form.querySelector('#acK').value }); toast('Sign-in code is on');
+      async () => { const r = await api('/api/account/code/confirm', { code: form.querySelector('#acK').value, current: form.querySelector('#acKP')?.value || '' }); toast('Sign-in code is on');
         const btn = box.querySelector('#acCode'); if(btn){ btn.hidden = true; const m = btn.parentElement.querySelector('.m'); if(m) m.textContent = `On · ${r.backup.length} backup codes left`; }
         showBackup(r.backup); });
     const kc = form.querySelector('#acKeyCopy'); if(kc) kc.onclick = async () => { try{ await navigator.clipboard.writeText(st.secret); toast('Key copied'); }catch(e){ toast('Couldn’t copy. Type it in'); } };
@@ -4124,10 +4125,14 @@ function openImport(gid){
       const names = headRow.slice(Math.max(ci.cost, ci.currency??0)+1).map(n=>n.trim()).filter(Boolean);
       const data = rows.slice(1).filter(r => r[ci.date] && /^\d{4}-\d{2}-\d{2}/.test(r[ci.date]) && !/total balance/i.test(r[ci.description]||''));
       const already = new Set(alive(groupEntries(gid)).map(e => e.swKey).filter(Boolean));
+      // rows in another currency are left out (Split it keeps everything in HOME): bringing them in as HOME would change the amounts
+      const curOf = r => ci.currency==null ? HOME : String(r[ci.currency]||HOME).trim().toUpperCase() || HOME;
+      const other = data.filter(r => curOf(r) !== HOME), others = [...new Set(other.map(curOf))];
       const guess = n => mem.find(id => nameOf(id).toLowerCase() === n.toLowerCase()) || mem.find(id => firstName(id).toLowerCase() === n.split(' ')[0].toLowerCase()) || '';
       sh.querySelector('#swBody').innerHTML = `<label class="f">Who is who</label><div class="split">${names.map((n,i)=>`<div class="srow"><span class="nm">${esc(n)}</span><select class="sel" data-sw="${i}"><option value="">Skip</option>${mem.map(id=>`<option value="${esc(id)}" ${guess(n)===id?'selected':''}>${esc(youOr(id))}</option>`).join('')}</select></div>`).join('')}</div>
         <p class="note">${data.length} rows in the file. Rows already imported are skipped. Each row becomes one expense with everyone’s exact share, so balances match Splitwise. Payments to someone who uses Split it wait for that person to confirm them, like any other payment.</p>
-        <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="swGo">Import ${data.length} rows</button></div>`;
+        ${other.length?`<p class="note bad">${other.length} row${other.length===1?' is':'s are'} in ${esc(others.join(', '))}, not ${esc(HOME)}. ${other.length===1?'It is':'They are'} left out. Add ${other.length===1?'it':'them'} by hand with the currency picker.</p>`:''}
+        <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="swGo">Import ${data.length - other.length} rows</button></div>`;
       sh.querySelector('#swGo').onclick = async () => {
         const map = names.map((n,i) => sh.querySelector(`[data-sw="${i}"]`).value);
         if(!map.some(Boolean)){ toast('Match at least one person'); return; }
@@ -4136,6 +4141,7 @@ function openImport(gid){
           n = 0; skipped = 0; bad = 0;
           for(const r of data){
             const date = r[ci.date].slice(0,10), title = (r[ci.description]||'Imported').slice(0,60), cost = Math.round(parseFloat(r[ci.cost])*100);
+            if(curOf(r) !== HOME) continue;
             const key = 'sw:' + hash(r.join('|')); if(already.has(key)){ skipped++; continue; }
             if(!(cost > 0)){ bad++; continue; }
             const nets = names.map((_,i) => Math.round(parseFloat(r[Math.max(ci.cost, ci.currency??0)+1+i]||'0')*100));
