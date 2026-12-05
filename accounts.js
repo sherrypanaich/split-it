@@ -8,7 +8,7 @@
 //   accounts(h) -> handle(req, res, url, uid): answers the routes below and returns true, or false when they aren't its.
 //     h: users() (the users.json object), saveUsers, docs() (the records), saveDb, broadcast, hashPw, findUser,
 //     setCookie, cookies, clientIp, misses, tooManyTries, nameFor, readBody, send, file, secure, SESSION_DAYS, endSessions;
-//     optional: appName, envFile, cookieName, tagline, noteMiss, slowDown, notify, inviteInfo, onJoin, cancelClaim.
+//     optional: appName, envFile, cookieName, tagline, noteMiss, slowDown, signedIn, codeMiss, codesBlocked (tries.js), notify, inviteInfo, onJoin, cancelClaim.
 //   handle also has: base(req) (the app's address), resetLink(req, uid), needsCode(uid), checkCode(uid, code),
 //     codeTicket(uid), codeOff(uid), totp(secret, step), startSession(req, res, uid, { handoff }), handedOver(req),
 //     handedMsg, uniqueTag(name, but), ensureTags().
@@ -87,11 +87,17 @@ module.exports = function accounts(h) {
     sessionPut(U(), t, { uid, exp: now() + ms, at: now(), ...(handoff ? { ho: 1 } : {}) });
     saveUsers();
     setCookie(req, res, t, Math.round(ms / 1000));
+    if (!handoff && h.signedIn) h.signedIn(req, uid);   // a finished sign-in clears this address's misses at this account (tries.js)
   }
   const handedOver = req => { const s = sessionGet(U(), cookies(req)[COOKIE]); return !!(s && s.ho && s.exp > now()); };
   const handedMsg = `You opened ${APP} from another of your apps, without typing your password. For this part, sign out and sign in here with your password.`;
   // Wrong tries aimed at one account slow that account's sign-in down; they never lock it (see slowDown in server.js).
+  // pause() gives false when too many tries for that account are already waiting: refuse with BUSY.
   const pause = uid => (h.slowDown ? h.slowDown(uid) : null);
+  const BUSY = 'Too many tries for this account right now. Wait a minute and try again.';
+  // Sign-in codes: the address limit, plus at most 10 wrong codes an hour for one account (tries.js)
+  const codeWait = (req, uid) => tooManyTries(req, uid) || (h.codesBlocked ? h.codesBlocked(uid) : null);
+  const codeWrong = (req, uid) => { miss(req, uid); if (h.codeMiss) h.codeMiss(uid); };
   // Add a cookie without dropping one this answer already sets (a refreshed sign-in, say).
   const addCookie = (res, c) => { const prev = res.getHeader('Set-Cookie'), name = c.split('=')[0] + '=';
     res.setHeader('Set-Cookie', [...[].concat(prev || []).filter(x => !String(x).startsWith(name)), c]); };
@@ -349,9 +355,14 @@ module.exports = function accounts(h) {
       const { ticket, code } = await readBody(req);
       const c = takeCode('2fa', String(ticket || ''), true);
       if (!c || !U().users[c.uid]) return send(res, 410, { error: 'That took too long. Sign in again.' }), true;
-      const wait = tooManyTries(req, c.uid); if (wait) return send(res, 429, { error: wait }), true;
-      await pause(c.uid);
-      if (!checkCode(c.uid, code)) { miss(req, c.uid); return send(res, 401, { error: 'That code isn’t right. Check your authenticator app, or use a backup code.' }), true; }
+      const wait = codeWait(req, c.uid); if (wait) return send(res, 429, { error: wait }), true;
+      if (await pause(c.uid) === false) return send(res, 429, { error: BUSY }), true;
+      if (!checkCode(c.uid, code)) {
+        codeWrong(req, c.uid);
+        // five wrong codes and this ticket is done: the password has to be typed again
+        c.tries = (c.tries || 0) + 1; if (c.tries >= 5) c.used = now(); saveUsers();
+        return send(res, 401, { error: c.used ? 'Too many wrong codes. Sign in again.' : 'That code isn’t right. Check your authenticator app, or use a backup code.', ...(c.used ? { again: true } : {}) }), true;
+      }
       takeCode('2fa', String(ticket));
       startSession(req, res, c.uid);
       return send(res, 200, { ok: true }), true;
@@ -381,7 +392,7 @@ module.exports = function accounts(h) {
 
     if (!me) return false;   // everything below needs a signed-in person
     // a handed-over sign-in can't change how people get in (see startSession)
-    if (m !== 'GET' && (p.startsWith('/api/account/') || p === '/api/invite') && handedOver(req)) return send(res, 403, { error: handedMsg, need: 'signin' }), true;
+    if (m !== 'GET' && (p.startsWith('/api/account/') || p === '/api/invite' || p === '/api/friends/link') && handedOver(req)) return send(res, 403, { error: handedMsg, need: 'signin' }), true;
     if (!me.tag) ensureTags();
 
     if (p === '/api/invite' && m === 'POST') {
@@ -486,7 +497,7 @@ module.exports = function accounts(h) {
         const fresh = sess && sess.uid === uid && !sess.ho && now() - (sess.at || 0) < 10 * 60e3;
         let ok = false;
         if (current && me.hash) ok = pwOk(String(current), me);
-        if (!ok && code && needsCode(uid)) { await pause(uid); ok = checkCode(uid, code); }
+        if (!ok && code && needsCode(uid) && !(h.codesBlocked && h.codesBlocked(uid))) { if (await pause(uid) === false) return send(res, 429, { error: BUSY }), true; ok = checkCode(uid, code); if (!ok && h.codeMiss) h.codeMiss(uid); }
         if (!ok && !me.hash && !needsCode(uid)) ok = fresh;
         if (!ok) {
           if (current || code) { miss(req, uid); return send(res, 401, { error: me.hash ? 'Your current password isn’t right.' : 'That code isn’t right.' }), true; }
@@ -516,8 +527,9 @@ module.exports = function accounts(h) {
       if (String(next || '').length < 8) return send(res, 400, { error: 'Use at least 8 characters for the new password.' }), true;
       Object.assign(me, hashPw(String(next)));
       const mine = cookies(req)[COOKIE];
-      h.endSessions(uid, { keep: mine ? sessionKey(mine) : null });
-      return send(res, 200, { ok: true }), true;
+      // other phones and your assistants are signed out: they connect again with the new password
+      h.endSessions(uid, { keep: mine ? sessionKey(mine) : null, assistants: true });
+      return send(res, 200, { ok: true, assistants: true }), true;
     }
     if (p === '/api/account/google' && m === 'DELETE') {
       if (!me.hash && !(me.emailVerified && RESEND)) return send(res, 400, { error: 'Set a password first, so you can still sign in.' }), true;
@@ -533,8 +545,13 @@ module.exports = function accounts(h) {
       return send(res, 200, { secret, uri: `otpauth://totp/${encodeURIComponent(APP + ':' + me.name)}?secret=${secret}&issuer=${encodeURIComponent(APP)}&digits=6&period=30` }), true;
     }
     if (p === '/api/account/code/confirm' && m === 'POST') {
-      const { code } = await readBody(req), pend = me.totpPending;
+      const { code, current } = await readBody(req), pend = me.totpPending;
       if (needsCode(uid)) return send(res, 400, { error: 'A sign-in code is already on.' }), true;
+      // Turning it on could lock you out if someone else did it from your unlocked phone, so it needs your password too
+      if (me.hash) {
+        const wait = tooManyTries(req, uid); if (wait) return send(res, 429, { error: wait }), true;
+        if (!pwOk(String(current || ''), me)) { miss(req, uid); return send(res, 401, { error: current ? 'Your password isn’t right.' : 'Type your password to turn this on.', need: 'password' }), true; }
+      }
       if (!pend || now() - pend.at > 30 * 60e3) return send(res, 410, { error: 'That took too long. Start again.' }), true;
       const st = stepFor(pend.secret, String(code || '').replace(/\s/g, '').padEnd(6, 'x').slice(0, 6));
       if (!st) return send(res, 401, { error: 'That code isn’t right. Check the key in your app and try the newest code.' }), true;
@@ -545,10 +562,10 @@ module.exports = function accounts(h) {
     }
     if ((p === '/api/account/code/off' || p === '/api/account/code/backup') && m === 'POST') {
       if (!needsCode(uid)) return send(res, 400, { error: 'A sign-in code isn’t on.' }), true;
-      const wait = tooManyTries(req, uid); if (wait) return send(res, 429, { error: wait }), true;
+      const wait = codeWait(req, uid); if (wait) return send(res, 429, { error: wait }), true;
       const { code } = await readBody(req);
-      await pause(uid);
-      if (!checkCode(uid, code)) { miss(req, uid); return send(res, 401, { error: 'That code isn’t right.' }), true; }
+      if (await pause(uid) === false) return send(res, 429, { error: BUSY }), true;
+      if (!checkCode(uid, code)) { codeWrong(req, uid); return send(res, 401, { error: 'That code isn’t right.' }), true; }
       if (p.endsWith('/off')) { codeOff(uid); return send(res, 200, { ok: true }), true; }
       const backup = newBackupCodes(); me.totp.backup = backup.map(c => sha(cleanBackup(c))); saveUsers();
       return send(res, 200, { ok: true, backup }), true;

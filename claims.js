@@ -19,9 +19,10 @@ const OPEN_DAYS = 14, UNDO_DAYS = 7;
 module.exports = function claims(h) {
   const { DATA_DIR, docs, users, saveDb, saveUsers, broadcast, refresh, notify, nameFor, segs, memberOf, cad, readBody, send } = h;
   const FILE = path.join(DATA_DIR, 'claims.json');
-  let store = { claims: {} };
-  try { store = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (!store.claims) store = { claims: {} }; } catch (e) { if (e.code !== 'ENOENT') console.error('claims.json:', e.message); }
-  const save = () => { const tmp = FILE + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(store)); fs.renameSync(tmp, FILE); };
+  const SIDE = require('./sidefile');
+  const fine = j => !!j && !!j.claims && typeof j.claims === 'object' && !Array.isArray(j.claims);
+  let store = SIDE.readJson(FILE, () => ({ claims: {} }), fine);
+  const save = () => SIDE.writeJson(FILE, store);   // owner-only, like the other data files
   const now = () => Date.now();
   const U = () => users();
   const all = () => Object.values(store.claims);
@@ -250,6 +251,8 @@ module.exports = function claims(h) {
     }
     if (p === '/api/claims' && m === 'POST') {   // { contact?, guests?: [{gid,id}], to? (someone on the app) | link: true, dry? }
       const b = await readBody(req);
+      // a link is an invite: a sign-in handed over by another app can't make one (accounts.js keeps invites to a real sign-in)
+      if (b && b.link && h.handedOver && h.handedOver(req)) return send(res, 403, { error: h.handedMsg(), need: 'signin' }), true;
       const t = checkTargets(uid, b || {});
       if (t.error) return send(res, 400, { error: t.error }), true;
       const to = b.to ? String(b.to) : null;

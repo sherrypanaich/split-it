@@ -46,7 +46,7 @@ test('a household goes through the app together and every phone agrees', { skip:
 
     // ---------- helpers ----------
     async function phone(name, dark) {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', acceptDownloads: true });
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: dark ? 'dark' : 'light', acceptDownloads: true, timezoneId: 'America/Toronto' });   // the same day as the server (TZ above), at any hour
       await ctx.addInitScript(() => { window.__toasts = []; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('toast')) window.__toasts.push(n.innerText); }).observe(document, { childList: true, subtree: true }); });
       if (name) { const r = await api('', 'POST', '/api/login', { name, password: PW }); assert.strictEqual(r.status, 200, name + ' signs in');
         if (!reader) reader = r.cookie; const [k, ...v] = r.cookie.split('='); await ctx.addCookies([{ name: k, value: v.join('='), domain: '127.0.0.1', path: '/' }]); }
