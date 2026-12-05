@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Split it">
@@ -45,7 +45,7 @@ details *{box-sizing:border-box}   /* what is inside <details> sits in the brows
 [hidden]{display:none!important}
 html{scroll-padding-top:env(safe-area-inset-top,0px);scrollbar-width:none}
 /* nothing that slides or pops past the edge (a toast, a coin, a sheet) may make the page wider than the screen: a phone would zoom out and stay that way */
-html{overflow-x:hidden;overscroll-behavior:none}
+html{overflow-x:hidden;overscroll-behavior:none;touch-action:pan-y}
 @supports (overflow-x:clip){html,body{overflow-x:clip}}
 html::-webkit-scrollbar,body::-webkit-scrollbar,.sheet::-webkit-scrollbar{display:none;width:0;height:0}
 body,.sheet{scrollbar-width:none;-ms-overflow-style:none}
@@ -273,7 +273,7 @@ nav.tabs .add svg{width:26px;height:26px}
 .scrim{position:fixed;inset:0;background:rgba(12,10,24,.5);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--bg);width:100%;max-width:560px;max-height:calc(100% - env(safe-area-inset-top,0px) - 24px);overflow:auto;overscroll-behavior:contain;border-radius:26px 26px 0 0;
   padding:8px 16px calc(20px + env(safe-area-inset-bottom,0px));animation:up .24s cubic-bezier(.2,.8,.2,1)}
-.sheet{overflow-x:hidden;overflow-y:auto;touch-action:pan-y pinch-zoom}
+.sheet{overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
 @keyframes up{from{transform:translateY(60px);opacity:.3}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}.thinking i{animation:none}}
@@ -981,6 +981,7 @@ html:not(#_) .settle .acts .btn.sm{padding:0 10px}
   html:not(#_) nav.tabs .add{height:56px;border-radius:16px;font:600 17px/22px var(--font-sans)}
 }
 </style>
+<script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <div class="wrap" id="app"><div class="loader"><div class="dots"><i></i><i></i><i></i></div>Opening your house…</div></div>
