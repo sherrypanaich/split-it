@@ -1,5 +1,20 @@
 # What's new in Split it
 
+## v2.8.0 · December 5, 2026
+
+**Your money record.** Split it now keeps a clear record of every dollar that went out to friends and came back in, so you can see it all, month by month.
+
+### New
+- **Money record on Activity.** Switch Activity to Money record to see a month at a time: what went out to friends, what came back in, and the difference. Every line says who and what (“You paid for Max · Groceries · $60.00 in all”, “Max paid you · Settle up”), the amount out or in, and where you two stood right after it (“then Max owes you $40.00”). Filter by Money out, Money in or one friend, and step back through earlier months. Activity remembers which view you like.
+- **Download a month.** One tap saves the month’s record as a spreadsheet (date, friend, what happened, description, group, out, in, balance after). The month’s statement is one tap away too.
+- **This month on Home.** Inside the big card: “Dec $30.00 out to friends · $40.00 back in”. Tap it to open the record.
+- **Your record with each friend.** A friend’s page starts with everything out to them, everything back in, what’s still owed, and the last payment (“Max paid you $20.00 on Dec 3”).
+
+- **Ask your assistant.** A new `money_record` tool gives Muse or Claude the same record for any month, or for one friend: “How much did I lend Max in November?”
+
+### Improved
+- **Settings in one place.** Tap your initial at the top: Settings is in groups, in the same order as Budget it, Home it and Drive it: Look (Auto, Day or Night), Reminders, You, Split it (month statements), Your other apps and assistants, Your data, About.
+
 ## v2.7.0 · December 5, 2026
 
 **A new look.** Split it now looks like the rest of the Budget it apps: one glowing card for the number you open the app for, calmer cards around it, and a proper side menu on the laptop.
