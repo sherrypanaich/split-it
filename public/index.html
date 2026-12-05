@@ -964,6 +964,9 @@ html:not(#_) nav.tabs .tab[aria-current="page"]{background:var(--surface-200);bo
 /* a friend's page: its actions in a tidy two-by-two */
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 html:not(#_) .facts .btn{padding:0 8px;min-width:0}
+/* a long first name on a small phone wraps to a second line inside its tile, never past it */
+html:not(#_) .facts .btn{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:20px;padding:6px 8px}
+@media (max-width:359px){html:not(#_) .facts .btn{font-size:15px}html:not(#_) .facts .partpay>svg{display:none}}
 .facts .btn:last-child:nth-child(odd){grid-column:1/-1}
 /* settle up: the three answers stay on one line on a phone */
 html:not(#_) .settle .acts .btn.sm{padding:0 10px}
@@ -2395,10 +2398,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.6.0', lines:[
-  ['Month statement', 'On the 1st, last month closes and you get a statement: what the house spent, your share, and who pays whom. Find it under Your spending. Anything changed after the close is marked.'],
-  ['Pay link', 'Someone you track by name only? Open their page and make a pay link. They see what they owe and how to pay you, with no account.'],
-  ['Routines for your assistant', 'Month close, the hydro bill email and a Sunday check-in, ready to copy under Assistants in your profile.'] ] };
+const NEWS = { v:'2.7.0', lines:[
+  ['A new look', 'Home opens on one glowing card with where you stand overall, and the two halves beside each other underneath.'],
+  ['Tidier friend pages', 'Add expense, Settle up, Remind and “paid some” now sit two by two, so nothing runs off a small phone.'],
+  ['A bigger side menu on the laptop', 'Full-size names and the page you’re on marked with a soft pill, like in Budget it and Home it.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';

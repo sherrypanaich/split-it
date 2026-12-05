@@ -1,5 +1,18 @@
 # What's new in Split it
 
+## v2.7.0 · December 5, 2026
+
+**A new look.** Split it now looks like the rest of the Budget it apps: one glowing card for the number you open the app for, calmer cards around it, and a proper side menu on the laptop.
+
+### Improved
+- **Home leads with one glowing card.** “Overall, you’re owed” glows amber, with what you’re owed and what you owe side by side in two soft tiles underneath. When you owe overall, the card turns a soft red instead, so you can tell at a glance.
+- **This month’s spend reads in one line,** with the number bigger and the six-month line beside it.
+- **Notices** (like What’s new or a month statement) are plain cards with an amber edge, so they don’t run into the card above.
+- **A friend’s page is tidier.** Add expense, Settle up, Remind and the part-payment button sit two by two instead of in a long row. The part-payment button now just says “Ben paid some” or “I paid some”.
+- **Settle up answers stay on one line** on a phone.
+- **The page you’re on is marked with a soft pill** in the tab bar, on the phone too.
+- **Laptop:** the side menu has full-size names, taller rows and the Split it name on top, like Budget it.
+
 ## v2.6.1 · December 5, 2026
 
 **Feels like an app on your phone.** Screens stay put when you drag them.
