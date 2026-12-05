@@ -912,6 +912,17 @@ html:not(#_) nav.tabs .brand .mark.logo{background:none!important;padding:0;bord
 .stm-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}.stm-nav b{font-size:1.05rem}.stm-nav .btn{min-width:44px}.stm-nav svg{width:18px;height:18px}
 .stm-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
 .stm-sum>div{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.act-view{margin:0 0 12px}
+html:not(#_) .sheet h3.setg{margin:22px 0 8px;font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rec-nav{margin-top:4px}
+.rec-sum b{white-space:nowrap!important;overflow:visible!important;font-size:clamp(.86rem,4.2vw,1rem)!important}
+.rec-sum>div{padding:10px 8px!important}
+.rec-chips{flex-wrap:wrap}
+.rec-line{margin:12px 2px 8px;font-weight:600}
+.rec-row .r small{display:block;white-space:normal;max-width:9em;margin-left:auto;text-align:right}
+.rec-acts{margin-top:12px}
+html:not(#_) .hrec{display:block;width:100%;margin-top:12px;padding:10px 12px;border:0;border-radius:14px;background:rgba(255,255,255,.22);color:inherit;font:400 14px/20px var(--font-sans);text-align:left;cursor:pointer}
+html:not(#_) .hrec b{font-weight:700}
 .stm-sum small{display:block;color:var(--muted);font-size:.78rem}.stm-sum b{display:block;font-size:1rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stm-sum.big b{font-size:1.2rem}
 .stm .sec-h{margin-top:20px}
@@ -1134,6 +1145,7 @@ const bare = o => Object.assign(Object.create(null), o);
 const S = { people:bare({}), groups:bare({}), gmem:bare({}), expensesRaw:[], recurringRaw:[], privFriends:[], privEntries:[], prof:bare({}), favs:[], chores:[], toSplit:[],
   got:{people:false, groups:false, expenses:false, recurring:false, priv:false},
   tab:'home', page:null, filter:'all', q:'', who:'', cat:'', older:false, sheetUnsub:null, legacy:null };
+S.av = (() => { try{ return localStorage.getItem('hs.av') === 'record' ? 'record' : 'entries'; }catch(e){ return 'entries'; } })();
 const app = document.getElementById('app'), layer = document.getElementById('layer');
 const privDoc = () => db.doc('data/users/'+myUid+'/root');
 
@@ -1651,6 +1663,12 @@ function bind(){
   on('#showOlder','onclick',()=>{ S.older = true; render(); });
   on('[data-link]','onclick',el=>{ const [gid,from,to]=el.dataset.link.split('|'); linkGuest(gid,from,to); });
   on('[data-filter]','onclick',el=>{ S.filter=el.dataset.filter; render(); });
+  on('[data-av]','onclick',el=>{ S.av = el.dataset.av; try{ localStorage.setItem('hs.av', S.av); }catch(e){} render(); });
+  on('[data-recm]','onclick',el=>{ S.recM = el.dataset.recm; render(); });
+  on('[data-recf]','onclick',el=>{ S.recF = el.dataset.recf; render(); });
+  on('#recCsv','onclick',()=>{ const ym = S.recM, l = moneyRecord().filter(x => (x.e.date||'').startsWith(ym)); downloadRecord(l, ym); });
+  on('#recStm','onclick',()=>openStatement(S.recM));
+  on('#homeRec','onclick',()=>{ S.av = 'record'; S.recM = ymOf(new Date()); S.recF = ''; try{ localStorage.setItem('hs.av', 'record'); }catch(e){} go('activity'); });
   on('#q','oninput',el=>{ S.q=el.value; clearTimeout(qTimer); qTimer = setTimeout(render, 150); });
   on('#whoSel','onchange',el=>{ S.who=el.value; render(); });
   on('#catSel','onchange',el=>{ S.cat=el.value; render(); });
@@ -1787,23 +1805,32 @@ function renderProfileSetup(){
 }
 function openProfile(){
   const p = S.people[myUid]; let color = p.color||0;
-  openSheet(head('Your profile') + `<div class="pair">${av(myUid,'lg')}<div><div style="font-weight:600">${esc(nameOf(myUid))}</div><div class="note" style="margin:2px 0 0">${LAPTOP?`Signed in as ${esc(S.prof[myUid]?.name||'you')} · <a href="/api/logout" class="link" id="signOut" style="display:inline-block;padding:11px 4px;margin:-11px -4px">Sign out</a>`:'Signed in with your Claude account'}</div></div></div>
+  openSheet(head('Settings') + `<h3 class="setg" style="margin-top:0">Look</h3><div class="seg" id="themeSeg">${[['auto','Auto'],['light','Day'],['dark','Night']].map(([k,l])=>`<button data-theme-pick="${k}" aria-pressed="${getTheme()===k}">${l}</button>`).join('')}</div>
+    ${LAPTOP?`<h3 class="setg">Reminders</h3>`:''}
+    ${LAPTOP?`<label class="f" style="margin-top:0">Phone notifications</label><div class="toggle" id="pushBox" style="display:block"><span class="mut">Checking…</span></div>`:''}
+    <label class="toggle"${LAPTOP?'':' hidden'}><input type="checkbox" id="autoR" ${p.autoRemind===false?'':'checked'}><span><b>Remind people who owe me</b><small>On the 1st and 15th, anyone who owes you $5 or more gets a friendly nudge on their phone.</small></span></label>
+    <h3 class="setg">You</h3>
+    <div class="pair">${av(myUid,'lg')}<div><div style="font-weight:600">${esc(nameOf(myUid))}</div><div class="note" style="margin:2px 0 0">${LAPTOP?`Signed in as ${esc(S.prof[myUid]?.name||'you')} · <a href="/api/logout" class="link" id="signOut" style="display:inline-block;padding:11px 4px;margin:-11px -4px">Sign out</a>`:'Signed in with your Claude account'}</div></div></div>
     <label class="f" for="nk">What people call you</label><input class="in" id="nk" maxlength="24" value="${esc(p.nickname||'')}" placeholder="${esc(S.prof[myUid]?.name||'Your account name')}">
     <label class="f">Colour</label><div class="colors">${COLORS.map((c,i)=>`<button data-col="${i}" style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===color}"></button>`).join('')}</div>
     <label class="f" for="et">Interac e‑Transfer email or phone (optional)</label><input class="in" id="et" maxlength="80" value="${esc(p.etransfer||'')}" placeholder="you@email.com" autocomplete="email" inputmode="email">
     <p class="note">People who owe you get a button to copy this, so paying you takes seconds. Everyone using this page can see it.</p>
-    ${LAPTOP?`<label class="f">Phone notifications</label><div class="toggle" id="pushBox" style="display:block"><span class="mut">Checking…</span></div>`:''}
-    <label class="toggle"${LAPTOP?'':' hidden'}><input type="checkbox" id="autoR" ${p.autoRemind===false?'':'checked'}><span><b>Remind people who owe me</b><small>On the 1st and 15th, anyone who owes you $5 or more gets a friendly nudge on their phone.</small></span></label>
-    <label class="f">Look</label><div class="seg" id="themeSeg">${[['auto','Match phone'],['light','Day'],['dark','Night']].map(([k,l])=>`<button data-theme-pick="${k}" aria-pressed="${getTheme()===k}">${l}</button>`).join('')}</div>
     ${LAPTOP?'<label class="f">Signing in</label><div id="acctBox"><span class="mut">Loading…</span></div>':''}
-    ${LAPTOP?'<label class="f">AI assistants</label><div id="aiBox"><span class="mut">Loading…</span></div>':''}
-    ${LAPTOP?`<label class="f">Your data and privacy</label>
+    <h3 class="setg">Split it</h3>
+    <button class="btn block" id="setStm">Month statements</button><p class="note">Every month, what was spent, your share and where you stand. The Money record on Activity lists every dollar out and back in.</p>
+    ${LAPTOP&&isOwner?'<button class="btn block" id="adminBtn" style="margin-top:8px">People, backups and health</button><p class="note">Only you see this, as the owner.</p>':''}
+    ${LAPTOP?`<h3 class="setg">Your other apps and assistants</h3>`:''}
+    ${LAPTOP?'<label class="f" style="margin-top:0">AI assistants</label><div id="aiBox"><span class="mut">Loading…</span></div>':''}
+    ${LAPTOP?`<h3 class="setg">Your data</h3>`:''}
+    ${LAPTOP?`
       <p class="note" style="margin-top:0">Groups and expenses are private from housemates who aren’t in them. They are not private from the person who runs Split it on their laptop: ${isOwner?'that’s you. You':'they'} can read everything stored there, including one-on-ones and groups ${isOwner?'you’re':'they’re'} not in, and every backup.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/api/me/export" download style="text-decoration:none">Download my data</a><button class="btn danger" id="forgetBtn">Delete my data…</button></div>
       <div id="forgetBox"></div>`:''}
-    ${LAPTOP&&isOwner?'<label class="f">Running Split it</label><button class="btn block" id="adminBtn">People, backups and health</button><p class="note">Only you see this, as the owner.</p>':''}
+    <h3 class="setg">About</h3>
+    <p class="note" style="margin-top:0">Split it v${esc(NEWS.v)}. ${NEWS.lines.map(([t])=>esc(t)).join(' · ')}.</p>
     <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="sv">Save</button></div>`, sh => {
     const ab = sh.querySelector('#adminBtn'); if(ab) ab.onclick = () => openAdmin();
+    sh.querySelector('#setStm').onclick = () => openStatement();
     const fb = sh.querySelector('#forgetBtn'); if(fb) fb.onclick = () => drawForget(sh.querySelector('#forgetBox'), fb);
     const so = sh.querySelector('#signOut'); if(so) so.onclick = ev => { ev.preventDefault(); signOutHere(so); };
     sh.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { color = Number(b.dataset.col); sh.querySelectorAll('[data-col]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
@@ -2414,10 +2441,11 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.7.0', lines:[
-  ['A new look', 'Home opens on one glowing card with where you stand overall, and the two halves beside each other underneath.'],
-  ['Tidier friend pages', 'Add expense, Settle up, Remind and “paid some” now sit two by two, so nothing runs off a small phone.'],
-  ['The same tab bar as your other apps', 'Same size, icons and labels as Budget it, Home it and Drive it, with a filled icon on the page you’re on. On the laptop, a bigger side menu with full-size names.'] ] };
+const NEWS = { v:'2.8.0', lines:[
+  ['Your money record', 'Activity, Money record: every dollar that went out to friends and came back in, month by month, with where you two stood after each. Download a month as a spreadsheet.'],
+  ['This month on Home', 'The big card shows what went out to friends this month and what came back in. Tap it for the record.'],
+  ['Your record with each friend', 'A friend’s page starts with everything out to them, everything back in, what’s still owed and the last payment.'],
+  ['Settings in one place', 'Tap your initial: Look, Reminders, You, Split it, your apps, your data, in the same order as your other apps.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2431,7 +2459,7 @@ function newsCard(){
 function viewHome(){
   const t = myTotals(), cur = ymOf(new Date());
   const bg = colorOf(myUid), fg = inkOn(bg);
-  let h = topBar(`Hi ${esc(firstName(myUid))}`, `<span style="display:flex;gap:8px"><button class="icon-btn" type="button" data-apps style="display:none" aria-label="Your apps" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button class="icon-btn" id="profBtn" aria-label="Your profile">${av(myUid,'sm')}</button></span>`);
+  let h = topBar(`Hi ${esc(firstName(myUid))}`, `<span style="display:flex;gap:8px"><button class="icon-btn" type="button" data-apps style="display:none" aria-label="Your apps" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button><button class="icon-btn" id="profBtn" aria-label="Settings">${av(myUid,'sm')}</button></span>`);
   const showArt = guideOf(myUid) !== null;
   h += `<div class="dash"><div class="col-main">`;
   h += `<section class="hero v2 ${t.net>0?'up':t.net<0?'down':'even'}${showArt?' has-art':''}">
@@ -2439,6 +2467,7 @@ function viewHome(){
     <p class="num" data-count="${t.net}" data-ck="home" data-fmt="big" data-zero="All square" style="${fitNum(t.net)}">${t.net===0?'All square':bigMoney(t.net)}</p>
     <p class="hline">${t.net>0?(t.net>EVEN_ENOUGH?'Go collect. That’s theirs to fix.':'Time to collect.'):t.net<0?'Settle up when you can.':streakLine()}</p>
     <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
+    ${(() => { const m = recSum(moneyRecord().filter(x => (x.e.date||'').startsWith(cur))); return m.out || m.in ? `<button class="hrec" id="homeRec" type="button"><span>${esc(monthLabel(cur,true))}</span> <b>${money(m.out)}</b> out to friends · <b>${money(m.in)}</b> back in ›</button>` : ''; })()}
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
   h += newsCard();
   h += statementCard();
@@ -2711,11 +2740,79 @@ function viewFriend(fid){
       <p class="note">They make an account and can take over what you two have logged. If they’re already on Split it, send it to them there.</p>` : ''}
     ${v<0 && S.people[fid]?.etransfer?`<div class="ctxbar" style="margin-top:10px"><span class="mut">e‑Transfer</span><b class="ell">${esc(S.people[fid].etransfer)}</b><button class="link" data-et="${esc(S.people[fid].etransfer)}">Copy</button></div>`:''}`;
   h += waitingNote(e => e.to===fid || e.from===fid);
+  { const rec = moneyRecord().filter(x => x.id===fid);
+    if(rec.length){ const lent = rec.filter(x=>x.how==='lent'||x.how==='paid').reduce((t,x)=>t+x.v,0), back = rec.filter(x=>x.how==='got'||x.how==='owe').reduce((t,x)=>t-x.v,0);
+      const lastPay = rec.find(x => x.how==='got' || x.how==='paid');
+      h += `<div class="sec-h"><h2>Your record with ${esc(firstName(fid))}</h2></div><div class="stm-sum rec-sum f-rec"><div><small>Out to ${esc(firstName(fid))}</small><b>${money(lent)}</b></div><div><small>Back in</small><b>${money(back)}</b></div><div><small>${v>0?'Still owed to you':v<0?'You still owe':'Now'}</small><b>${v?money(Math.abs(v)):'Square'}</b></div></div>
+        <p class="note" style="margin-top:0">${lastPay ? `Last payment: ${lastPay.how==='got' ? esc(firstName(fid))+' paid you' : 'you paid '+esc(firstName(fid))} ${money(Math.abs(lastPay.v))} on ${esc(shortDay(lastPay.e.date))}.` : 'No payments between you two yet.'} ${plural(rec.length,'entry','entries')} in all.</p>`; } }
   if(parts.length > 1 || (parts.length===1 && parts[0].ctx.type==='group')) h += `<div class="sec-h"><h2>Where it comes from</h2></div><div class="card">${parts.map(p => `<button class="row" ${p.ctx.type==='group'?`data-group="${esc(p.ctx.id)}"`:''}><div class="body"><div class="t ell">${esc(p.label)}</div><div class="m">${owesLine(p.amount, esc(firstName(fid)))}</div></div><div class="r"><b class="${amtClass(p.amount)}">${money(Math.abs(p.amount))}</b></div>${p.ctx.type==='group'?'<span class="chev">›</span>':''}</button>`).join('')}</div>`;
   const shared = (contact ? [] : S.expensesRaw.filter(e => e.people.includes(myUid) && e.people.includes(fid) && (e.groupId === null || S.groups[e.groupId]))).concat(privateEntries(fid));
   h += `</div><div class="col-side">` + entryList(shared, 'Shared expenses', false);
   if(!contact) h += `<p class="note">Expenses just between you two are shared with ${esc(firstName(fid))}. Group expenses are seen by everyone in that group.</p>`;
   h += `</div></div>`;
+  return h;
+}
+
+/* ================= MONEY RECORD ================= */
+// Every bit of money between you and each friend, one line per entry and person. Out: you paid for them, or you
+// paid them. In: they paid you, or they paid for you. v is + when it moved toward them owing you; bal is where you
+// two stood with each other right after it (just the two of you, before any group's fewest-transfers shortcut).
+const REC_SAID = { lent: (n) => `You paid for ${n}`, paid: (n) => `You paid ${n}`, got: (n) => `${n} paid you`, owe: (n) => `${n} paid for you` };
+function moneyRecord(){
+  const out = [];
+  for(const e of counts(myEntries())){
+    if(e.carried) continue;   // a private note handed over: counted in the shared line
+    if(e.kind==='payment'){ if(e.confirmed===false) continue;
+      if(e.from===myUid && e.to && e.to!==myUid) out.push({e, id:e.to, v:e.amount, how:'paid'});
+      else if(e.to===myUid && e.from && e.from!==myUid) out.push({e, id:e.from, v:-e.amount, how:'got'});
+      continue; }
+    const sp = e.split||{};
+    if(e.paidBy===myUid){ for(const [id,c] of Object.entries(sp)) if(id!==myUid && c>0) out.push({e, id, v:c, how:'lent'}); }
+    else if(e.paidBy && (sp[myUid]||0) > 0) out.push({e, id:e.paidBy, v:-sp[myUid], how:'owe'});
+  }
+  out.sort((a,b) => (a.e.date||'').localeCompare(b.e.date||'') || (a.e.createdAt||0)-(b.e.createdAt||0));
+  const run = {}; for(const x of out){ run[x.id] = (run[x.id]||0) + x.v; x.bal = run[x.id]; }
+  return out.reverse();
+}
+const recSum = list => ({ out: list.reduce((t,x)=>t+(x.v>0?x.v:0),0), in: list.reduce((t,x)=>t+(x.v<0?-x.v:0),0) });
+const standWith = (id, b) => b>0 ? `${firstName(id)} owes you ${money(b)}` : b<0 ? `you owe ${firstName(id)} ${money(-b)}` : 'square';
+function recRow(x){
+  const e = x.e, n = esc(firstName(x.id)), where = e.groupId ? (S.groups[e.groupId]?.name || 'Old group') : '';
+  const what = e.kind==='payment' ? (e.note || 'Settle up') : (e.title || 'Expense');
+  return `<button class="row rec-row" data-exp="${esc(e._id)}"${e._priv?' data-priv="1"':''}>${av(x.id)}<div class="body"><div class="t">${REC_SAID[x.how](n)}</div>
+    <div class="m">${esc(shortDay(e.date))} · ${esc(what)}${where?' · '+esc(where):''}${e.kind!=='payment'?` · ${money(e.amount)} in all`:''}</div></div>
+    <div class="r"><b>${x.v>0?'Out ':'In '}${money(Math.abs(x.v))}</b><small class="mut">then ${esc(standWith(x.id, x.bal))}</small></div></button>`;
+}
+function recCsv(list, ym){
+  const q = csvCell, rows = [['Date','Friend','What happened','Description','Group','Out','In','Balance after (+ they owe you)'].map(q).join(',')];
+  list.slice().reverse().forEach(x => { const e = x.e;
+    rows.push([e.date, nameOf(x.id), REC_SAID[x.how](nameOf(x.id)), e.kind==='payment' ? (e.note||'Settle up') : (e.title||'Expense'), e.groupId ? (S.groups[e.groupId]?.name||'') : '',
+      x.v>0 ? (x.v/100).toFixed(2) : '', x.v<0 ? (-x.v/100).toFixed(2) : '', (x.bal/100).toFixed(2)].map(q).join(',')); });
+  return rows.join('\n');
+}
+async function downloadRecord(list, ym){
+  const data = recCsv(list, ym), filename = `Split it money record ${ym}.csv`;
+  try{ if(downloads) await downloads.save({filename, data, mimeType:'text/csv'});
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'text/csv'})); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); } }
+  catch(e){ if(!['cancelled','declined','dismissed'].includes(e?.code)) toast('Couldn’t download right now'); }
+}
+function viewRecord(){
+  const all = moneyRecord(), cur = ymOf(new Date());
+  const first = all.length ? (all[all.length-1].e.date||cur).slice(0,7) : cur;
+  if(!S.recM || S.recM > cur || S.recM < first) S.recM = cur;
+  const ym = S.recM, inM = all.filter(x => (x.e.date||'').startsWith(ym));
+  const who = [...new Set(inM.map(x=>x.id))].sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+  if(S.recF && !['out','in'].includes(S.recF) && !who.includes(S.recF)) S.recF = '';
+  const list = inM.filter(x => !S.recF ? true : S.recF==='out' ? x.v>0 : S.recF==='in' ? x.v<0 : x.id===S.recF);
+  const sm = recSum(list), entries = new Set(list.map(x=>x.e._id)).size;
+  let h = `<div class="stm-nav rec-nav"><button class="btn sm" data-recm="${prevYm(ym)}" ${ym>first?'':'disabled'} aria-label="Earlier month">${BACK}</button><b>${esc(monthLabel(ym))}</b><button class="btn sm" data-recm="${nextYm(ym)}" ${ym<cur?'':'disabled'} aria-label="Later month"><span style="display:inline-flex;transform:scaleX(-1)">${BACK}</span></button></div>
+    <div class="stm-sum big rec-sum"><div><small>Out to friends</small><b>${money(sm.out)}</b></div><div><small>Back in</small><b>${money(sm.in)}</b></div><div><small>${sm.out>=sm.in?'More out':'More in'}</small><b>${money(Math.abs(sm.out-sm.in))}</b></div></div>
+    <div class="tools rec-chips">${[['','All'],['out','Money out'],['in','Money in']].map(([k,l])=>`<button class="chip" data-recf="${k}" aria-pressed="${(S.recF||'')===k}">${l}</button>`).join('')}${who.map(id=>`<button class="chip" data-recf="${esc(id)}" aria-pressed="${S.recF===id}">${esc(firstName(id))}</button>`).join('')}</div>`;
+  if(!list.length) return h + `<div class="empty" style="margin-top:14px"><strong>Nothing ${S.recF==='out'?'went out':S.recF==='in'?'came in':'moved'} in ${esc(monthName(ym))}</strong>Money you pay for friends, and money they pay you back, shows up here.</div>`;
+  h += `<p class="rec-line">${plural(entries,'entry','entries')} · ${money(sm.out)} out · ${money(sm.in)} back in</p>
+    <div class="card">${list.map(recRow).join('')}</div>
+    <div class="facts rec-acts"><button class="btn" id="recCsv">Download ${esc(monthName(ym))}</button><button class="btn" id="recStm">${esc(monthName(ym))} statement</button></div>
+    <p class="note">Out is money you paid for a friend or paid to them. In is money they paid you, or paid for you. “Then” is where you two stood right after it.</p>`;
   return h;
 }
 
@@ -2751,6 +2848,9 @@ function amountHit(e, q){
 function viewActivity(){
   const all = myEntries(), deleted = all.filter(e=>e.deletedAt);
   let h = topBar('Activity');
+  // two ways to look: every entry, or the money record (what went out to friends and what came back in)
+  if(all.length) h += `<div class="seg two act-view" role="group" aria-label="Show"><button data-av="entries" aria-pressed="${S.av!=='record'}">Everything</button><button data-av="record" aria-pressed="${S.av==='record'}">Money record</button></div>`;
+  if(S.av==='record' && all.length) return h + viewRecord();
   if(!all.length) return h + `<div class="empty with-lulu">${guideOf(myUid)!==null?lulu('calm','mini'):''}<div><strong>Nothing yet</strong>Everything you split, in any group or with any friend, shows up here.</div></div>`;
   const q = S.q.trim().toLowerCase();
   const filters = [['all','All'],['groups','Groups'],['friends','Friends'],['payments','Settle‑ups'],...(deleted.length?[['deleted','Recently deleted']]:[])];
