@@ -73,7 +73,8 @@ test('the money record: out to friends, back in, where you stood after each, and
         for (const el of document.querySelectorAll('#app *')) { const b = el.getBoundingClientRect(); if (!b.width || el.closest('.tools,.chips')) continue; if (b.right > W + 0.5) bad.push(`${el.tagName.toLowerCase()}.${el.className} ends at ${Math.round(b.right)}`); }
         return bad; });
       // Home: December's out and back in, inside the card. Out: groceries $30. In: dinner $20 + Max paid $20.
-      assert.match(await p.innerText('#homeRec'), /Dec\.? \$30\.00 out to friends · \$40\.00 back in/);
+      // (v2.8.1: the two halves are whole pieces with the dot drawn between them, so the dot is not in the text)
+      assert.match(await p.innerText('#homeRec'), /Dec\.? \$30\.00 out to friends\s+\$40\.00 back in/);
       assert.deepEqual(await fit(), [], `home at ${width}px`);
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/home-${width}.png` });
 

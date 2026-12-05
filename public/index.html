@@ -1010,6 +1010,22 @@ html:not(#_) .settle .acts .btn.sm{padding:0 10px}
   html:not(#_) nav.tabs .brand .word small{display:block;font:500 12px/16px var(--font-sans);letter-spacing:0;color:var(--ink-muted)}
   html:not(#_) nav.tabs .add{height:56px;border-radius:16px;font:600 17px/22px var(--font-sans)}
 }
+/* v2.8.1: nothing cut off, nothing off the edge, nothing left hanging */
+html:not(#_) .dots{display:flex;flex-wrap:wrap;margin-left:-.9em;clip-path:inset(0 0 0 .9em)}
+html:not(#_) .dots>span{position:relative;padding-left:.9em;min-width:0}
+html:not(#_) .dots>span::before{content:'·';position:absolute;left:.3em}
+html:not(#_) .hrec .dots{column-gap:0}
+/* a long name wraps onto a second line: page titles, the name in a chip, an item on a receipt */
+html:not(#_) .top h1.ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+html:not(#_) .chips:not(.scroll)>.chip{max-width:100%;flex:0 1 auto;min-width:0}
+html:not(#_) .chip>span.ell,html:not(#_) .chip{white-space:normal;text-align:left}
+html:not(#_) .chip{padding-block:6px}
+html:not(#_) .srow .nm{white-space:normal;overflow-wrap:anywhere}
+html:not(#_) .ctxbar b.ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+html:not(#_) :is(.row .m,.todo .m,.note,.qhint){text-wrap:pretty}
+/* links inside a sentence are easier to tap */
+html:not(#_) :is(.note,.qhint,p) .link{padding-block:10px!important;margin-block:-10px!important}
+html:not(#_) .row .t:not(.ell){-webkit-line-clamp:3}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -1179,8 +1195,80 @@ function computeSplit(amount, mode, input, seed){
   if(mode==='exact'){ const o={}; for(const [k,v] of Object.entries(input?.exact||{})) if(v>0) o[k]=v; return o; }
   return splitEqual(amount, input?.ids||[], seed);
 }
+// ---- Names as people say them --------------------------------------------------------------------------------
+// A bank writes "NETFLIX.COM 866-579-7172 ON" or "JANE DOE -81005"; people say "Netflix" and "Jane Doe".
+// nice() is for showing only: what is stored, matched and searched stays the bank's own text.
+// (The same block is in Budget it's budget.js, Drive it's drive.js and Home it's home.js. Change one, copy it to the others.)
+const NICE_UP = new Set(['TD', 'RBC', 'BMO', 'CIBC', 'LCBO', 'IKEA', 'ATM', 'KFC', 'UPS', 'CAA', 'TTC', 'ETR', 'CRA', 'HST', 'GST', 'NSF', 'IGA', 'BBQ', 'TV', 'USA', 'US', 'UK', 'DQ', 'BC', 'GO', 'PC', 'CN', 'CP', 'BP', 'DHL', 'EQ', 'CPP', 'EI', 'GM', 'BMW', 'VW', 'YMCA', 'TFSA', 'RRSP', 'FHSA', 'RESP', 'GIC', 'USD', 'CAD', 'II', 'III', 'A&W', 'H&M', 'M&M', 'HSBC', 'ING', 'MTO', 'OLG', 'UHAUL', 'AMC', 'CAA', 'EV', 'ID']);
+const NICE_SMALL = new Set(['of', 'and', 'the', 'de', 'du', 'la', 'le', 'at', 'for', 'in', 'on', 'to', 'a', 'by']);
+const NICE_PROV = 'ON|QC|BC|AB|MB|SK|NS|NB|NL|PE|PEI|YT|NT|NU';
+const NICE_CITY = 'toronto|brampton|mississauga|etobicoke|scarborough|north york|vaughan|markham|oakville|burlington|hamilton|ottawa|belleville|kingston|london|windsor|kitchener|waterloo|guelph|oshawa|whitby|ajax|pickering|barrie|trenton|quinte west|caledon|milton|georgetown|richmond hill|newmarket|montreal|vancouver|calgary|edmonton|winnipeg|halifax|cambridge|peterborough|cobourg|napanee|woodbridge|concord|thornhill|bolton|orangeville|niagara falls|st catharines|picton|brighton|stirling|tweed|madoc|deseronto';
+const NICE_BRANDS = [[/\bUBER\s*\*?\s*EATS\b/i, 'Uber Eats'], [/\bUBER\b/i, 'Uber'], [/\bLYFT\b/i, 'Lyft'], [/\bPRIME VIDEO\b/i, 'Prime Video'], [/\bAMZN\b|\bAMAZON\b/i, 'Amazon'],
+  [/\bREAL (CDN|CANADIAN) SUPERSTORE\b|\bRCSS\b/i, 'Real Canadian Superstore'], [/\bNO ?FRILLS\b/i, 'No Frills'], [/\bCOSTCO GAS\b/i, 'Costco Gas'], [/\bCOSTCO\b/i, 'Costco'], [/\bWAL-?MART\b/i, 'Walmart'],
+  [/\bCDN TIRE\b|\bCANADIAN TIRE\b/i, 'Canadian Tire'], [/\bMAPLEBEAR\b|\bINSTACART\b/i, 'Instacart'], [/\bAIR CAN(ADA)?\b/i, 'Air Canada'], [/\bMCDONALD'?S?\b/i, 'McDonald’s'], [/\bDOORDASH\b/i, 'DoorDash'],
+  [/\bSKIP ?THE ?DISHES\b/i, 'SkipTheDishes'], [/\bDISNEY ?(PLUS|\+)/i, 'Disney+'], [/\bAPPLE\.COM\/BILL\b/i, 'Apple'], [/\bLCBO\b/i, 'LCBO'], [/\b407 ?ETR\b/i, '407 ETR'], [/\bYOUTUBE\b/i, 'YouTube'], [/\bPLAYSTATION\b/i, 'PlayStation'],
+  [/\bPETRO-?CANADA\b/i, 'Petro-Canada'], [/\bGOODLIFE\b/i, 'GoodLife Fitness'], [/\bSHOPPERS ?DRUG ?MART\b/i, 'Shoppers Drug Mart'], [/\bTIM HORTONS?\b/i, 'Tim Hortons']];
+const niceShouts = s => { const l = s.replace(/[^A-Za-z]/g, ''); return l.length >= 4 && l.replace(/[^A-Z]/g, '').length / l.length > 0.7; };
+const niceWord = (w, first) => {
+  const bare = w.replace(/[^A-Za-z&]/g, ''), up = bare.toUpperCase();
+  if (NICE_UP.has(up) || /^([A-Z]\.){2,}$/.test(w)) return w.toUpperCase();
+  if (!first && NICE_SMALL.has(w.toLowerCase())) return w.toLowerCase();
+  if (bare.length >= 2 && bare.length <= 4 && !/[AEIOUY]/i.test(bare)) return w.toUpperCase();   // CDN, QPS: letters, not a word
+  return w.toLowerCase().replace(/(^|[-/.&])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/^Mc([a-z])/, (m, a) => 'Mc' + a.toUpperCase()).replace(/'S$/, '’s');
+};
+const niceCase = s => s.split(' ').filter(Boolean).map((w, i) => niceWord(w, i === 0)).join(' ');
+const niceMemo = new Map();
+function nice(raw) {
+  const src = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+  if (!src) return '';
+  let hit = niceMemo.get(src); if (hit !== undefined) return hit;
+  const shouts = niceShouts(src);
+  // only the bank's own text is touched: a name someone typed ("Mika's birthday", "Payroll · Northwind Co.") is left alone
+  const rawish = shouts || /[#*]\s*\w|\d{3}[- .]\d{3,4}|_[A-Z]\b|\s-\s?\d{3,}$|\b\d{5,}\b|\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{6,}\b/i.test(src) || (src.match(/\b[A-Z]{4,}\b/g) || []).length >= 2;
+  const done = v => { if (niceMemo.size >= 20000) niceMemo.clear(); niceMemo.set(src, v); return v; };
+  if (!rawish) return done(src);
+  let s = src;
+  // the bank's own words for a movement of money
+  if (/\bE-?(TFR|TRANSFER)\b/i.test(s)) {
+    const out = /\b(SEND|SENT|TO)\b/i.test(s), back = /\b(RECEIVED?|RECVD|FROM|DEPOSIT|AUTODEPOSIT)\b/i.test(s);
+    const who = s.replace(/\b(INTERAC|E-?TFR|E-?TRANSFER|SEND|SENT|TO|RECEIVED?|RECVD|FROM|DEPOSIT|AUTODEPOSIT|FEE|TFR|CA)\b/gi, ' ').replace(/[*]+\w*/g, ' ').replace(/\b\w*\d\w*\b/g, ' ').replace(/[^A-Za-z' .&-]/g, ' ').replace(/(^|\s)[-.]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    return done('e-Transfer' + (who.length > 2 ? (out ? ' to ' : back ? ' from ' : ' · ') + niceCase(who) : out ? ' sent' : back ? ' received' : ''));
+  }
+  if (/^(TD |RBC |BMO |CIBC |SCOTIA )?(ATM|ABM) (W\/?D|WITHDRAWAL)\b/i.test(s)) return done('ATM withdrawal');
+  if (/^(TD |RBC |BMO |CIBC |SCOTIA )?(ATM|ABM) (DEP|DEPOSIT)\b/i.test(s)) return done('ATM deposit');
+  if (/PAYMENT\s*-?\s*THANK YOU|PAIEMENT\s*-?\s*MERCI/i.test(s)) return done('Card payment');
+  if (/^MONTHLY (ACCOUNT |PLAN )?FEE\b/i.test(s)) return done('Monthly account fee');
+  // "PRE-AUTHORIZED DEBIT ...", "... PREAUTHORIZED", "POS PURCHASE ...": how it was paid, not who was paid
+  const HOW = '(?:PRE-?AUTHORI[SZ]ED(?: DEBIT| PAYMENT| PMT)?|PAD|POS (?:PURCHASE|W\\/D)|POINT OF SALE PURCHASE|(?:CONTACTLESS )?INTERAC (?:RETAIL )?PURCHASE|IDP PURCHASE|VISA DEBIT (?:RETAIL )?PURCHASE|RECURRING (?:PAYMENT|PYMT)|BILL (?:PAYMENT|PYMT|PMT)|MISC(?:ELLANEOUS)? PAYMENT|ONLINE PURCHASE|DIRECT (?:DEPOSIT|DEBIT)|PAYROLL (?:DEPOSIT|DEP)|EFT (?:CREDIT|DEBIT)|PENDING)';
+  const cut = t => t.replace(new RegExp('^' + HOW + '\\s*[-:–]?\\s+', 'i'), '').replace(new RegExp('\\s+[-:–]?\\s*' + HOW + '$', 'i'), '');
+  for (let k = 0; k < 2; k++) { const t = cut(s); if (t && t !== s && /[A-Za-z]{2}/.test(t)) s = t; }
+  for (const [re, name] of NICE_BRANDS) if (re.test(s)) return done(name);
+  // "SQ *CORNER CAFE", "TST* KINKA": the card machine's maker comes first; "CRAVE*CRAVE.CA": the store comes first
+  s = s.replace(/^(SQ|SQU|TST|PAYPAL|PP|SP|IC|DD|CKO|FS|ZSK|BT|WPY|TWP|GOOGLE|APL|PAY|PY)\s*\*\s*/i, '');
+  if (/\w\s*\*\s*\S/.test(s)) s = s.split(/\s*\*\s*/)[0] || s;
+  s = s.replace(/[*x]{2,}\s*\d+/gi, ' ').replace(/\*+\w*/g, ' ')                               // ****0093
+    .replace(/\b(?:1[- ]?)?\d{3}[- .]\d{3}[- .]?\d{4}\b/g, ' ').replace(/\b8(?:00|33|44|55|66|77|88)\d{7}\b/g, ' ')   // phone numbers
+    .replace(/#\s*[A-Za-z]?\d+\b/g, ' ').replace(/\s-\s?\d{3,}\b/g, ' ').replace(/\s_[A-Z]\b/g, ' ')          // #1520, -81005, _F
+    .replace(/\bWWW\./i, '').replace(/\.(COM|CA|NET|ORG|IO|CO)(\/\S*)?(?=(?:ON|QC|BC|AB)?\b)/i, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const prov = new RegExp('\\s(?:' + NICE_PROV + ')$'), hadProv = prov.test(s);
+  s = s.replace(prov, '');
+  s = s.split(' ').filter((w, i) => i === 0 || !(/^\d{3,}$/.test(w) || (/\d/.test(w) && /[A-Za-z]/.test(w) && w.replace(/[^A-Za-z0-9]/g, '').length >= 5 && !/[a-z]/.test(w)))).join(' ');
+  if (hadProv || shouts) { const t = s.replace(new RegExp('\\s(?:' + NICE_CITY + ')$', 'i'), ''); if (t.split(' ').length >= 1 && t.length >= 3) s = t; }
+  s = s.replace(/^[\s\-–,.*/]+|[\s\-–,.*/]+$/g, '').replace(/\s+/g, ' ');
+  if (s.replace(/[^A-Za-z]/g, '').length < 2) s = src;
+  return done(niceShouts(s) ? niceCase(s) : s);
+}
+// A bank's account name: "TD UNLIMITED CHEQUING ACCOUNT" reads "TD Unlimited Chequing". A name you typed is kept.
+function niceAcct(raw) {
+  const src = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+  if (!src || !niceShouts(src)) return src.replace(/[*®™]+/g, '').replace(/\s+/g, ' ').trim() || src;
+  const s = src.replace(/[*®™]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\s+(ACCOUNT|ACCT|CARD)$/i, '');
+  return niceCase(s) || src;
+}
 function normEntry(d, id, priv){
   const e = {...d, _id:id, _priv:!!priv};
+  if(e.title) e.title = nice(e.title);   // a title that came from the bank reads in plain words; one you typed is left alone
   if(e.kind !== 'payment' && !e.splitMode){
     const ids = Object.keys(e.split||{}), n = ids.length, b = n ? Math.floor(e.amount/n) : 0;
     if(n && ids.every(i=>Math.abs((e.split[i]||0)-b)<=1) && sumOf(e.split)===e.amount){ e.splitMode='equal'; e.splitInput={ids}; }
@@ -1446,6 +1534,19 @@ async function writeAll(build, label){
     await wb.commit(label);
   }
 }
+// The " · " between details never ends a line or starts the next one: each detail becomes its own piece that wraps whole.
+function dotify(root){
+  for(const el of root.querySelectorAll('.row .m, .todo .m, .rec-row small')){
+    if(el.classList.contains('dots') || el.closest('.dots') || el.classList.contains('ell') || !el.textContent.includes(' · ')) continue;
+    const cs = getComputedStyle(el); if(cs.whiteSpace === 'nowrap' || !/^(left|start)$/.test(cs.textAlign)) continue;
+    const parts = [document.createElement('span')];
+    for(const n of [...el.childNodes]){
+      if(n.nodeType === 3) n.textContent.split(' · ').forEach((b, i) => { if(i) parts.push(document.createElement('span')); if(b.trim()) parts[parts.length-1].append(b); });
+      else parts[parts.length-1].append(n);
+    }
+    el.textContent = ''; el.classList.add('dots'); for(const x of parts) if(x.childNodes.length) el.append(x);
+  }
+}
 function openSheet(html, mount){
   if(S.sheetUnsub){ S.sheetUnsub(); S.sheetUnsub=null; } document.querySelectorAll('.toast').forEach(t=>t.classList.add('top'));
   if(!layer.firstElementChild || layer.firstElementChild.classList.contains('out')) navPush('push', {tab:S.tab, page:S.page, sheet:true});
@@ -1458,6 +1559,7 @@ function openSheet(html, mount){
   scrim.addEventListener('click', e => { if(e.target===scrim) closeSheet(); });
   scrim.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeSheet);
   mount && mount(scrim.querySelector('.sheet'));
+  dotify(scrim);
 }
 function closeSheet(fromBack){ if(S.sheetUnsub){ S.sheetUnsub(); S.sheetUnsub=null; }
   const sc = layer.firstElementChild; if(!sc) return;
@@ -1547,6 +1649,7 @@ function render(){
   else { S.page = null; html = ({home:viewHome, groups:viewGroups, friends:viewFriends, activity:viewActivity})[S.tab](); }
   app.innerHTML = ownerBanner() + (!canWrite ? `<div class="banner">You can look around, but you need Contributor or Editor access to add anything. ${LAPTOP?'Ask whoever runs Split it to give you access.':'Ask whoever shared this to change it in the Share menu.'}</div>` : '') + html;
   bind();
+  dotify(app);
   animateNums(app, false);
   playNav();
   dailyHello();
@@ -2442,11 +2545,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.8.0', lines:[
-  ['Your money record', 'Activity, Money record: every dollar that went out to friends and came back in, month by month, with where you two stood after each. Download a month as a spreadsheet.'],
-  ['This month on Home', 'The big card shows what went out to friends this month and what came back in. Tap it for the record.'],
-  ['Your record with each friend', 'A friend’s page starts with everything out to them, everything back in, what’s still owed and the last payment.'],
-  ['Settings in one place', 'Tap your initial: Look, Reminders, You, Split it, your apps, your data, in the same order as your other apps.'] ] };
+const NEWS = { v:'2.8.1', lines:[
+  ['Plain names', 'A charge sent over from Budget it reads the way you’d say it: “COSTCO WHOLESALE W1265 BRAMPTON ON” is Costco. A title you typed is left alone.'],
+  ['Nothing cut off', 'Long names wrap onto a second line instead of running off the edge, and the dots between details no longer hang at the end of a line.'],
+  ['Friends says more', 'Under each friend is the last thing between you, instead of “you owe” written twice.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2468,7 +2570,7 @@ function viewHome(){
     <p class="num" data-count="${t.net}" data-ck="home" data-fmt="big" data-zero="All square" style="${fitNum(t.net)}">${t.net===0?'All square':bigMoney(t.net)}</p>
     <p class="hline">${t.net>0?(t.net>EVEN_ENOUGH?'Go collect. That’s theirs to fix.':'Time to collect.'):t.net<0?'Settle up when you can.':streakLine()}</p>
     <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
-    ${(() => { const m = recSum(moneyRecord().filter(x => (x.e.date||'').startsWith(cur))); return m.out || m.in ? `<button class="hrec" id="homeRec" type="button"><span>${esc(monthLabel(cur,true))}</span> <b>${money(m.out)}</b> out to friends · <b>${money(m.in)}</b> back in ›</button>` : ''; })()}
+    ${(() => { const m = recSum(moneyRecord().filter(x => (x.e.date||'').startsWith(cur))); return m.out || m.in ? `<button class="hrec" id="homeRec" type="button"><span class="dots"><span>${esc(monthLabel(cur,true))} <b>${money(m.out)}</b> out to friends</span><span><b>${money(m.in)}</b> back in ›</span></span></button>` : ''; })()}
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
   h += newsCard();
   h += statementCard();
@@ -2721,8 +2823,9 @@ function viewFriends(){
   if(!ids.length) return h + `<div class="empty with-lulu">${guideOf(myUid)!==null?lulu('calm','mini'):''}<div><strong>No friends yet</strong>Add someone to split a dinner, a ride or anything one‑off. They don’t need the app.</div></div>`;
   const t = myTotals();
   h += `<div class="statgrid" style="margin-bottom:14px"><div class="stat"><div class="v neg">${money(t.owe)}</div><div class="k">You owe</div></div><div class="stat"><div class="v pos">${money(t.owed)}</div><div class="k">You’re owed</div></div></div>`;
+  const rec = moneyRecord(), lastWith = id => { const x = rec.find(r => r.id === id); if(!x) return ''; const e = x.e; return `Last: ${esc(e.kind==='payment' ? (e.note || 'Settle up') : (e.title || 'Expense'))}, ${esc(shortDay(e.date))}`; };
   h += `<div class="card">${ids.map(x=>`<button class="row" data-friend="${esc(x.id)}">${av(x.id)}<div class="body"><div class="t ell">${esc(nameOf(x.id))}</div>
-    <div class="m">${isContact(x.id)?'Not on the app, private to you':owesLine(x.v, esc(firstName(x.id)))}</div></div>
+    <div class="m">${isContact(x.id)?'Not on the app, private to you':(lastWith(x.id) || owesLine(x.v, esc(firstName(x.id))))}</div></div>
     <div class="r"><b class="${amtClass(x.v)}">${x.v?money(Math.abs(x.v)):'Settled'}</b>${x.v?`<small class="${amtClass(x.v)}">${x.v>0?'owes you':'you owe'}</small>`:''}</div><span class="chev">›</span></button>`).join('')}</div>`;
   return h;
 }
@@ -4976,7 +5079,7 @@ async function boot(timer){
     let gotF = false, gotE = false;
     privDoc().collection('friends').onSnapshot(s => { S.privFriends = s.docs.map(d=>({...d.data(), id:d.id})); gotF = true; S.got.priv = gotF && gotE; done(); }, () => { gotF = true; S.got.priv = gotF && gotE; done(); });
     // "To split": charges sent over from Budget it (or an assistant), waiting to be shared with someone
-    privDoc().collection('inbox').onSnapshot(s => { S.toSplit = s.docs.map(d=>({...d.data(), id:d.id})).filter(x=>x.state==='waiting').sort((a,b)=>(b.date||'').localeCompare(a.date||'')); schedule(); }, () => {});
+    privDoc().collection('inbox').onSnapshot(s => { S.toSplit = s.docs.map(d=>({...d.data(), id:d.id})).map(x=>({...x, title:nice(x.title)})).filter(x=>x.state==='waiting').sort((a,b)=>(b.date||'').localeCompare(a.date||'')); schedule(); }, () => {});
     privDoc().collection('favs').onSnapshot(s => { S.favs = s.docs.map(d=>({...d.data(), id:d.id})).sort((a,b)=>(b.at||0)-(a.at||0)); schedule(); }, () => {});
     privDoc().collection('entries').onSnapshot(s => { S.privEntries = s.docs.map(d => normEntry(d.data(), d.id, true)); gotE = true; S.got.priv = gotF && gotE; done(); }, () => { gotE = true; S.got.priv = gotF && gotE; done(); });
   } else S.got.priv = true;
