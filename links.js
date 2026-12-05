@@ -1,7 +1,8 @@
-// links.js: Split it, Budget it and Home it know where the other two are, so each one can open the others.
-// The same file is in all three apps. Set the addresses in the app's .env file (no slash at the end):
+// links.js: Split it, Budget it, Home it and Drive it know where the others are, so each one can open the others.
+// The same file is in all four apps. Set the addresses in the app's .env file (no slash at the end):
 //
 //   SPLIT_IT_URL=http://localhost:8080    BUDGET_IT_URL=http://localhost:8090    HOME_IT_URL=http://localhost:8100
+//   DRIVE_IT_URL=http://localhost:8110
 //
 // Use the address people open (https://... when you have one). An app that isn't set isn't shown.
 //
@@ -14,7 +15,8 @@ const crypto = require('crypto');
 const FAMILY = [
   { id: 'split', name: 'Split it', env: 'SPLIT_IT_URL', what: 'Shared bills' },
   { id: 'budget', name: 'Budget it', env: 'BUDGET_IT_URL', what: 'Your money' },
-  { id: 'home', name: 'Home it', env: 'HOME_IT_URL', what: 'Your day' }
+  { id: 'home', name: 'Home it', env: 'HOME_IT_URL', what: 'Your day' },
+  { id: 'drive', name: 'Drive it', env: 'DRIVE_IT_URL', what: 'Your car and deliveries' }
 ];
 const TICKET_MS = 60e3;
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
