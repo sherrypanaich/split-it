@@ -1,5 +1,16 @@
 # What's new in Split it
 
+## v2.7.0 · Draft
+
+**Budget it and Home it understand Split it better.** Nothing changes on Split it's own screens.
+
+### Improved
+- **Budget it can count only your share.** Your assistant's list of recent expenses and payments also goes out as numbers: each expense with who paid and your share, each payment with who paid whom, and for a payment you made, what it covered (your share of what that person paid for, by category). Budget it uses this to count only your share of a bill or a grocery run you paid for, to treat a housemate paying you back as paid back and not as income, and to file what you send a housemate under what it was for.
+- **Recent expenses since a date.** Assistants can ask for everything since a day, not only the last few.
+- **A guide for bills that change.** For a bill whose amount changes each time, like hydro, the bill list also says what it was last time and what your share was, so Budget it can plan for about the same.
+- **Drive it in Your apps.** When Drive it is set up next to Split it (DRIVE_IT_URL), Your apps can open it too, like Home it already does.
+- **Shared files stay the same.** The files Split it shares with Budget it and Home it are listed in shared-files.json, and a test fails when one changes here without the others. `node tools/shared-files.js check` compares them with the apps next to it.
+
 ## v2.6.1 · December 5, 2026
 
 **Feels like an app on your phone.** Screens stay put when you drag them.
