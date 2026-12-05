@@ -127,7 +127,7 @@ test('a sign-in code still lets its owner in after many wrong passwords aimed at
   const sess = await signIn('Ana', 'ana-password', via('198.51.100.1'));
   const c = sess.cookie;
   const start = await call('POST', '/api/account/code/start', { headers: { Cookie: c } });
-  const on = await call('POST', '/api/account/code/confirm', { headers: { Cookie: c }, body: { code: appCode(start.data.secret) } });
+  const on = await call('POST', '/api/account/code/confirm', { headers: { Cookie: c }, body: { code: appCode(start.data.secret), current: 'ana-password' } });
   assert.strictEqual(on.status, 200);
   for (let i = 0; i < 11; i++) assert.strictEqual((await signIn('Ana', 'wrong-' + i, via(`198.51.100.${10 + i}`))).status, 401);
   const step1 = await signIn('Ana', 'ana-password', via('198.51.100.40'));

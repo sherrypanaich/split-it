@@ -25,7 +25,7 @@ const push = require('./push');
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.6.1';
+const VERSION = '2.6.2';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -87,6 +87,7 @@ const workFile = kind => path.join(WORK_DIR, `${kind}-${process.pid}-${crypto.ra
 // copy (users.json.bak, or the latest backup of db.json), and refuse to start if there is none,
 // so a bad file can't quietly be replaced by an empty house. When that happens the owner is told
 // (which copy, and when it was taken) until they dismiss it: see ownerAlerts().
+const SIDE = require('./sidefile');   // the smaller data files: safe reads, daily .bak copies
 const RECOVERED_FILE = path.join(DATA_DIR, 'recovered.json');
 let recovered = []; try { recovered = JSON.parse(fs.readFileSync(RECOVERED_FILE, 'utf8')); if (!Array.isArray(recovered)) recovered = []; } catch {}
 function load(file, empty, fallbacks = [], looksRight = () => true) {
@@ -405,19 +406,20 @@ const FORWARD_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-real-ip', 'fo
 // Straight from this computer, not passed on by a proxy or tunnel running on it.
 const isLocalReq = req => { const b = ipBytes(req.socket.remoteAddress); return !!b && LOOPBACK.some(r => inRange(b, r)) && !FORWARD_HEADERS.some(k => req.headers[k] !== undefined); };
 
-// Slow down password guessing: 5 misses per address, then a 15 minute wait.
-const misses = new Map();
-const recent = k => { const m = misses.get(k); return m && Date.now() - m.at < 15 * 60e3 ? m.n : 0; };
-const bump = k => { misses.set(k, { n: recent(k) + 1, at: Date.now() }); if (misses.size > 5000) for (const [key, m] of misses) if (Date.now() - m.at > 15 * 60e3) misses.delete(key); };
-const noteMiss = (req, uid) => { bump(clientIp(req)); if (uid) bump('acct:' + uid); };
-// Only the address is ever locked out. Misses aimed at one account (from anywhere) slow that account down instead,
-// so guessing from many addresses stays slow but nobody can keep a housemate out by typing their name.
-const tooManyTries = req => recent(clientIp(req)) >= 5 ? 'Too many tries. Wait 15 minutes.' : null;
-const slowFor = uid => { const n = uid ? recent('acct:' + uid) : 0; return n < 10 ? 0 : Math.min(10e3, 1000 * 2 ** (n - 10)); };
-const slowDown = uid => { const ms = slowFor(uid); return ms ? new Promise(r => setTimeout(r, ms)) : null; };
+// Wrong sign-in tries (tries.js, the same in all three apps): 5 per address, then a 15 minute wait; misses aimed at one
+// account slow it down, one try at a time, and never lock it; a finished sign-in clears only its own misses.
+const TRIES = require('./tries')();
+const misses = TRIES.misses;
+const noteMiss = (req, uid) => TRIES.noteMiss(clientIp(req), uid);
+const tooManyTries = req => TRIES.tooManyTries(clientIp(req));
+const slowDown = uid => TRIES.slowDown(uid);
+const signedIn = (req, uid) => TRIES.signedIn(clientIp(req), uid);
 async function checkLogin(req, name, password) {   // returns the uid, or null (and counts the miss)
   const found = findUser(name || '');
-  if (found && !tooManyTries(req)) { await slowDown(found[0]); if (checkPw(String(password || ''), found[1])) { misses.delete(clientIp(req)); return found[0]; } }
+  if (found && !tooManyTries(req)) {
+    if (await slowDown(found[0]) === false) return null;   // too many tries already waiting for this account
+    if (checkPw(String(password || ''), found[1])) return found[0];
+  }
   noteMiss(req, found && found[0]);
   return null;
 }
@@ -446,13 +448,30 @@ const validPath = p => /^[A-Za-z0-9_\-.~:@+]+(\/[A-Za-z0-9_\-.~:@+]+)*$/.test(p)
 // Who sees what. Your private data is yours alone. Groups, and everything in them (expenses,
 // bills, chores, comments), are seen only by the people in that group. An expense outside a group
 // is seen only by the people in it. Profiles (names, colours) are seen by everyone signed in.
+// memberOf: anyone with a member record, moved out or not. activeMemberOf: still in it (or runs it).
+// Someone moved out of a group still sees the group, who is in it, and the entries they are part of (so they can
+// settle up), and may record or confirm a payment they are in. Everything else in it is for the people still in it.
 const memberOf = (uid, gid) => !!gid && (db.docs[`groups/${gid}/members/${uid}`] != null || db.docs['groups/' + gid]?.createdBy === uid);
+const activeMemberOf = (uid, gid) => { if (!gid) return false; const m = db.docs[`groups/${gid}/members/${uid}`];
+  return (m != null && m.active !== false) || db.docs['groups/' + gid]?.createdBy === uid; };
+const partOf = (uid, e) => !!e && (e.addedBy === uid || e.paidBy === uid || e.from === uid || e.to === uid
+  || (e.people || []).includes(uid) || Object.prototype.hasOwnProperty.call(e.split || {}, uid));
 function inEntry(uid, e) {
   if (!e) return false;
-  if (e.groupId) return memberOf(uid, e.groupId);
-  return e.addedBy === uid || e.paidBy === uid || e.from === uid || e.to === uid
-    || (e.people || []).includes(uid) || Object.prototype.hasOwnProperty.call(e.split || {}, uid);
+  if (e.groupId) return activeMemberOf(uid, e.groupId) || (memberOf(uid, e.groupId) && partOf(uid, e));
+  return partOf(uid, e);
 }
+// The group a document belongs to, if any (doc: as it is or will be)
+function groupOfDoc(p, doc) {
+  const s = segs(p);
+  if (s[0] === 'groups') return s[1];
+  if (s[0] === 'expenses') return (s.length > 2 ? db.docs['expenses/' + s[1]] : doc)?.groupId || null;
+  if (s[0] === 'recurring' || s[0] === 'chores') return doc?.groupId || null;
+  return null;
+}
+// What someone moved out of a group may still write there: a payment they are in (recording one, or confirming one paid to them)
+const leaverMay = (uid, p, doc) => { const s = segs(p);
+  return s[0] === 'expenses' && s.length === 2 && doc?.kind === 'payment' && (doc.from === uid || doc.to === uid); };
 // Only the collections the app uses exist. Anything else is neither readable nor writable, so the data
 // folder can't be used as a dumping ground that everyone signed in can read.
 function knownPath(p) {
@@ -483,7 +502,7 @@ function canRead(uid, p, doc) {
   }
   if (s[0] === 'recurring' || s[0] === 'chores') {
     const d = doc === undefined ? db.docs[p] : doc;
-    return d == null || !d.groupId || memberOf(uid, d.groupId);
+    return d == null || !d.groupId || activeMemberOf(uid, d.groupId);
   }
   return true;
 }
@@ -492,6 +511,11 @@ function canWrite(uid, p, after) {
   const s = segs(p);
   if (!canRead(uid, p)) return false;
   if (after !== undefined && !canRead(uid, p, after)) return false;
+  // a group's things are changed only by the people still in it (a group that doesn't exist yet is being made)
+  for (const d of [db.docs[p], after]) {
+    const gid = d === undefined ? null : groupOfDoc(p, d);
+    if (gid && db.docs['groups/' + gid] && !activeMemberOf(uid, gid) && !leaverMay(uid, p, d)) return false;
+  }
   if (s[0] === 'people' && s.length === 2) return s[1] === uid;   // only your own profile
   if (s[0] === 'house' || s[0] === 'members') return isOwner(uid);   // only the owner upgrades the old house
   return true;
@@ -508,14 +532,16 @@ function entryProblem(uid, p, before, after, alsoNew = new Set()) {   // -> what
   if (s[0] !== 'expenses' || s.length !== 2 || after == null) return null;
   const fresh = before == null, pay = after.kind === 'payment';
   if (after.kind !== 'expense' && !pay) return fresh || before.kind !== after.kind ? 'An entry is either an expense or a payment.' : null;
-  const changed = fresh || before.kind !== after.kind || before.amount !== after.amount || (pay
+  // moving an entry to another group (or out of one) checks it again, strictly: everyone on it must be in the new place
+  const moved = !fresh && (before.groupId || null) !== (after.groupId || null);
+  const changed = fresh || moved || before.kind !== after.kind || before.amount !== after.amount || (pay
     ? before.from !== after.from || before.to !== after.to || (before.confirmed === false) !== (after.confirmed === false)
     : before.paidBy !== after.paidBy || !sameJson(before.split, after.split));
   if (!changed) return null;
   const gid = after.groupId || null;
   const known = id => typeof id === 'string' && !!id && (gid ? db.docs[`groups/${gid}/members/${id}`] != null || alsoNew.has(`groups/${gid}/members/${id}`) : !!userOf(id));
   const was = new Set(fresh ? [] : [before.paidBy, before.from, before.to, ...Object.keys(before.split || {})]);
-  const who = id => known(id) || was.has(id);   // someone already on the entry may stay, even if they have since left
+  const who = id => known(id) || (!moved && was.has(id));   // someone already on the entry may stay, even if they have since left
   if (!Number.isSafeInteger(after.amount) || Math.abs(after.amount) > 1e11) return 'The amount has to be a whole number of cents.';
   if (fresh && after.addedBy != null && after.addedBy !== uid) return 'An entry is logged under the person who adds it.';
   if (pay) {
@@ -616,6 +642,21 @@ function stampEntry(uid, path, before, after) {
   return { ...rest, v: line ? line.v : before?.v || 0, ...(log ? { changes: log } : {}) };
 }
 
+// Names on a document are never taken from the phone: a new one is added by whoever saves it, an older one keeps
+// who added it, and "edited by" and "last done by" name the person saving.
+function authorsFixed(uid, p, before, after) {
+  const s = segs(p), out = { ...after };
+  const comment = s[0] === 'expenses' && s[2] === 'comments';
+  if (before == null) { if ('addedBy' in out) out.addedBy = uid; if (comment) out.by = uid; }
+  else {
+    if ('addedBy' in before || 'addedBy' in out) { if (before.addedBy === undefined) delete out.addedBy; else out.addedBy = before.addedBy; }
+    if (comment) out.by = before.by;
+  }
+  if ('editedBy' in out && out.editedBy !== (before?.editedBy ?? undefined)) out.editedBy = uid;
+  if (s[0] === 'chores' && 'lastBy' in out && out.lastBy !== (before?.lastBy ?? undefined)) out.lastBy = uid;
+  return out;
+}
+
 // ---------- every change from a phone comes through here ----------
 // All or nothing: each change is checked (who may, the money, the group rules, versions, size) before any is saved.
 // An expense or payment is never deleted outright: a delete moves it to the bin (Recently deleted), where anyone
@@ -641,10 +682,11 @@ function writeOps(uid, ops) {   // -> { status, body }
     else if (o.op === 'update') after = { ...before, ...data };
     else if (entry) { if (!canWrite(uid, o.path)) return no(403, 'not allowed'); if (before == null || before.deletedAt) continue; after = { ...before, deletedAt: now, deletedBy: uid }; }
     if (!canWrite(uid, o.path, after)) return no(403, 'not allowed');
-    const wrong = entryProblem(uid, o.path, stored, after, alsoNew);
+    const wrong = entryProblem(uid, o.path, stored, after, alsoNew) || billProblem(o.path, stored, after);
     if (wrong) return no(422, wrong);
     const rule = groupProblem(uid, o.path, before, after);
     if (rule) return no(403, rule);
+    if (after != null) after = authorsFixed(uid, o.path, before, after);   // who added, edited or did it is the signed-in person
     if (entry && baseV != null && before && staleFor(uid, before, baseV)) return no(409, STALE, { code: 'stale' });
     if (entry && after) {
       if (!before?.deletedAt && after.deletedAt) after.deletedBy = uid;   // the bin always names who really removed it
@@ -742,7 +784,19 @@ function backup(atStart) {
     trim(/^db-\d{4}-\d\d-\d\d\.json$/, KEEP_BACKUPS);
     trim(/^db-weekly-\d{4}-\d\d-\d\d\.json$/, KEEP_WEEKLY);
     trim(/^db-\d{4}-\d\d-\d\d-\d{4}\.json$/, KEEP_RECENT);
-    for (const f of [USERS_FILE, PUSH_FILE]) try { JSON.parse(fs.readFileSync(f, 'utf8')); fs.copyFileSync(f, f + '.bak'); } catch {}
+    trim(/^extra-\d{4}-\d\d-\d\d\.zip$/, KEEP_BACKUPS);
+    trim(/^before-restore-/, 5 * 5);   // the copies a restore keeps of what was there (five restores' worth)
+    // users.json.bak is never refreshed from a file that has lost everyone (it is what a damaged users.json comes back from)
+    SIDE.refreshBak(USERS_FILE, u => isPlainObject(u?.users) && Object.keys(u.users).length > 0);
+    SIDE.refreshBak(PUSH_FILE);
+    for (const f of ['oauth.json', 'paylinks.json', 'claims.json']) SIDE.refreshBak(path.join(DATA_DIR, f));
+    // once a day, a dated copy of everything besides the records: accounts (without sign-ins), assistants, pay links, claims
+    const extra = path.join(BACKUP_DIR, `extra-${day}.zip`);
+    if (!fs.existsSync(extra)) {
+      const tmp = extra + '.part', sink = fileSink(tmp, '', null), z = zipStream(sink);
+      try { for (const f of BACKUP_FILES) if (f !== 'db.json') { const b = backupBytes(f); if (b) z.add(f, b); } z.end(); fs.renameSync(tmp, extra); fs.chmodSync(extra, 0o600); }
+      catch (e) { sink.abort(); throw e; }
+    }
     pruneSessions();
     prunePhotos();
     backupState.error = null; backupState.at = Date.now();
@@ -806,6 +860,7 @@ function ownerAlerts() {
   if (sp) out.push({ kind: 'disk', text: `Changes can’t be saved right now. ${sp}` });
   else if (d && d.used >= 0.9) out.push({ kind: 'disk', text: `The laptop’s disk is ${Math.round(d.used * 100)}% full (${(d.free / 1e9).toFixed(1)} GB left). When it’s full, Split it can’t save anything new. Free some space soon.` });
   for (const r of recovered) out.push({ kind: 'recovered', dismiss: true, text: `${r.file} was damaged when Split it started on ${whenText(r.at)}, so it was put back from the copy ${r.from}, taken ${whenText(r.copyAt)}. Anything added after that copy is missing: check recent expenses and add them again. The damaged file was kept as ${r.kept}.` });
+  for (const r of SIDE.damaged) out.push({ kind: 'recovered', text: `${r.file} was damaged when Split it started on ${whenText(r.at)}. ${r.from ? `It was put back from ${r.from}, the copy made at the last daily backup.` : 'There was no copy to put it back from, so it started empty.'} The damaged file was kept as ${r.kept}.` });
   if (backupState.error) out.push({ kind: 'backup', text: backupState.error });
   return out;
 }
@@ -818,6 +873,12 @@ function prunePhotos() {
     db.docs[k] = { ...e, photo: null }; n++;
   }
   if (n) saveDb();
+  // A photo uploaded but never saved with an expense (the form was closed) goes after 2 days
+  const used = new Set(); for (const d of Object.values(db.docs)) if (d && typeof d.photo === 'string') used.add(d.photo);
+  try { for (const f of fs.readdirSync(PHOTO_DIR)) {
+    const m = /^([a-f0-9]{24})\.jpg$/.exec(f); if (!m || used.has(m[1])) continue;
+    const fp = path.join(PHOTO_DIR, f); if (Date.now() - fs.statSync(fp).mtimeMs > 2 * 864e5) fs.unlinkSync(fp);
+  } } catch (e) { console.error('Photos:', e.message); }
 }
 
 // ---------- zip files (store only, no compression library needed) ----------
@@ -905,7 +966,7 @@ function fileSink(file, pass, k) {
 // What a backup holds. Left out on purpose: sign-ins (sessions) and open invite links, which could be used to get in,
 // one-time assistant sign-in codes, and phone notification subscriptions and their sending key (phones turn
 // notifications on again after a move). A restore keeps the ones this laptop has now.
-const BACKUP_FILES = ['db.json', 'users.json', 'oauth.json', 'claims.json'];
+const BACKUP_FILES = ['db.json', 'users.json', 'oauth.json', 'claims.json', 'paylinks.json', 'paylink.key'];
 function backupBytes(name) {
   const fp = path.join(DATA_DIR, name); if (!fs.existsSync(fp)) return null;
   const buf = fs.readFileSync(fp);
@@ -997,6 +1058,7 @@ function restoreFile(file, pass = '', { photosDir = null } = {}) {
       const u = zip.read('users.json'); if (u) got.users = parse('users.json', u);
       const o = zip.read('oauth.json'); if (o) { parse('oauth.json', o); got.oauth = o; }
       const cl = zip.read('claims.json'); if (cl) { parse('claims.json', cl); got.claims = cl; }
+      const pl = zip.read('paylinks.json'), plk = zip.read('paylink.key'); if (pl && plk && plk.length >= 32) { parse('paylinks.json', pl); got.paylinks = pl; got.paylinkKey = plk; }
       const pk = zip.read('push-keys.json'); if (pk) try { const k = JSON.parse(pk.toString('utf8')); if (k.publicKey && k.privateJwk) got.pushKeys = pk; } catch {}
       const pj = zip.read('push.json'); if (pj) try { const x = JSON.parse(pj.toString('utf8')); if (isPlainObject(x)) got.push = x; } catch {}
     }
@@ -1028,6 +1090,9 @@ function restoreFile(file, pass = '', { photosDir = null } = {}) {
       fs.writeFileSync(fp, o, { mode: 0o600 });
     }
     if (got.claims) { fs.writeFileSync(path.join(DATA_DIR, 'claims.json'), got.claims, { mode: 0o600 }); claims.reload(); }
+    // pay links come back on a laptop that has none (a move to a new one), with the key that makes their addresses work
+    if (got.paylinks) { const fp = path.join(DATA_DIR, 'paylinks.json'); let cur = null; try { cur = JSON.parse(fs.readFileSync(fp, 'utf8')); } catch {}
+      if (!cur || !Object.keys(cur.links || {}).length) { fs.writeFileSync(fp, got.paylinks, { mode: 0o600 }); fs.writeFileSync(path.join(DATA_DIR, 'paylink.key'), got.paylinkKey, { mode: 0o600 }); paylinks.reload(); } }
     let photos = 0;
     if (zip) for (const name of zip.names) if (/^photos\/[a-f0-9]{24}\.jpg$/.test(name)) { fs.writeFileSync(path.join(PHOTO_DIR, name.slice(7)), zip.read(name), { mode: 0o600 }); photos++; }
     if (photosDir && fs.existsSync(photosDir)) {
@@ -1148,6 +1213,15 @@ async function tellPeople(uid, ops, before) {
       const what = d.kind === 'payment' ? `the ${cad(d.amount)} payment from ${nameFor(d.from)} to ${nameFor(d.to)}` : `${d.title || 'an expense'} (${cad(d.amount)})`;
       await notify(told, { title: `${nameFor(uid)} removed ${d.kind === 'payment' ? 'a payment' : d.title || 'an expense'}`,
         body: `${what[0].toUpperCase() + what.slice(1)}${where}. It no longer counts. Find it in Recently deleted to put it back.`, tag: 'del-' + s[1] });
+      continue;
+    }
+    // put back from the bin: the same people hear it counts again, so a removed debt can't quietly return either
+    if (s.length === 2 && prev && prev.deletedAt && !d.deletedAt) {
+      const g = d.groupId ? db.docs['groups/' + d.groupId] : null, where = g?.name ? ` in ${g.name}` : '';
+      const told = [...new Set([...(d.people || []), d.paidBy, d.from, d.to, d.addedBy])].filter(x => x && x !== uid && userOf(x));
+      const what = d.kind === 'payment' ? `the ${cad(d.amount)} payment from ${nameFor(d.from)} to ${nameFor(d.to)}` : `${d.title || 'an expense'} (${cad(d.amount)})`;
+      await notify(told, { title: `${nameFor(uid)} put back ${d.kind === 'payment' ? 'a payment' : d.title || 'an expense'}`,
+        body: `${what[0].toUpperCase() + what.slice(1)}${where}. It counts again.`, tag: 'del-' + s[1] });
       continue;
     }
     if (fresh && s.length === 2 && d.kind === 'payment' && d.confirmed === false && d.to && d.to !== uid) {
@@ -1272,19 +1346,50 @@ function postDueBills() {
       const base = { kind: 'expense', groupId: r.groupId, title: r.title, paidBy: r.paidBy, category: r.category, date,
         splitMode: mode, splitInput: input, createdAt: Date.now(), recurringId: rid };
       if (db.docs[p] == null) {
-        if (r.variable) db.docs[p] = { ...base, amount: 0, split: {}, people: [r.paidBy], status: 'needs_amount' };
+        let doc;
+        if (r.variable) doc = { ...base, amount: 0, split: {}, people: [r.paidBy], status: 'needs_amount' };
         else {
           const split = computeSplit(r.amount, mode, input, rid + key);
           if (!Object.keys(split).length) break;
-          db.docs[p] = { ...base, amount: r.amount, split, people: [...new Set([r.paidBy, ...Object.keys(split)])] };
+          doc = { ...base, amount: r.amount, split, people: [...new Set([r.paidBy, ...Object.keys(split)])] };
         }
+        // the same money rules as a save from a phone: shares add up, everyone is in the group
+        const by = r.addedBy || r.createdBy || r.paidBy, wrong = entryProblem(by, p, null, doc);
+        if (wrong) { pauseBadBill(k, r, wrong); changed.push(k); break; }
+        db.docs[p] = stampEntry(by, p, null, doc);   // a version and an "added" line, like any other entry
         changed.push(p);
       }
       last = key; key = billNextKey(r, key); n++;
     }
-    if (last) { db.docs[k] = { ...r, lastPosted: last }; changed.push(k); }
+    if (last) { db.docs[k] = { ...db.docs[k], lastPosted: last }; changed.push(k); }
   }
-  if (changed.length) { saveDb(); broadcast(changed); }
+  if (changed.length) { saveDb(); broadcast([...new Set(changed)]); }
+}
+// A bill whose next expense would break the money rules waits, with the reason, and the group is told
+function pauseBadBill(k, r, why) {
+  db.docs[k] = { ...r, paused: true, pausedWhy: why };
+  const g = db.docs['groups/' + r.groupId];
+  notify(activeMembers(r.groupId), { title: `${r.title || 'A bill'} is paused`, body: `${why} Open Split it and fix the bill, then turn it back on.`, tag: 'bill-' + k })
+    .catch(e => console.error(e));
+  console.log(`bill ${k} in ${g?.name || r.groupId} paused: ${why}`);
+}
+// A repeating bill is checked when it is saved too: the payer and everyone sharing it are in the group,
+// a fixed amount is whole cents, and its shares add up. -> what's wrong, or null
+function billProblem(p, before, after) {
+  const s = segs(p);
+  if (s[0] !== 'recurring' || s.length !== 2 || after == null || after.paused || !after.groupId) return null;
+  const money = !before || before.amount !== after.amount || before.paidBy !== after.paidBy || before.groupId !== after.groupId
+    || !sameJson(before.splitInput, after.splitInput) || before.splitMode !== after.splitMode || before.variable !== after.variable;
+  if (!money) return null;
+  const inGroup = id => typeof id === 'string' && db.docs[`groups/${after.groupId}/members/${id}`] != null;
+  if (!inGroup(after.paidBy)) return 'The person who pays a bill has to be in the group.';
+  if (after.variable) return null;
+  if (!Number.isSafeInteger(after.amount) || after.amount <= 0 || after.amount > 1e11) return 'A bill’s amount has to be a whole number of cents.';
+  const [mode, input] = billMode(after), split = computeSplit(after.amount, mode, input, 'check');
+  if (!Object.keys(split).length) return 'A bill needs a share for at least one person.';
+  if (Object.keys(split).some(id => !inGroup(id))) return 'Everyone sharing a bill has to be in the group.';
+  if (Object.values(split).reduce((t, c) => t + c, 0) !== after.amount) return 'The bill’s shares don’t add up to the total.';
+  return null;
 }
 // ---------- someone leaves a group: their bills wait until the group says who takes over ----------
 // The move-out helper takes people out of bills before they leave. When that didn't happen (an older phone,
@@ -1362,8 +1467,14 @@ async function billReminders() {
     }
   }
   await choreReminders(today);
-  if (now.getDate() === 1) await monthlySummaries(now);
-  if (now.getDate() === 1 || now.getDate() === 15) await owedReminders();
+  // The month statement (on the 1st) and the "who owes" nudge (1st and 15th) are remembered once sent, so a laptop
+  // that was off that day sends them on its next morning instead of skipping them.
+  const month = today.slice(0, 7), half = month + (now.getDate() >= 15 ? '-b' : '-a');
+  if (pushes.summaryMonth === undefined && now.getDate() !== 1) pushes.summaryMonth = month;   // first run of this version: nothing owed
+  if (pushes.owedHalf === undefined && now.getDate() !== 1 && now.getDate() !== 15) pushes.owedHalf = half;
+  if (pushes.summaryMonth !== month) { pushes.summaryMonth = month; savePushes(); await monthlySummaries(now); }
+  if (pushes.owedHalf !== half) { pushes.owedHalf = half; savePushes(); await owedReminders(); }
+  savePushes();
 }
 
 // Chores due today: tell whoever's turn it is.
@@ -1702,12 +1813,12 @@ async function handle(req, res) {
     const { name, password } = await readBody(req);
     const found = findUser(name || '');
     const wait = tooManyTries(req); if (wait) return send(res, 429, { error: wait });
-    if (found) await slowDown(found[0]);
+    if (found && await slowDown(found[0]) === false) return send(res, 429, { error: 'Too many tries for this account right now. Wait a minute and try again.' });
     if (!found || !checkPw(String(password || ''), found[1])) {
       noteMiss(req, found && found[0]);
       return send(res, 401, { error: 'That name and password don’t match.' });
     }
-    misses.delete(clientIp(req));
+    // the misses from here are cleared only once the sign-in is finished (after the code, when one is on)
     // a sign-in code is on for this person: the password was step one, the code is step two (accounts.js)
     if (accounts.needsCode(found[0])) return send(res, 200, { need: 'code', ticket: accounts.codeTicket(found[0]) });
     accounts.startSession(req, res, found[0]);
@@ -1728,7 +1839,9 @@ async function handle(req, res) {
   const me = userOf(uid);
   if (!me.lastSeen || Date.now() - me.lastSeen > 3600e3) { me.lastSeen = Date.now(); try { saveUsers(); } catch {} }   // a full disk mustn't stop reading
   // A sign-in handed over by another app can use Split it, but not run it, delete the account or hand out keys (accounts.js)
-  if ((p.startsWith('/api/admin/') || p === '/api/me/delete' || (p.startsWith('/api/assistants/') && req.method !== 'GET') || (p === '/api/paylink' && req.method !== 'GET')) && accounts.handedOver(req))
+  // (nor take a copy of everything, add a calendar feed or a phone for notifications: those last beyond its one day)
+  if ((p.startsWith('/api/admin/') || p === '/api/me/delete' || p === '/api/me/export' || (p.startsWith('/api/assistants/') && req.method !== 'GET')
+    || ((p === '/api/paylink' || p === '/api/calendar' || p === '/api/push/subscribe') && req.method !== 'GET')) && accounts.handedOver(req))
     return send(res, 403, { error: accounts.handedMsg, need: 'signin' });
 
   if (p === '/' || p === '/index.html') return file(res, 'index.html', null, 'private, no-cache');
@@ -1965,6 +2078,10 @@ async function handle(req, res) {
   // One change, or several that belong together (a move-out, "confirm all"): either all of them are saved or none.
   if ((p === '/api/write' || p === '/api/batch') && req.method === 'POST') {
     const { ops } = await readBody(req);
+    // the e-Transfer address on your profile is where people send you money: a handed-over sign-in can't change it
+    if (Array.isArray(ops) && accounts.handedOver(req) && ops.some(o => o && segs(o.path)[0] === 'people' && (o.op === 'delete' || (o.op === 'set' && String(o.data?.etransfer || '') !== String(db.docs[o.path]?.etransfer || ''))
+      || (o.op === 'update' && o.data && 'etransfer' in o.data && String(o.data.etransfer || '') !== String(db.docs[o.path]?.etransfer || '')))))
+      return send(res, 403, { error: accounts.handedMsg, need: 'signin' });
     const r = writeOps(uid, ops);
     return send(res, r.status, r.body);
   }
@@ -1982,18 +2099,18 @@ async function handle(req, res) {
 const inboxFor = uids => { for (const [res, who] of listeners) if (uids.includes(who)) res.write('event: inbox\ndata: {}\n\n'); };
 const accounts = require('./accounts')({ appName: 'Split it', envFile: 'split-it.env', cookieName: 'hs', tagline: 'by Budget it',
   users: () => users, saveUsers, endSessions, docs: () => db.docs, saveDb, broadcast, hashPw, findUser,
-  setCookie, cookies, clientIp, misses, noteMiss, tooManyTries, slowDown, nameFor, readBody, send, file, secure, SESSION_DAYS,
+  setCookie, cookies, clientIp, misses, noteMiss, tooManyTries, slowDown, signedIn, codeMiss: TRIES.codeMiss, codesBlocked: TRIES.codesBlocked, nameFor, readBody, send, file, secure, SESSION_DAYS,
   notify: (uids, msg) => { inboxFor(uids); return notify(uids, msg); }, inviteInfo: inv => claims.forInvite(inv), onJoin: (inv, id) => claims.onJoin(inv, id), cancelClaim: id => claims.cancelById(id) });
 
 // Taking over history someone logged under your name before you joined: see claims.js
 const refreshFor = uids => { for (const [res, who] of listeners) if (uids.includes(who)) res.write('event: refresh\ndata: {}\n\n'); };
 const claims = require('./claims')({ DATA_DIR, docs: () => db.docs, users: () => users, saveDb, saveUsers, broadcast, refresh: refreshFor,
   today: localDay, storageProblem, commit: paths => commitDb(paths),
-  notify: (uids, msg) => { inboxFor(uids); return notify(uids, msg).catch(e => console.error(e)); }, nameFor, segs, memberOf, cad, readBody, send, stamp: (uid, path, before, after) => stampEntry(uid, path, before, after) });
+  notify: (uids, msg) => { inboxFor(uids); return notify(uids, msg).catch(e => console.error(e)); }, nameFor, segs, memberOf: activeMemberOf, handedOver: req => accounts.handedOver(req), handedMsg: () => accounts.handedMsg, cad, readBody, send, stamp: (uid, path, before, after) => stampEntry(uid, path, before, after) });
 
 // AI assistant connector (Muse, Claude...): see mcp.js
 const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf, statementFor,
-  nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
+  nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, signedIn, codeMiss: TRIES.codeMiss, codesBlocked: TRIES.codesBlocked, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
   home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
@@ -2001,8 +2118,8 @@ const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveD
   session: req => { const t = cookies(req).hs, s = sessionGet(users, t); return s && !s.ho && s.exp > Date.now() && userOf(s.uid) ? { uid: s.uid, key: sessionKey(t), name: users.users[s.uid].name } : null; } });
 
 // Pay links (paylinks.js). A wrong address counts against the caller's own tally (not the sign-in one), 20 in 15 minutes.
-const paylinks = require('./paylinks')({ DATA_DIR, db: () => db, users: () => users, segs, memberOf, nameFor, cad, netOf, pairwiseOf, simplified, secure,
-  miss: req => bump('pay:' + clientIp(req)), tooMany: req => recent('pay:' + clientIp(req)) >= 20 });
+const paylinks = require('./paylinks')({ DATA_DIR, db: () => db, users: () => users, segs, memberOf: activeMemberOf, nameFor, cad, netOf, pairwiseOf, simplified, secure,
+  miss: req => TRIES.bump('pay:' + clientIp(req)), tooMany: req => TRIES.recent('pay:' + clientIp(req)) >= 20 });
 
 // The split engine and balance rules, for the tests (node --test test/*.test.js).
 module.exports = { ipBytes, trustList, makeClientIp, isLocalReq, fromElsewhere, splitEqual, splitShares, itemsSplit, computeSplit, netOf, pairwiseOf, simplified, billDate, billNextKey, billFirstKey, billDueOn, zipWrite, zipRead, crc32, newerThan, lockBuf, lockSession, unlockBuf, isLocked, dataProblem, localDay, closeTime, afterClose, statementFor, statementMessage };
