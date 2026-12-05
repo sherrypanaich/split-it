@@ -2417,7 +2417,7 @@ async function useFriendLinkFromUrl(){
 const NEWS = { v:'2.7.0', lines:[
   ['A new look', 'Home opens on one glowing card with where you stand overall, and the two halves beside each other underneath.'],
   ['Tidier friend pages', 'Add expense, Settle up, Remind and “paid some” now sit two by two, so nothing runs off a small phone.'],
-  ['A bigger side menu on the laptop', 'Full-size names and the page you’re on marked with a soft pill, like in Budget it and Home it.'] ] };
+  ['The same tab bar as your other apps', 'Same size, icons and labels as Budget it, Home it and Drive it, with a filled icon on the page you’re on. On the laptop, a bigger side menu with full-size names.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';

@@ -10,7 +10,7 @@
 - **Notices** (like What’s new or a month statement) are plain cards, so they don’t run into the card above.
 - **A friend’s page is tidier.** Add expense, Settle up, Remind and the part-payment button sit two by two instead of in a long row. The part-payment button now just says “Ben paid some” or “I paid some”.
 - **Settle up answers stay on one line** on a phone.
-- **The page you’re on is marked with a soft pill** in the tab bar, on the phone too.
+- **The same tab bar as Budget it, Home it and Drive it:** the same size, the same icons and labels, a round Add in the middle, and the page you’re on marked with a soft pill and a filled icon.
 - **Every detail shows.** An expense’s second line (“Dec 2, Maximiliana Featherstonehaugh, You paid”) wraps instead of ending in “…”, and long group and friend names get two lines.
 - **Laptop:** the side menu has full-size names, taller rows and the Split it name on top, like Budget it.
 
