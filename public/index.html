@@ -968,6 +968,9 @@ html:not(#_) .facts .btn{padding:0 8px;min-width:0}
 html:not(#_) .facts .btn{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:20px;padding:6px 8px}
 @media (max-width:359px){html:not(#_) .facts .btn{font-size:15px}html:not(#_) .facts .partpay>svg{display:none}}
 .facts .btn:last-child:nth-child(odd){grid-column:1/-1}
+/* every detail shows: a row's second line wraps instead of ending in "…", and long names get two lines */
+html:not(#_) .row .m{white-space:normal;overflow-wrap:anywhere}
+html:not(#_) :is(.gcard b.ell,.row .t.ell){white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 /* settle up: the three answers stay on one line on a phone */
 html:not(#_) .settle .acts .btn.sm{padding:0 10px}
 @media (min-width:760px){

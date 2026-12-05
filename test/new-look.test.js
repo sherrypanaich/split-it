@@ -22,6 +22,9 @@ test('the home card glows when you are owed or even, and is alert-soft when you 
   assert.match(css, /\.hero\.v2:not\(\.sm\)\.up,html:not\(#_\) \.hero\.v2:not\(\.sm\)\.even\{background:var\(--glow\)/);
   assert.match(css, /\.hero\.v2:not\(\.sm\)\.down\{background:var\(--alert-soft\)/);
   assert.match(css, /nav\.tabs \.tab\[aria-current="page"\]\{background:var\(--surface-200\)/);
+  // every detail shows: second lines wrap, and a long group or friend name gets two lines before any “…”
+  assert.match(css, /html:not\(#_\) \.row \.m\{white-space:normal/);
+  assert.match(css, /:is\(\.gcard b\.ell,\.row \.t\.ell\)\{white-space:normal;display:-webkit-box;-webkit-line-clamp:2/);
 });
 
 test('a friend\'s page and the home card fit a 320px and a 390px phone', { skip: why, timeout: 120000 }, async () => {
