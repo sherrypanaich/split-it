@@ -1,5 +1,12 @@
 # What's new in Split it
 
+## v2.6.1 · December 5, 2026
+
+**Feels like an app on your phone.** Screens stay put when you drag them.
+
+### Fixed
+- **Sheets no longer slide sideways on iPhone.** Date boxes (like “When” on a payment) drew wider than their column on iPhone, which could push a sheet past the screen edge. Date boxes now fit, sheets only move up and down, and the page doesn’t bounce past its ends.
+
 ## v2.6.0 · December 4, 2026
 
 **A statement when the month closes, and a pay link for people who aren't on the app.** Plus ready-made routines for your assistant.
