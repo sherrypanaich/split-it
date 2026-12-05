@@ -3,7 +3,7 @@
   "name": "io.github.sherrypanaich/split-it",
   "title": "Split it",
   "description": "Self-hosted bill splitting for housemates: balances, expenses, payments and bills",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "websiteUrl": "https://github.com/sherrypanaich/split-it",
   "repository": {
     "url": "https://github.com/sherrypanaich/split-it",
