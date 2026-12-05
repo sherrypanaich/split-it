@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.6.1 · not released yet
+## v2.6.1 · December 5, 2026
 
 **Feels like an app on your phone.** Screens stay put when you drag them.
 
