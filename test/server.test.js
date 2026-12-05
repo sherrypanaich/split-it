@@ -367,7 +367,9 @@ test('a sign-in code from an authenticator app is asked for after the password',
   assert.strictEqual((await dan.post('/api/account/code/confirm', { code: '000000' })).status, 401, 'a wrong code does not turn it on');
   const at = Date.now(), used = appCode(start.data.secret, at);
   const next = appCode(start.data.secret, at + 30000);   // the code the app shows half a minute later
-  const on = await dan.post('/api/account/code/confirm', { code: used });
+  const noPw = await dan.post('/api/account/code/confirm', { code: used });
+  assert.strictEqual(noPw.status, 401, 'turning it on needs the password too'); assert.strictEqual(noPw.data.need, 'password');
+  const on = await dan.post('/api/account/code/confirm', { code: used, current: 'dan-password' });
   assert.strictEqual(on.status, 200, JSON.stringify(on.data));
   assert.strictEqual(on.data.backup.length, 8);
   assert.deepStrictEqual([(await dan.get('/api/account')).data.code, (await dan.get('/api/account')).data.backupCodes], [true, 8]);
@@ -558,11 +560,15 @@ test('an assistant can do the v2.4 things too: part payments both ways, confirmi
   const hy = (await ana.doc('expenses/e_hydro_dec')).data.data;
   assert.deepStrictEqual([hy.amount, hy.status ?? null, hy.split[ana.uid] + hy.split[ben.uid]], [8101, null, 8101]);
   assert.match((await tool(anaKey, 'fill_bill_amount', { bill: 'hydro', amount: 5 })).text, /No bills are waiting|No bill waiting for an amount called "hydro"/, 'filled once, it is not waiting any more');
-  // two months of one bill waiting: part of its name still means that bill, and the older month is filled first
+  // two months of one bill waiting: part of its name still means that bill, and it asks which month instead of guessing
   const gas = (date, extra = {}) => ({ kind: 'expense', title: 'Gas bill', amount: 0, split: {}, paidBy: ana.uid, people: [ana.uid], groupId: GID, date, category: 'utilities', status: 'needs_amount', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, createdAt: Date.now(), addedBy: ana.uid, ...extra });
   assert.strictEqual((await ana.write({ op: 'set', path: 'expenses/e_gas_nov', data: gas('2026-11-01') }, { op: 'set', path: 'expenses/e_gas_dec', data: gas('2026-12-01') })).status, 200);
   r = await tool(anaKey, 'fill_bill_amount', { bill: 'gas', amount: 40 });
+  assert.ok(r.isError, 'two months waiting: no guess'); assert.match(r.text, /2 dates: 2026-11-01, 2026-12-01\. Say which one/);
+  r = await tool(anaKey, 'fill_bill_amount', { bill: 'gas', amount: 40, period: '2026-11' });
   assert.ok(!r.isError, r.text); assert.match(r.text, /"Gas bill" for 2026-11-01: \$40\.00/);
+  r = await tool(anaKey, 'fill_bill_amount', { bill: 'gas', amount: 40, period: '2026-11' });
+  assert.match(r.text, /"Gas bill" for 2026-11-01: \$40\.00/, 'a retry gets the same answer');
   assert.deepStrictEqual([(await ana.doc('expenses/e_gas_nov')).data.data.amount, (await ana.doc('expenses/e_gas_dec')).data.data.status], [4000, 'needs_amount'], 'November is filled, December still waits');
   // the same name waiting in two groups is two bills: it asks which group instead of picking one
   assert.strictEqual((await ana.set('groups/g_lake', { name: 'Lake House', createdBy: ana.uid, createdAt: Date.now() })).status, 200);

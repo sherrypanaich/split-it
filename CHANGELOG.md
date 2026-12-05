@@ -17,7 +17,7 @@
 
 ## v2.7.0 · December 5, 2026
 
-**A new look.** Split it now looks like the rest of the Budget it apps: one glowing card for the number you open the app for, calmer cards around it, and a proper side menu on the laptop.
+**A new look, and Budget it and Home it understand Split it better.** Split it now looks like the rest of the Budget it apps: one glowing card for the number you open the app for, calmer cards around it, and a proper side menu on the laptop. Behind the scenes, your other apps can now count only your share of what you paid.
 
 ### Improved
 - **Home leads with one glowing card.** “Overall, you’re owed” glows amber, with what you’re owed and what you owe side by side in two soft tiles underneath. When you owe overall, the card turns a soft red instead, so you can tell at a glance.
@@ -28,6 +28,41 @@
 - **The same tab bar as Budget it, Home it and Drive it:** the same size, the same icons and labels, a round Add in the middle, and the page you’re on marked with a soft pill and a filled icon.
 - **Every detail shows.** An expense’s second line (“Dec 2, Maximiliana Featherstonehaugh, You paid”) wraps instead of ending in “…”, and long group and friend names get two lines.
 - **Laptop:** the side menu has full-size names, taller rows and the Split it name on top, like Budget it.
+- **Budget it can count only your share.** Your assistant's list of recent expenses and payments also goes out as numbers: each expense with who paid and your share, each payment with who paid whom, and for a payment you made, what it covered (your share of what that person paid for, by category). Budget it uses this to count only your share of a bill or a grocery run you paid for, to treat a housemate paying you back as paid back and not as income, and to file what you send a housemate under what it was for.
+- **Recent expenses since a date.** Assistants can ask for everything since a day, not only the last few.
+- **A guide for bills that change.** For a bill whose amount changes each time, like hydro, the bill list also says what it was last time and what your share was, so Budget it can plan for about the same.
+- **Drive it in Your apps.** When Drive it is set up next to Split it (DRIVE_IT_URL), Your apps can open it too, like Home it already does.
+- **Shared files stay the same.** The files Split it shares with Budget it and Home it are listed in shared-files.json, and a test fails when one changes here without the others. `node tools/shared-files.js check` compares them with the apps next to it.
+
+## v2.6.2 · December 5, 2026
+
+**A security and fixes update.** Everything from the December 5 review: someone who moved out can't keep changing a group, sign-in guessing is slower everywhere, and a few side doors now follow the same rules as the front one.
+
+### Security
+- **Moving someone out of a group now really takes them out.** They still see the group and the entries they are part of, so they can settle up, and they can still record or confirm a payment they are in. They can no longer see expenses added after they left between other people, add or change anything, bring themselves back or add someone. Anyone still in the group can bring them back.
+- **Sign-in guessing is slower and can't be reset.** Wrong tries from one place still mean a 15 minute wait after five, but signing in to your own account no longer clears the misses aimed at someone else's, and typing the password again no longer clears wrong sign-in codes. Five wrong codes end that sign-in (type the password again), and ten wrong codes in an hour pause codes for that account. Many tries at one account at once now wait their turn instead of all running together. Your account is never locked by someone typing your name.
+- **A sign-in handed over by Home it or Budget it** can't make an invite through "Send their history as a link", change your e-Transfer address, take a copy of all your data, add a calendar feed, add a phone for notifications or make a friend link. For those, sign in here with your password.
+- **Changing your password signs your assistants out**, as a reset already did. They connect again with the new password.
+- **Turning on a sign-in code asks for your password**, so nobody holding your unlocked phone can lock you out with a code only they have.
+- **Names can't be faked.** "Added by", "edited by", a comment's writer and who last did a chore are always the person who saved it.
+- An assistant's sign-in can't be sent in the web address any more (only a key made on the laptop can), and refreshing a sign-in ends the older one.
+- Pay links stop working 90 days after they were last opened, or 30 days after the balance reached zero. Make a new one any time.
+
+### Fixed
+- **Moving an expense to another group checks it again.** Everyone on it has to be in the new group, so an expense can't be hidden in a group only one person is in.
+- **Repeating bills follow the money rules.** A bill is checked when it is saved (the payer and everyone sharing it are in the group, the shares add up), and if a bill would post an expense that breaks the rules, it is paused with the reason and the group is told. Expenses posted by a bill now have a version and a change history like any other.
+- **Putting something back from Recently deleted tells everyone in it**, the same way removing it does.
+- **The month statement and the 1st and 15th reminders are sent late instead of skipped** when the laptop was off that day.
+- **An assistant's retry no longer does it twice.** Typing in a bill amount, marking a chore done and adding a chore are each done once. When two months of a bill are waiting, the assistant is asked which month instead of filling the oldest.
+- An assistant can't add an expense on a date that doesn't exist (like 2026-99-99), and saying "me" to confirm a payment gives a clear answer.
+- **A charge sent from Budget it is added once**, even when the answer was lost and Budget it tries again later (assistants can give add_expense a ref).
+- **The Splitwise import leaves out rows in another currency** and says so, instead of bringing them in as Canadian dollars.
+
+### Improved
+- **Backups hold everything.** Once a day, data/backups also gets a dated copy of the accounts (without sign-ins), assistant connections, claims and pay links, 30 days kept. A backup now includes pay links, so they keep working after a move to a new laptop.
+- **The smaller data files can't be wiped by damage.** If one is damaged, it is kept aside, put back from the last daily copy, and the owner is told. users.json's copy is never refreshed from a file that has lost everyone.
+- Receipt photos uploaded but never saved with an expense are deleted after 2 days, and only the last few "before restore" copies are kept.
+- The screen test runs in Toronto time, so it passes at any hour.
 
 ## v2.6.1 · December 5, 2026
 

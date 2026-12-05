@@ -24,10 +24,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 module.exports = function payLinks(h) {
   // h: { DATA_DIR, db, users, segs, memberOf, nameFor, cad, netOf, pairwiseOf, simplified, miss, tooMany, secure }
   const FILE = path.join(h.DATA_DIR, 'paylinks.json'), KEYFILE = path.join(h.DATA_DIR, 'paylink.key');
-  let store = { links: {} };
-  try { const j = JSON.parse(fs.readFileSync(FILE, 'utf8')); if (j && j.links && typeof j.links === 'object') store = j; } catch {}
-  const save = () => { const t = FILE + '.tmp'; fs.writeFileSync(t, JSON.stringify(store), { mode: 0o600 }); fs.renameSync(t, FILE); };
-  const key = (() => { try { const k = fs.readFileSync(KEYFILE); if (k.length >= 32) return k; } catch {} const k = crypto.randomBytes(32); fs.writeFileSync(KEYFILE, k, { mode: 0o600 }); return k; })();
+  const SIDE = require('./sidefile');
+  const fine = j => !!j && !!j.links && typeof j.links === 'object' && !Array.isArray(j.links);
+  let store = SIDE.readJson(FILE, () => ({ links: {} }), fine);
+  const save = () => SIDE.writeJson(FILE, store);
+  let key = (() => { try { const k = fs.readFileSync(KEYFILE); if (k.length >= 32) return k; } catch {} const k = crypto.randomBytes(32); fs.writeFileSync(KEYFILE, k, { mode: 0o600 }); return k; })();
   const macOf = id => crypto.createHmac('sha256', key).update('pay|' + id).digest('base64url').slice(0, 22);
   const tokenOf = id => id + '.' + macOf(id);
   const idOf = token => {   // -> the link's id when the address is one of ours, or null
@@ -129,10 +130,21 @@ footer{margin:28px 4px 0;color:var(--muted);font-size:14px;line-height:20px}
   }
   const gone = res => respond(res, 404, shell('Split it', `<h1>This link isn’t in use</h1><p class="mut" style="margin-top:8px">It may have been switched off, or the address is incomplete. Ask the person who sent it for a new one.</p>`));
 
+  // A link stops working 90 days after it was last opened (or made, if never opened), or once the balance has been
+  // zero for 30 days: an old address in someone's messages doesn't stay a way in for ever. The maker can make a new one.
+  const IDLE_DAYS = 90, SQUARE_DAYS = 30;
+  function expired(l, s) {
+    const t = Date.now();
+    if (t - (l.seen || l.at || t) > IDLE_DAYS * 864e5) return true;
+    if (s && s.net === 0) { if (!l.zeroAt) { l.zeroAt = t; try { save(); } catch {} } else if (t - l.zeroAt > SQUARE_DAYS * 864e5) return true; }
+    else if (s && l.zeroAt) { delete l.zeroAt; try { save(); } catch {} }
+    return false;
+  }
   function page(req, res, token) {
     if (h.tooMany && h.tooMany(req)) return respond(res, 429, shell('Split it', `<h1>Too many tries</h1><p class="mut" style="margin-top:8px">Wait 15 minutes, then open the link again.</p>`));
     const id = idOf(token), l = id && store.links[id], s = l && h.users().users[l.uid] ? statement(l) : null;
     if (!s) { if (h.miss) h.miss(req); return gone(res); }
+    if (expired(l, s)) { delete store.links[id]; try { save(); } catch {} return gone(res); }
     // counted at most once every 10 minutes, so a refresh isn't a visit and the file isn't rewritten on every look
     if (Date.now() - (l.seen || 0) > 10 * 60e3) { l.views = (l.views || 0) + 1; l.seen = Date.now(); try { save(); } catch {} }
     const cad = h.cad, nonce = crypto.randomBytes(16).toString('base64'), owes = -s.net;
@@ -154,5 +166,7 @@ ${payRows || getRows ? `<h2>${s.pays.length ? 'How to settle up' : 'Coming to yo
 <p style="margin-top:6px">You don’t need an account. Anyone who has this address can see this page, so keep it to yourself.</p></footer>`, nonce), nonce);
   }
 
-  return { mine, make, off, forget, page, statement: token => { const id = idOf(token); return id ? statement(store.links[id]) : null; } };
+  // after a restore put paylinks.json and paylink.key back
+  const reload = () => { store = SIDE.readJson(FILE, () => ({ links: {} }), fine); try { const k = fs.readFileSync(KEYFILE); if (k.length >= 32) key = k; } catch {} };
+  return { mine, make, off, forget, page, reload, statement: token => { const id = idOf(token); return id ? statement(store.links[id]) : null; } };
 };

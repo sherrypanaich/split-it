@@ -1,5 +1,5 @@
-// apps.js: the "Your apps" button. Opens Split it, Budget it or Home it from inside the others.
-// The same file is in all three apps. A page adds a button with a data-apps attribute (kept hidden until
+// apps.js: the "Your apps" button. Opens Split it, Budget it, Home it or Drive it from inside the others.
+// The same file is in all four apps. A page adds a button with a data-apps attribute (kept hidden until
 // another app is set up, see links.js) and loads this file. Home it's big screen adds data-apps-frame to
 // <html>: there the other app opens inside the screen with a Back button, because a full-screen window
 // has no tabs to go back with. Any element with data-open-app="split" (or budget, home) opens that app too.
@@ -11,6 +11,7 @@
     split: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M12 8v12"/>',
     budget: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.9-1.6-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2.1 0 2.9 5.8 1.5 5.8 4.3 0 1.3-1.3 2.1-3 2.1-1.3 0-2.4-.6-2.9-1.5M12 6.3v1.5M12 16.4v1.4"/>',
     home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+    drive: '<path d="M5 12l2-5.5h10L19 12"/><rect x="3" y="12" width="18" height="5" rx="1.5"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/>',
     grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>'
   };
   var svg = function(k){ return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[k] || ICON.grid) + '</svg>'; };
