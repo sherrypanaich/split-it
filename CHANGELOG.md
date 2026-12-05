@@ -11,6 +11,7 @@
 - **A friend’s page is tidier.** Add expense, Settle up, Remind and the part-payment button sit two by two instead of in a long row. The part-payment button now just says “Ben paid some” or “I paid some”.
 - **Settle up answers stay on one line** on a phone.
 - **The page you’re on is marked with a soft pill** in the tab bar, on the phone too.
+- **Every detail shows.** An expense’s second line (“Dec 2, Maximiliana Featherstonehaugh, You paid”) wraps instead of ending in “…”, and long group and friend names get two lines.
 - **Laptop:** the side menu has full-size names, taller rows and the Split it name on top, like Budget it.
 
 ## v2.6.1 · December 5, 2026
