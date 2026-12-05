@@ -320,7 +320,7 @@ test('the connector answers the 2026-07-28 revision without a handshake', async 
   assert.ok(d.data.result.capabilities.tools && d.data.result.capabilities.prompts);
   assert.match(d.data.result.instructions, /Split it/);
   const info = d.data.result._meta[META + 'serverInfo'];
-  assert.deepStrictEqual([info.name, info.version], ['split-it', '2.6.2']);
+  assert.deepStrictEqual([info.name, info.version], ['split-it', require('../server.json').version]);
 
   const t = await modern(anaKey, 'tools/list');
   assert.strictEqual(t.status, 200);
@@ -364,7 +364,7 @@ test('the older handshake still works, and both ways offer the same routines', a
   const init = await legacy(anaKey, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
   assert.strictEqual(init.status, 200); assert.strictEqual(init.data.result.protocolVersion, '2025-06-18');
   assert.ok(init.data.result.capabilities.prompts, 'it says it has routines');
-  assert.strictEqual(init.data.result.serverInfo.version, '2.6.2');
+  assert.strictEqual(init.data.result.serverInfo.version, require('../server.json').version);
   const oldList = (await legacy(anaKey, 'prompts/list', {})).data.result.prompts, newList = (await modern(anaKey, 'prompts/list')).data.result.prompts;
   assert.deepStrictEqual(oldList, newList);
   assert.deepStrictEqual(oldList.map(p => p.name).sort(), ['hydro_bill_email', 'month_close', 'sunday_money_checkin']);

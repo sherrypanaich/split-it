@@ -932,17 +932,84 @@ html:not(#_) nav.tabs .brand .mark.logo{background:none!important;padding:0;bord
   body.print-statement .sec-h{margin-top:12px;break-after:avoid}
   @page{margin:14mm}
 }
+/* =====================================================================
+   v2.7.0 look: one glowing card for the number you open the app for (as in Drive it),
+   a proper side rail on the laptop, calmer cards around it.
+   ===================================================================== */
+html:not(#_) .hero.v2:not(.sm).up,html:not(#_) .hero.v2:not(.sm).even{background:var(--glow)!important;color:var(--on-glow)!important;border-color:transparent;border-radius:28px;box-shadow:var(--shadow-halo)}
+html:not(#_) .hero.v2:not(.sm):is(.up,.even) .lbl{color:inherit;opacity:.78}
+html:not(#_) .hero.v2:not(.sm):is(.up,.even) .num{color:inherit}
+html:not(#_) .hero.v2:not(.sm):is(.up,.even) .hline{color:inherit;opacity:.9;font-size:15px;line-height:21px}
+html:not(#_) .hero.v2:not(.sm).down{background:var(--alert-soft)!important;border-color:transparent;border-radius:28px}
+html:not(#_) .hero.v2:not(.sm) .halves{border-top:0;padding-top:0;gap:8px;margin-top:14px}
+html:not(#_) .hero.v2:not(.sm) .halves>div{background:rgba(255,255,255,.34);border-radius:14px;padding:9px 12px;gap:0}
+html:not(#_) .hero.v2:not(.sm) .halves>div+div{border-left:0;padding-left:12px}
+html:not(#_) .hero.v2:not(.sm).down .halves>div{background:var(--surface-100)}
+html:not(#_) .hero.v2:not(.sm) .halves small{font:600 11px/15px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:inherit;opacity:.75}
+html:not(#_) .hero.v2:not(.sm) .halves b{font-size:20px;line-height:26px;color:inherit}
+html:not(#_) .hero.v2:not(.sm):is(.up,.even) .halves b:is(.pos,.neg){color:inherit}
+/* this month's spend: one row, the number big enough to read, the six-month line beside it */
+html:not(#_) .tiles.one .tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;row-gap:0;padding:14px 18px;border:1px solid var(--line);border-radius:20px;background:var(--surface-100);box-shadow:none}
+html:not(#_) .tiles.one .tile small{grid-column:1;font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+html:not(#_) .tiles.one .tile b{grid-column:1;font:600 22px/28px var(--font-display)!important;letter-spacing:-.01em;color:var(--ink)}
+html:not(#_) .tiles.one .tile svg{grid-column:2;grid-row:1/span 2;width:96px;height:36px}
+/* the home number is the same size as in Budget it and Drive it */
+html:not(#_) .hero.v2:not(.sm) .num{font-size:min(52px,calc((min(100vw,560px) - 96px)/(var(--n,6)*.6)))!important;line-height:1.08}
+/* a notice under the glowing card is a plain card, so the two don't run together */
+html:not(#_) .banner{background:var(--surface-100);border:1px solid var(--line);border-radius:20px;padding:14px 16px}
+/* section links are the same size in every app */
+html:not(#_) .sec-h .link,html:not(#_) .sec-h a,html:not(#_) .sec-h button.link{font:600 14px/20px var(--font-sans)}
+/* the tab bar: the page you're on gets a soft pill, on the phone too (as in Budget it) */
+html:not(#_) nav.tabs .tab[aria-current="page"]{background:var(--surface-200);border-radius:24px}
+/* the tab bar is the same bar in every app: same size, same pill, same icon set (Phosphor), filled on the page you're on */
+html:not(#_) nav.tabs{padding:0 max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))!important}
+html:not(#_) nav.tabs .in{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto minmax(0,1fr) minmax(0,1fr);gap:4px;padding:8px!important;height:auto;border-width:1px!important}
+html:not(#_) nav.tabs .tab{min-height:60px;height:auto;gap:4px;font:600 12px/16px var(--font-sans);letter-spacing:.04em;border-radius:24px}
+html:not(#_) nav.tabs .tab svg.ti{width:24px;height:24px;stroke:none;animation:none}
+html:not(#_) nav.tabs .tab .i1,html:not(#_) nav.tabs .tab[aria-current="page"] .i0{display:none}
+html:not(#_) nav.tabs .tab[aria-current="page"] .i1{display:block;color:var(--glow-ink)}
+html:not(#_) nav.tabs .add{width:56px;height:56px;margin:0 8px}
+html:not(#_) nav.tabs .add svg{width:28px;height:28px}
+html:not(#_) nav.tabs .tab .tdot{top:4px;min-width:20px;height:20px;border-radius:999px;font:600 12px/20px var(--font-sans);padding:0 6px}
+@media (max-width:360px){html:not(#_) nav.tabs{padding-left:8px!important;padding-right:8px!important}html:not(#_) nav.tabs .add{margin:0 2px}html:not(#_) nav.tabs .tab{letter-spacing:0}}
+@media (min-width:760px){html:not(#_) nav.tabs{padding:16px 0 16px 16px!important}html:not(#_) nav.tabs .in{display:flex!important;padding:16px 8px!important}html:not(#_) nav.tabs .add{margin:0 auto 16px}html:not(#_) nav.tabs .tab{min-height:64px}}
+@media (min-width:1100px){html:not(#_) nav.tabs{padding:20px 0 20px 20px!important}html:not(#_) nav.tabs .in{padding:20px 16px!important}html:not(#_) nav.tabs .add{width:100%;margin:0 0 16px}html:not(#_) nav.tabs .add svg{width:22px;height:22px}html:not(#_) nav.tabs .tab{min-height:52px}}
+/* a friend's page: its actions in a tidy two-by-two */
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+html:not(#_) .facts .btn{padding:0 8px;min-width:0}
+/* a long first name on a small phone wraps to a second line inside its tile, never past it */
+html:not(#_) .facts .btn{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:20px;padding:6px 8px}
+@media (max-width:359px){html:not(#_) .facts .btn{font-size:15px}html:not(#_) .facts .partpay>svg{display:none}}
+.facts .btn:last-child:nth-child(odd){grid-column:1/-1}
+/* every detail shows: a row's second line wraps instead of ending in "…", and long names get two lines */
+html:not(#_) .row .m{white-space:normal;overflow-wrap:anywhere}
+html:not(#_) :is(.gcard b.ell,.row .t.ell){white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+/* settle up: the three answers stay on one line on a phone */
+html:not(#_) .settle .acts .btn.sm{padding:0 10px}
+@media (min-width:760px){
+  html:not(#_) .hero.v2:not(.sm){border-radius:32px;padding:28px 32px}
+  html:not(#_) .hero.v2:not(.sm) .halves b{font-size:22px;line-height:28px}
+  html:not(#_) .hero.v2:not(.sm) .num{font-size:min(64px,calc((min(100vw - 184px,860px) - 96px)/(var(--n,6)*.6)))!important}
+}
+@media (min-width:1100px){
+  /* the rail reads like Budget it's: full-size names, one soft pill */
+  html:not(#_) nav.tabs .tab{font:600 17px/24px var(--font-sans);letter-spacing:0;min-height:52px;padding:0 16px;gap:14px;border-radius:16px}
+  html:not(#_) nav.tabs .tab[aria-current="page"]{border-radius:16px}
+  html:not(#_) nav.tabs .brand .word{font:600 22px/28px var(--font-display);letter-spacing:-.01em}
+  html:not(#_) nav.tabs .brand .word small{display:block;font:500 12px/16px var(--font-sans);letter-spacing:0;color:var(--ink-muted)}
+  html:not(#_) nav.tabs .add{height:56px;border-radius:16px;font:600 17px/22px var(--font-sans)}
+}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
 <body>
 <div class="wrap" id="app"><div class="loader"><div class="dots"><i></i><i></i><i></i></div>Opening your house…</div></div>
 <nav class="tabs" id="tabs" hidden><div class="in"><div class="brand" aria-hidden="true"><span class="mark logo"><svg width="46" height="46" aria-hidden="true" viewBox="0 0 120 120"><g transform="translate(0 0) scale(1)"><defs><linearGradient id="tgN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26211c"></stop><stop offset="1" stop-color="#151210"></stop></linearGradient><radialGradient id="glN" cx="0.35" cy="0.5333333333333333" r="0.62"><stop offset="0" stop-color="#ffb545" stop-opacity="0.34"></stop><stop offset="0.55" stop-color="#ffb545" stop-opacity="0.08"></stop><stop offset="1" stop-color="#ffb545" stop-opacity="0"></stop></radialGradient><clipPath id="tcN"><rect width="120" height="120" rx="27"></rect></clipPath></defs><rect width="120" height="120" rx="27" fill="url(#tgN)"></rect><rect width="120" height="120" fill="url(#glN)" clip-path="url(#tcN)"></rect><path d="M26 57.21A5 5 0 0 1 27.63 53.51L58.51 25.36A2.21 2.21 0 0 1 61.49 25.36L61.52 25.39A3.5 3.5 0 0 1 62.6 28.64L50.05 93.17A3.5 3.5 0 0 1 46.62 96L36 96A10 10 0 0 1 26 86Z" fill="#ffb545"></path><path d="M67.73 38.25A3.5 3.5 0 0 1 73.52 36.33L92.37 53.51A5 5 0 0 1 94 57.21L94 86A10 10 0 0 1 84 96L60.75 96A3.5 3.5 0 0 1 57.31 91.83Z" fill="#f6f0e7"></path></g></svg></span><span class="word">Split it <small>by Budget it</small></span></div>
-  <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-  <button class="tab" data-tab="groups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.6c3 .1 6 1.8 6 5.4"/></svg>Groups</button>
+  <button class="tab" data-tab="home"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>Home</button>
+  <button class="tab" data-tab="groups"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1-7.37-4.89,8,8,0,0,1,0-6.22A8,8,0,0,1,192,112a24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.84,8,57,57,0,0,0-98.16,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/></svg>Groups</button>
   <button class="add" id="addBtn" aria-label="Add an expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="addlbl">Add expense</span></button>
-  <button class="tab" data-tab="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>Friends</button>
-  <button class="tab" data-tab="activity"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Activity</button>
+  <button class="tab" data-tab="friends"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></svg>Friends</button>
+  <button class="tab" data-tab="activity"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V208a8,8,0,0,0,11.58,7.15L64,200.94l28.42,14.21a8,8,0,0,0,7.16,0L128,200.94l28.42,14.21a8,8,0,0,0,7.16,0L192,200.94l28.42,14.21A8,8,0,0,0,232,208V56A16,16,0,0,0,216,40ZM176,144H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Zm0-32H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Z"/></svg>Activity</button>
 </div></nav>
 <input type="file" id="receipt" accept="image/*" hidden>
 <div id="layer"></div>
@@ -2348,10 +2415,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.6.0', lines:[
-  ['Month statement', 'On the 1st, last month closes and you get a statement: what the house spent, your share, and who pays whom. Find it under Your spending. Anything changed after the close is marked.'],
-  ['Pay link', 'Someone you track by name only? Open their page and make a pay link. They see what they owe and how to pay you, with no account.'],
-  ['Routines for your assistant', 'Month close, the hydro bill email and a Sunday check-in, ready to copy under Assistants in your profile.'] ] };
+const NEWS = { v:'2.7.0', lines:[
+  ['A new look', 'Home opens on one glowing card with where you stand overall, and the two halves beside each other underneath.'],
+  ['Tidier friend pages', 'Add expense, Settle up, Remind and “paid some” now sit two by two, so nothing runs off a small phone.'],
+  ['The same tab bar as your other apps', 'Same size, icons and labels as Budget it, Home it and Drive it, with a filled icon on the page you’re on. On the laptop, a bigger side menu with full-size names.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2638,9 +2705,9 @@ function viewFriend(fid){
   const fg2 = S.people[fid] ? guideOf(fid) : null;
   h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${fg2?' has-art':''}"><div class="htext"><p class="lbl">${v>0?esc(firstName(fid))+' owes you':v<0?'You owe '+esc(firstName(fid)):'You two are'}</p><p class="num" data-count="${v}" data-ck="f:${esc(fid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p>
     ${contact?'<p class="hline">Not on the app. Everything with them is private to you.</p>':''}</div>${fg2?lulu(moodFor(-v),'hart',fg2):''}</section>`;
-  if(canWrite) h += `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="fAdd" data-fid="${esc(fid)}" style="flex:1">Add expense</button>
-    ${v?`<button class="btn" id="fSettle" data-fid="${esc(fid)}" style="flex:1">Settle up</button>`:''}${v>0?`<button class="btn" id="fRemind" data-fid="${esc(fid)}" style="flex:1">Remind</button>`:''}</div>
-    ${v?`<button class="btn block partpay" id="fPart" data-fid="${esc(fid)}" style="margin-top:8px">${icon('coin','tiny')} ${v>0?esc(firstName(fid))+' paid me some':'I paid '+esc(firstName(fid))+' some'}</button>`:''}
+  if(canWrite) h += `<div class="facts"><button class="btn primary" id="fAdd" data-fid="${esc(fid)}">Add expense</button>
+    ${v?`<button class="btn" id="fSettle" data-fid="${esc(fid)}">Settle up</button>`:''}${v>0?`<button class="btn" id="fRemind" data-fid="${esc(fid)}">Remind</button>`:''}
+    ${v?`<button class="btn partpay" id="fPart" data-fid="${esc(fid)}">${icon('coin','tiny')} ${v>0?esc(firstName(fid))+' paid some':'I paid some'}</button>`:''}</div>
     ${contact && LAPTOP ? `<button class="btn block" style="margin-top:8px" data-handover='${esc(JSON.stringify({contact:fid}))}'>Invite ${esc(firstName(fid))} to Split it</button>
       <p class="note">They make an account and can take over what you two have logged. If they’re already on Split it, send it to them there.</p>` : ''}
     ${v<0 && S.people[fid]?.etransfer?`<div class="ctxbar" style="margin-top:10px"><span class="mut">e‑Transfer</span><b class="ell">${esc(S.people[fid].etransfer)}</b><button class="link" data-et="${esc(S.people[fid].etransfer)}">Copy</button></div>`:''}`;

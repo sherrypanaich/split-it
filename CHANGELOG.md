@@ -1,5 +1,24 @@
 # What's new in Split it
 
+## v2.7.0 · December 5, 2026
+
+**A new look, and Budget it and Home it understand Split it better.** Split it now looks like the rest of the Budget it apps: one glowing card for the number you open the app for, calmer cards around it, and a proper side menu on the laptop. Behind the scenes, your other apps can now count only your share of what you paid.
+
+### Improved
+- **Home leads with one glowing card.** “Overall, you’re owed” glows amber, with what you’re owed and what you owe side by side in two soft tiles underneath. When you owe overall, the card turns a soft red instead, so you can tell at a glance.
+- **This month’s spend reads in one line,** with the number bigger and the six-month line beside it.
+- **Notices** (like What’s new or a month statement) are plain cards, so they don’t run into the card above.
+- **A friend’s page is tidier.** Add expense, Settle up, Remind and the part-payment button sit two by two instead of in a long row. The part-payment button now just says “Ben paid some” or “I paid some”.
+- **Settle up answers stay on one line** on a phone.
+- **The same tab bar as Budget it, Home it and Drive it:** the same size, the same icons and labels, a round Add in the middle, and the page you’re on marked with a soft pill and a filled icon.
+- **Every detail shows.** An expense’s second line (“Dec 2, Maximiliana Featherstonehaugh, You paid”) wraps instead of ending in “…”, and long group and friend names get two lines.
+- **Laptop:** the side menu has full-size names, taller rows and the Split it name on top, like Budget it.
+- **Budget it can count only your share.** Your assistant's list of recent expenses and payments also goes out as numbers: each expense with who paid and your share, each payment with who paid whom, and for a payment you made, what it covered (your share of what that person paid for, by category). Budget it uses this to count only your share of a bill or a grocery run you paid for, to treat a housemate paying you back as paid back and not as income, and to file what you send a housemate under what it was for.
+- **Recent expenses since a date.** Assistants can ask for everything since a day, not only the last few.
+- **A guide for bills that change.** For a bill whose amount changes each time, like hydro, the bill list also says what it was last time and what your share was, so Budget it can plan for about the same.
+- **Drive it in Your apps.** When Drive it is set up next to Split it (DRIVE_IT_URL), Your apps can open it too, like Home it already does.
+- **Shared files stay the same.** The files Split it shares with Budget it and Home it are listed in shared-files.json, and a test fails when one changes here without the others. `node tools/shared-files.js check` compares them with the apps next to it.
+
 ## v2.6.2 · December 5, 2026
 
 **A security and fixes update.** Everything from the December 5 review: someone who moved out can't keep changing a group, sign-in guessing is slower everywhere, and a few side doors now follow the same rules as the front one.
