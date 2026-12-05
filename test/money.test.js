@@ -278,6 +278,47 @@ test('what needs you, bills and chores also come back as numbers, for Home it an
   assert.match(init.result.instructions, /Budget it/); assert.match(init.result.instructions, /Home it/);
 });
 
+test('expenses and payments come back as data, so Budget it can count only your share and spot money paid back', async () => {
+  const pad = n => String(n).padStart(2, '0'), ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const day = n => ymd(new Date(Date.now() + n * 864e5)), anaKey = S.key('Ana'), benKey = S.key('Ben');
+  const add = (id, data) => ana.write({ op: 'set', path: 'expenses/' + id, data: { kind: 'expense', groupId: HOUSE, createdAt: Date.now(), ...data } });
+  // Ana paid for groceries; Ben paid for internet and pizza; Ana then paid Ben back; Ben paid Ana back for the groceries
+  assert.strictEqual((await add('e_bi_groc', { title: 'Costco', amount: 8460, paidBy: ana.uid, split: { [ana.uid]: 4230, [ben.uid]: 4230 }, people: [ana.uid, ben.uid], date: day(-20), category: 'groceries' })).status, 200);
+  assert.strictEqual((await add('e_bi_net', { title: 'Internet', amount: 7000, paidBy: ben.uid, split: { [ana.uid]: 3500, [ben.uid]: 3500 }, people: [ana.uid, ben.uid], date: day(-15), category: 'internet', recurringId: 'r_net' })).status, 200);
+  assert.strictEqual((await add('e_bi_pizza', { title: 'Pizza', amount: 3000, paidBy: ben.uid, split: { [ana.uid]: 1000, [ben.uid]: 2000 }, people: [ana.uid, ben.uid], date: day(-12), category: 'food' })).status, 200);
+  assert.strictEqual((await add('e_bi_old', { title: 'Old', amount: 999, paidBy: ben.uid, split: { [ana.uid]: 500, [ben.uid]: 499 }, people: [ana.uid, ben.uid], date: day(-200), category: 'fun' })).status, 200);
+  assert.strictEqual((await S.tool(anaKey, 'record_payment', { to: 'Ben', amount: 45, group: 'Maple St' })).isError, false);
+  assert.strictEqual((await S.tool(benKey, 'record_payment', { to: 'Ana', amount: 42.3, group: 'Maple St' })).isError, false);
+
+  const r = await S.tool(anaKey, 'recent_expenses', { group: 'Maple St', since: day(-30), limit: 50 });
+  assert.strictEqual(r.data.currency, 'CAD');
+  const by = t => r.data.entries.find(e => e.title === t);
+  const groc = by('Costco');
+  assert.deepStrictEqual({ ...groc, id: !!groc.id }, { id: true, kind: 'expense', date: day(-20), title: 'Costco', amount: 84.6, amountCents: 8460, currency: 'CAD', orig: null, category: 'groceries',
+    group: 'Maple St', private: false, paidBy: 'Ana', paidByYou: true, yourShare: 42.3, yourShareCents: 4230, fromBill: false });
+  assert.deepStrictEqual([by('Internet').paidByYou, by('Internet').fromBill, by('Internet').yourShareCents], [false, true, 3500]);
+  assert.ok(!r.data.entries.some(e => e.title === 'Old'), 'only since the date asked for');
+  const out = r.data.entries.find(e => e.kind === 'payment' && e.fromYou && e.amountCents === 4500), back = r.data.entries.find(e => e.kind === 'payment' && e.toYou && e.amountCents === 4230);
+  assert.deepStrictEqual([out.from, out.to, out.toYou, out.confirmed, out.group], ['Ana', 'Ben', false, false, 'Maple St']);
+  // her share of what Ben paid for, by category, biggest first (earlier tests left some of Ben's in "other" too)
+  assert.deepStrictEqual(out.covers.filter(c => c.category !== 'other'), [{ category: 'internet', cents: 3500 }, { category: 'food', cents: 1000 }]);
+  assert.ok(out.covers.every((c, i, a) => !i || a[i - 1].cents >= c.cents) && !out.covers.some(c => c.category === 'fun'), 'sorted, and nothing from before the window');
+  assert.deepStrictEqual([back.from, back.toYou, back.fromYou, back.confirmed, back.covers], ['Ben', true, false, false, undefined]);
+  assert.strictEqual(r.text.split('\n').length, r.data.entries.length, 'one row of data per line');
+  assert.match(r.text, /: "Costco" \$84\.60, paid by you, your share \$42\.30 \["Maple St"\]/, 'the sentence is unchanged');
+  assert.strictEqual((await S.tool(anaKey, 'recent_expenses', { since: 'soon' })).isError, true);
+  assert.deepStrictEqual((await S.tool(anaKey, 'recent_expenses', { since: '2999-01-01' })).data, { currency: 'CAD', entries: [] });
+
+  // a bill whose amount changes: what it was last time, and her share of it
+  assert.strictEqual((await ana.write({ op: 'set', path: 'recurring/r_water', data: { groupId: HOUSE, title: 'Water', variable: true, amount: 0, paidBy: ben.uid, splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, day: 3, every: 'month', startMonth: '2099-01', lastPosted: null, paused: false, createdAt: Date.now(), addedBy: ana.uid } })).status, 200);
+  assert.strictEqual((await add('e_bi_water', { title: 'Water', amount: 6001, paidBy: ben.uid, split: { [ana.uid]: 3001, [ben.uid]: 3000 }, people: [ana.uid, ben.uid], date: day(-25), category: 'utilities', recurringId: 'r_water' })).status, 200);
+  const water = (await S.tool(anaKey, 'list_bills', { group: 'Maple St' })).data.bills.find(b => b.title === 'Water');
+  assert.deepStrictEqual([water.variable, water.yourShareCents, water.lastDate, water.lastAmountCents, water.lastShare, water.lastShareCents], [true, null, day(-25), 6001, 30.01, 3001]);
+  for (const id of ['e_bi_groc', 'e_bi_net', 'e_bi_pizza', 'e_bi_old', 'e_bi_water']) await ana.write({ op: 'delete', path: 'expenses/' + id });
+  await ana.write({ op: 'delete', path: 'recurring/r_water' });
+  for (const e of (await S.tool(anaKey, 'recent_expenses', { limit: 50 })).data.entries.filter(x => x.kind === 'payment' && [4500, 4230].includes(x.amountCents))) await ana.write({ op: 'delete', path: 'expenses/' + e.id });
+});
+
 test('another home currency, and rates from an older day when the service is down', async () => {
   ratesDown = true;
   const old = { base: 'EUR', date: '2026-11-02', rates: { EUR: 1, USD: 1.1, CAD: 1.45 }, fetchedAt: Date.now() - 3 * 864e5 };
