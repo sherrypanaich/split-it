@@ -22,6 +22,7 @@
 ### Fixed
 - **Small phones.** On a phone narrower than most (320 wide), this month's spend sat on top of last month's on Home, "Record payment" and "Expenses" were cut off, and the three amounts at the top of a statement ended in "…". Each now fits.
 - **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Activity and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
+- **Big amounts in the small tiles are not cut.** On a phone, a statement or money record amount from ten thousand dollars up ended in dots. It is now set a little smaller and shows in full.
 
 ## v2.9.0 · December 6, 2026
 

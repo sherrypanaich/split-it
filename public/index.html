@@ -1094,6 +1094,9 @@ html:not(#_) .toggle input[type=checkbox]:checked::after{background:var(--on-glo
 @media (min-width:760px) and (max-height:480px){html:not(#_) nav.tabs .in .brand{display:none}html:not(#_) nav.tabs .in .add{margin-bottom:8px}}
 /* Delete is an outlined red button, as in Budget it and Drive it. A filled one sat where Save usually is and pulled the eye first. */
 html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}
+/* Three small tiles on a phone: an amount from ten thousand up is set smaller instead of ending in dots. */
+@media (max-width:480px){html:not(#_) .stm-sum b.long{font-size:.94rem;letter-spacing:-.02em}html:not(#_) .stm-sum b.xlong{font-size:.84rem;letter-spacing:-.02em}}
+@media (max-width:359px){html:not(#_) .stm-sum b.long,html:not(#_) .stm-sum b.xlong{font-size:.78rem}html:not(#_) .stm-sum>div{display:grid;align-content:space-between}}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -1192,6 +1195,8 @@ const catOf = id => CATS.find(c => c[0] === id) || CATS[CATS.length-1];
 const HOME = (() => { const c = (document.querySelector('meta[name="home-currency"]')?.content||'').trim().toUpperCase(); try{ if(/^[A-Z]{3}$/.test(c)){ new Intl.NumberFormat('en-CA',{style:'currency',currency:c}); return c; } }catch(e){} return 'CAD'; })();
 const fmt = new Intl.NumberFormat('en-CA',{style:'currency',currency:HOME,currencyDisplay:'narrowSymbol'});
 const money = c => fmt.format((c||0)/100);
+// An amount in one of three small tiles: from ten thousand up it is marked long, and a phone sets it a little smaller so it is not cut.
+const tileAmt = c => { const t = money(c); return `<b${t.length > 10 ? ' class="xlong"' : t.length > 9 ? ' class="long"' : ''}>${t}</b>`; };
 const CUR_SIGN = (fmt.formatToParts(1).find(x=>x.type==='currency')||{}).value || '$';
 const fmt0 = new Intl.NumberFormat('en-CA',{style:'currency',currency:HOME,currencyDisplay:'narrowSymbol',maximumFractionDigits:0});
 const money0 = c => fmt0.format(Math.round((c||0)/100));
@@ -2994,7 +2999,7 @@ function viewRecord(){
   const list = inM.filter(x => !S.recF ? true : S.recF==='out' ? x.v>0 : S.recF==='in' ? x.v<0 : x.id===S.recF);
   const sm = recSum(list), entries = new Set(list.map(x=>x.e._id)).size;
   let h = `<div class="stm-nav rec-nav"><button class="btn sm" data-recm="${prevYm(ym)}" ${ym>first?'':'disabled'} aria-label="Earlier month">${BACK}</button><b>${esc(monthLabel(ym))}</b><button class="btn sm" data-recm="${nextYm(ym)}" ${ym<cur?'':'disabled'} aria-label="Later month"><span style="display:inline-flex;transform:scaleX(-1)">${BACK}</span></button></div>
-    <div class="stm-sum big rec-sum"><div><small>Out to friends</small><b>${money(sm.out)}</b></div><div><small>Back in</small><b>${money(sm.in)}</b></div><div><small>${sm.out>=sm.in?'More out':'More in'}</small><b>${money(Math.abs(sm.out-sm.in))}</b></div></div>
+    <div class="stm-sum big rec-sum"><div><small>Out to friends</small>${tileAmt(sm.out)}</div><div><small>Back in</small>${tileAmt(sm.in)}</div><div><small>${sm.out>=sm.in?'More out':'More in'}</small>${tileAmt(Math.abs(sm.out-sm.in))}</div></div>
     <div class="tools rec-chips">${[['','All'],['out','Money out'],['in','Money in']].map(([k,l])=>`<button class="chip" data-recf="${k}" aria-pressed="${(S.recF||'')===k}">${l}</button>`).join('')}${who.map(id=>`<button class="chip" data-recf="${esc(id)}" aria-pressed="${S.recF===id}">${esc(firstName(id))}</button>`).join('')}</div>`;
   if(!list.length) return h + `<div class="empty" style="margin-top:14px"><strong>Nothing ${S.recF==='out'?'went out':S.recF==='in'?'came in':'moved'} in ${esc(monthName(ym))}</strong>Money you pay for friends, and money they pay you back, shows up here.</div>`;
   h += `<p class="rec-line">${plural(entries,'entry','entries')} · ${money(sm.out)} out · ${money(sm.in)} back in</p>
@@ -4363,7 +4368,7 @@ function openStatement(ym){
       <div class="m">${esc(shortDay(e.date))}, ${esc(youOr(e.paidBy))} paid${x.late?` · <span class="stm-late">${CLOSE_WORD[x.late]}</span>`:''}</div></div>
       <div class="r"><b>${money(e.amount)}</b><small class="mut">${gone?'not counted':share?'your share '+money(share):'not yours'}</small></div></button>`; };
   const partHtml = x => `<div class="sec-h"><h2>${x.gid?gIcon(S.groups[x.gid],'ttl')+' ':''}${esc(x.label)}</h2><span class="side">${plural(x.n,'expense','expenses')}</span></div>
-    ${d.parts.length > 1 ? `<div class="stm-sum"><div><small>Spent</small><b>${money(x.total)}</b></div><div><small>Your share</small><b>${money(x.share)}</b></div><div><small>You paid</small><b>${money(x.paid)}</b></div></div>` : ''}
+    ${d.parts.length > 1 ? `<div class="stm-sum"><div><small>Spent</small>${tileAmt(x.total)}</div><div><small>Your share</small>${tileAmt(x.share)}</div><div><small>You paid</small>${tileAmt(x.paid)}</div></div>` : ''}
     <div class="card">${x.rows.map(row).join('')}</div>`;
   const stand = d.now.length ? `<div class="card">${d.now.map(x => { const et = x.v<0 && !isGuest(x.id) ? S.people[x.id]?.etransfer : '';
       return `<div class="row">${av(x.id)}<div class="body"><div class="t">${x.v<0?`You owe ${esc(nameOf(x.id))}`:`${esc(nameOf(x.id))} owes you`}</div>
@@ -4375,7 +4380,7 @@ function openStatement(ym){
     <div class="stm-nav no-print"><button class="btn sm" id="stmPrev" ${months.includes(prevYm(ym))?'':'disabled'} aria-label="Earlier month">${BACK}</button><b>${esc(monthLabel(ym))}</b><button class="btn sm" id="stmNext" ${ym<cur?'':'disabled'} aria-label="Later month" style="transform:scaleX(-1)">${BACK}</button></div>
     <p class="stm-title print-only">${esc(monthLabel(ym))} statement</p>
     <p class="note" style="margin:0 0 6px">For ${esc(nameOf(myUid))}. ${closeLine}</p>
-    <div class="stm-sum big"><div><small>Spent together</small><b>${money(d.total)}</b></div><div><small>Your share</small><b>${money(d.share)}</b></div><div><small>You paid</small><b>${money(d.paid)}</b></div></div>
+    <div class="stm-sum big"><div><small>Spent together</small>${tileAmt(d.total)}</div><div><small>Your share</small>${tileAmt(d.share)}</div><div><small>You paid</small>${tileAmt(d.paid)}</div></div>
     <div class="sec-h"><h2>Where you stand now</h2></div>${stand}
     ${d.parts.length ? d.parts.map(partHtml).join('') : `<div class="empty" style="margin-top:14px">Nothing was spent in ${esc(monthName(ym))}.</div>`}
     <p class="note print-only">From Split it, printed ${esc(new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'}))}.</p>

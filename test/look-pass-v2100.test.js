@@ -51,7 +51,7 @@ test('an on/off switch sits at the right with a dark knob, as in Home it and Dri
 
 test('on a small phone nothing is cut or overlaps: spend strip, rows of buttons, statement amounts, split choices', () => {
   assert.match(css, /@media \(max-width:379px\)\{html:not\(#_\) \.tiles\.one \.tile svg\{display:none\}\}/);
-  const small = css.slice(css.lastIndexOf('@media (max-width:359px){'));
+  const small = css.slice(css.indexOf('@media (max-width:359px){'));
   for (const sel of ['.gacts .btn{font-size:15px', '.sheet .foot .btn{font-size:15px}', '.sheet .foot .btn.primary:not(:only-child){flex:1.4}', '.stm-sum.big b{font-size:1rem', '.seg.five button{font-size:13px']) assert.ok(small.includes(sel), sel);
 });
 
@@ -75,4 +75,10 @@ test('a short window keeps every tab in reach: the side bar tightens, drops the 
 test('Delete is an outlined red button, as in Budget it and Drive it, not a filled one where Save usually sits', () => {
   assert.ok(css.trimEnd().endsWith('html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}') || css.includes('\nhtml:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}\n'));
   assert.ok(css.lastIndexOf('.btn.danger{background:transparent') > css.lastIndexOf('.btn.danger{background:var(--alert)'), 'the outlined rule comes last');
+});
+
+test('an amount from ten thousand up in the three small tiles is set smaller on a phone, not cut', () => {
+  assert.match(PAGE, /const tileAmt = c => \{ const t = money\(c\); return `<b\$\{t\.length > 10 \? ' class="xlong"' : t\.length > 9 \? ' class="long"' : ''\}>\$\{t\}<\/b>`; \};/);
+  assert.equal((PAGE.match(/\$\{tileAmt\(/g) || []).length, 9);
+  assert.match(css, /@media \(max-width:480px\)\{html:not\(#_\) \.stm-sum b\.long\{font-size:\.94rem;letter-spacing:-\.02em\}html:not\(#_\) \.stm-sum b\.xlong\{font-size:\.84rem;letter-spacing:-\.02em\}\}/);
 });
