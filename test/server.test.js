@@ -499,6 +499,10 @@ test('an assistant can do what its person can, and nothing more', async () => {
   assert.strictEqual((await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18' })).data.result.serverInfo.name, 'split-it');
 
   const before = (await ben.col('expenses')).data.docs.length;
+  // text has to be text before a tool runs (a group sent as an object was read as "[object Object]")
+  const oddG = await tool(key, 'settle_up_plan', { group: { a: 1 } }); assert.ok(oddG.isError); assert.equal(oddG.text, 'group has to be text.');
+  const oddT = await tool(key, 'add_expense', { title: ['Hydro'], amount: 90, group: 'Maple St' }); assert.ok(oddT.isError); assert.equal(oddT.text, 'title has to be text.');
+  const oddA = await tool(key, 'add_expense', { title: 'Hydro', amount: true, group: 'Maple St' }); assert.ok(oddA.isError); assert.equal(oddA.text, 'amount has to be a number.');
   const a = await tool(key, 'add_expense', { title: 'Hydro', amount: 90, group: 'Maple St', shares: { Ana: 2, Ben: 1 } });
   assert.ok(!a.isError, a.text);
   assert.match(a.text, /Your share: \$30\.00\.$/, 'the answer says what your own share is (Budget it reads this)');
@@ -631,6 +635,21 @@ test('Budget it can send a charge to "To split", and hears back once it is split
   // if the expense is deleted later, Budget it sees the charge as waiting again
   assert.strictEqual((await ana.write({ op: 'delete', path: 'expenses/' + eid })).status, 200);
   assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_123'] })).structuredContent.items[0].state, 'waiting');
+  // and it is back on the list, where it can be split again (it used to stay hidden as "split")
+  assert.match((await call('list_split_inbox', {})).text, /"Costco" \$84\.20/);
+  assert.match((await call('what_needs_me', {})).text, /To split: "Costco"/);
+  r = await call('split_inbox_item', { item: id, group: 'Maple St' });
+  assert.ok(!r.isError, r.text); assert.notStrictEqual(r.structuredContent.id, eid);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_123'] })).structuredContent.items[0].state, 'split');
+  assert.doesNotMatch((await call('list_split_inbox', {})).text, /Costco/);
+  assert.strictEqual((await ana.write({ op: 'delete', path: 'expenses/' + r.structuredContent.id })).status, 200);
+
+  // one kept as "only mine" and then sent again goes back on the list, instead of being refused while it shows nowhere
+  r = await call('inbox_add', { title: 'Lunch', amount: 20, ref: 'bud_tx_456' });
+  assert.match(r.text, /^Back in "To split"/); assert.strictEqual(r.structuredContent.duplicate, false);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_456'] })).structuredContent.items[0].state, 'waiting');
+  assert.match((await call('list_split_inbox', {})).text, /"Lunch" \$20\.00/);
+  for (const item of ['Lunch', id]) assert.ok(!(await call('dismiss_inbox_item', { item })).isError);   // leave the list empty for the tests after this one
 });
 
 test('each person links their own assistants from the app, and only they can disconnect them', async () => {

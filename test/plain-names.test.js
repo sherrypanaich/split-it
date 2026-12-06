@@ -69,7 +69,8 @@ test('on a phone: plain names in To split and in a group, nothing past the edge,
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Toronto' });
     const [k, ...v] = cookie.split('=');
     await ctx.addCookies([{ name: k, value: v.join('='), domain: '127.0.0.1', path: '/' }]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('hs.news', '2.8.1'); } catch (e) {} });   // the What's new card quotes a bank name on purpose
+    // the What's new card quotes a bank name on purpose, so it is marked as read (whatever version the page is on)
+    await ctx.addInitScript(v => { try { localStorage.setItem('hs.news', v); } catch (e) {} }, /const NEWS = \{ v:'([\d.]+)'/.exec(PAGE)[1]);
     const p = await ctx.newPage(); p.setDefaultTimeout(10000);
     await p.clock.setFixedTime(new Date('2026-12-05T10:00:00-05:00'));
     p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.dismiss().catch(() => {}));
@@ -103,8 +104,11 @@ test('on a phone: plain names in To split and in a group, nothing past the edge,
   } finally { if (browser) await browser.close(); proc.kill(); fs.rmSync(DIR, { recursive: true, force: true }); }
 });
 
-test('version and notes say v2.8.1', () => {
-  assert.match(fs.readFileSync(SERVER, 'utf8'), /const VERSION = '2\.8\.1'/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8'), /^## v2\.8\.1 · /m);
-  assert.match(PAGE, /const NEWS = \{ v:'2\.8\.1'/);
+test('the notes have v2.8.1, and the version is the newest entry in the notes', () => {
+  const notes = fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8');
+  assert.match(notes, /^## v2\.8\.1 · /m);
+  // not pinned to one number, so the next release doesn't fail here
+  const top = /^## v(\d+\.\d+\.\d+) · /m.exec(notes)[1].replace(/\./g, '\\.');
+  assert.match(fs.readFileSync(SERVER, 'utf8'), new RegExp("const VERSION = '" + top + "'"));
+  assert.match(PAGE, new RegExp("const NEWS = \\{ v:'" + top + "'"));
 });

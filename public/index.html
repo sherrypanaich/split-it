@@ -1139,6 +1139,9 @@ const ordinal = n => n + (n%100>=11&&n%100<=13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[
 const plainCents = v => { let t = String(v??'').trim().replace(/^[$€£₹]\s*/,''); if(!t) return 0; if(/^\d+,\d{1,2}$/.test(t)) t = t.replace(',','.'); else if(/^(\d+|\d{1,3}(,\d{3})+)(\.\d{0,2})?$|^\.\d{1,2}$/.test(t)) t = t.replace(/,/g,''); else return null; const [w,f=''] = t.split('.'); return w.length > 10 ? null : Number(w||0)*100 + Number((f+'00').slice(0,2)); };
 const toCents = v => plainCents(v) || 0;
 const amtBad = v => plainCents(v) === null;
+// Puts the cursor in a box a moment after a sheet opens, unless the person is already typing in another box by then:
+// on a slow phone the jump came late, and what was being typed for the title landed in the amount.
+const focusSoon = (el, ms, opt) => setTimeout(() => { const a = document.activeElement; if(!el || !el.isConnected || (a && a !== el && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return; el.focus(opt); }, ms);
 const amtMsg = v => `“${String(v).trim().slice(0,16)}” isn’t a plain amount. Type it like 1234.56 or 1,234.56.`;
 const monthLabel = (ym, short) => { const [y,m]=ym.split('-').map(Number); return new Date(y,m-1,1).toLocaleDateString('en-CA',short?{month:'short'}:{month:'long',year:'numeric'}); };
 const monthName = ym => monthLabel(ym).split(' ')[0];
@@ -1881,7 +1884,7 @@ function bindPayChips(sh, totalFn, onChange, startPart){
     else { pa.value = ''; pa.focus(); }
     refresh(); onChange && onChange(); });
   pa.addEventListener('input', () => { picked = null; refresh(); });
-  if(startPart){ pa.value = ''; setTimeout(() => pa.focus(), 60); }
+  if(startPart){ pa.value = ''; focusSoon(pa, 60); }
   refresh();
   return refresh;
 }
@@ -2545,7 +2548,7 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.8.1', lines:[
+const NEWS = { v:'2.8.2', lines:[
   ['Plain names', 'A charge sent over from Budget it reads the way you’d say it: “COSTCO WHOLESALE W1265 BRAMPTON ON” is Costco. A title you typed is left alone.'],
   ['Nothing cut off', 'Long names wrap onto a second line instead of running off the edge, and the dots between details no longer hang at the end of a line.'],
   ['Friends says more', 'Under each friend is the last thing between you, instead of “you owe” written twice.'] ] };
@@ -3582,7 +3585,7 @@ function openExpense(opts={}){
       b.querySelector('#phAdd')?.addEventListener('click', pick); b.querySelector('#phChange')?.addEventListener('click', pick);
       b.querySelector('#phDel')?.addEventListener('click', () => { st.photo = null; drawPhoto(); }); };
     drawPhoto();
-    if(!st.amount && !st.variable && st.mode!=='items') setTimeout(()=>$('#amt').focus({preventScroll:true}),80);
+    if(!st.amount && !st.variable && st.mode!=='items') focusSoon($('#amt'), 80, {preventScroll:true});
     $('#save').onclick = async () => {
       const {a, inp, ok} = check(); if(!ok) return;
       const date = $('#dt').value || today(), title = $('#ttl').value.trim().slice(0,60), note = ($('#nt')?.value||'').trim().slice(0,200);
@@ -3917,7 +3920,7 @@ function fillAmount(id){
       sh.querySelector('#fs').innerHTML = Object.keys(computeSplit(100000, mode, input, e._id)).map(mid=>`<div class="srow">${av(mid,'sm')}<span class="nm">${esc(youOr(mid))}</span><span class="share">${a?money(sp[mid]||0):'—'}</span></div>`).join('');
       const fn = sh.querySelector('#fn'); fn.hidden = !amtBad(inp.value); fn.textContent = fn.hidden ? '' : amtMsg(inp.value);
       ok.disabled = !a; return {a, sp}; };
-    inp.oninput = draw; draw(); setTimeout(()=>inp.focus(),80);
+    inp.oninput = draw; draw(); focusSoon(inp, 80);
     ok.onclick = async () => { const {a, sp} = draw(); if(!a) return; ok.disabled = true;
       if(await write(()=>db.doc('expenses/'+id).update({amount:a, split:sp, splitMode:mode, splitInput:input, status:null, people:[...new Set([e.paidBy, ...Object.keys(sp)])], editedAt:Date.now(), editedBy:myUid, v:e.v||0}))){ closeSheet(); toast('Added to everyone’s balance'); }
       else if(lastStale){ closeSheet(); await reloadEntry(id); setTimeout(()=>openDetail(id), 300); }
