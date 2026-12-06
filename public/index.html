@@ -2573,10 +2573,9 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.9.0', lines:[
-  ['A picture that fits', 'An expense nobody gave a category gets the picture its name suggests: a cart for Costco, a fork for pizza night, a house for rent.'],
-  ['Friends, the same everywhere', 'Home shows each friend the way Friends does: the last thing between you two, how much, and which way.'],
-  ['Settings on the side', 'On a laptop the side bar runs the full height, with Settings at the bottom, the same as Budget it and Drive it.'] ] };
+const NEWS = { v:'2.9.1', lines:[
+  ['Your assistant asks instead of guessing', 'An expense given both a group and one person, or a share below zero, is no longer added in a way you did not mean. It says what to change.'],
+  ['Same-named charges, told apart', 'Two charges waiting in To split with the same name are listed with their day and amount, so the right one gets shared.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';

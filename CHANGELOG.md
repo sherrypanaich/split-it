@@ -1,5 +1,18 @@
 # What's new in Split it
 
+## v2.9.1 · December 6, 2026
+
+**Your assistant says what is wrong instead of doing something else.** A handful of requests through the assistant connector used to be carried out in a way nobody asked for. They are now refused with a plain reason.
+
+### Fixed
+- **A group and one person together.** An expense sent with both a group and "with" one person was quietly split between the whole group. It is now refused, with how to share it with only some people in the group.
+- **A share below zero.** Shares like "me −1, Alex 2" used to drop the person with the minus and put the whole expense on the other one. A share has to be 0 or more now. A share of 0 still leaves that person out.
+- **An amount that is too big says so.** Anything over $1,000,000 was answered with "Amount must be more than 0."
+- **A blank group name no longer picks your only group.**
+- **Two waiting charges with the same name are told apart.** When two charges in To split share a name, the answer lists each with its day, amount and id, so the right one is shared.
+- **"Since" has to be a real day.** Asking for expenses since February 30 is refused instead of quietly answered.
+- **An expense with a broken day or title can't be saved.** The app never sends one, but another program could: a number where the day or the title belongs was saved as it came, and from then on the month statement and the assistant's list of expenses failed for everyone in the group. A day also has to be a real day on the calendar.
+
 ## v2.9.0 · December 6, 2026
 
 **Easier to read at a glance.** Expenses get a picture that fits, details are split by small dots, and the laptop side bar matches your other apps.
