@@ -48,3 +48,9 @@ test('an on/off switch sits at the right with a dark knob, as in Home it and Dri
   assert.match(css, /html:not\(#_\) \.toggle input\[type=checkbox\]\{order:2;margin:0;background:var\(--surface-200\);border:2px solid var\(--line-strong\)\}/);
   assert.match(css, /html:not\(#_\) \.toggle input\[type=checkbox\]:checked::after\{background:var\(--on-glow\)\}/);
 });
+
+test('on a small phone nothing is cut or overlaps: spend strip, rows of buttons, statement amounts, split choices', () => {
+  assert.match(css, /@media \(max-width:379px\)\{html:not\(#_\) \.tiles\.one \.tile svg\{display:none\}\}/);
+  const small = css.slice(css.lastIndexOf('@media (max-width:359px){'));
+  for (const sel of ['.gacts .btn{font-size:15px', '.sheet .foot .btn{font-size:15px}', '.sheet .foot .btn.primary:not(:only-child){flex:1.4}', '.stm-sum.big b{font-size:1rem', '.seg.five button{font-size:13px']) assert.ok(small.includes(sel), sel);
+});

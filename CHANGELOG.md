@@ -17,6 +17,9 @@
 - **Switches match your other apps.** An on/off choice such as "Remind people who owe me" has its words first and the switch at the right, with the same dark knob as in Home it and Drive it.
 - **Tablets get the side bar too.** From tablet width up, the side bar runs the full height with Settings at the bottom, the same as on a laptop and in your other apps.
 
+### Fixed
+- **Small phones.** On a phone narrower than most (320 wide), this month's spend sat on top of last month's on Home, "Record payment" and "Expenses" were cut off, and the three amounts at the top of a statement ended in "…". Each now fits.
+
 ## v2.9.0 · December 6, 2026
 
 **Easier to read at a glance.** Expenses get a picture that fits, details are split by small dots, and the laptop side bar matches your other apps.

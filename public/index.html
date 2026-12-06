@@ -1078,6 +1078,16 @@ html:not(#_) .toggle input[type=checkbox]{order:2;margin:0;background:var(--surf
 html:not(#_) .toggle input[type=checkbox]::after{width:22px;height:22px;background:var(--ink-muted);box-shadow:none}
 html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow);border-color:var(--glow)}
 html:not(#_) .toggle input[type=checkbox]:checked::after{background:var(--on-glow)}
+/* v2.10.0: on a small phone (under 360 wide) nothing is cut or sits on top of its neighbour: the month's spend drops its little
+   chart, and the buttons in a row of three and at the foot of a pop-up use slightly smaller letters. */
+@media (max-width:379px){html:not(#_) .tiles.one .tile svg{display:none}}
+@media (max-width:359px){
+  html:not(#_) .gacts .btn{font-size:15px;padding:0 4px}
+  html:not(#_) .sheet .foot .btn{font-size:15px}
+  html:not(#_) .sheet .foot .btn.primary:not(:only-child){flex:1.4}
+  html:not(#_) .stm-sum>div{padding:10px 8px}html:not(#_) .stm-sum.big b{font-size:1rem;letter-spacing:-.01em}
+  html:not(#_) .seg.five button{font-size:13px;padding-left:2px;padding-right:2px;letter-spacing:-.01em}
+}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
