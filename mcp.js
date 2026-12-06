@@ -421,6 +421,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const norm = s => String(s || '').trim().toLowerCase();
   // Find a person by name among a list of ids (accounts and guests). Exact name, then first name, then prefix.
   function pick(name, ids) {
+    // a name is text: {"person": "Alex", "share": 3} in a list of names used to be answered with: No one called "[object Object]"
+    if (name != null && typeof name !== 'string') return { err: 'A name has to be text, like "Alex". For an uneven split use shares, like {"me": 1, "Alex": 3}, or exact_amounts.' };
     const n = norm(name); if (!n) return { err: 'No name given.' };
     if (['me', 'i', 'myself', 'you'].includes(n)) return { id: '__me__' };
     const named = ids.map(id => ({ id, all: [nameOf(id), h.users().users[id]?.name].filter(Boolean).map(norm) }));

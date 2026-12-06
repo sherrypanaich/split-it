@@ -97,6 +97,12 @@ test('two waiting charges with the same name are told apart by day, amount and i
   assert.ok(!done.bad, done.text); assert.equal(done.data.totalCents, 1500);
 });
 
+test('a name that is not text gets a sentence that says what to send', async () => {
+  const r = await tool('add_expense', { title: 'Odd pizza', amount: 60, group: 'Maple House', split_between: [{ person: 'me', share: 1 }, { person: 'Ben', share: 3 }] });
+  assert.ok(r.bad); assert.doesNotMatch(r.text, /object Object/); assert.match(r.text, /A name has to be text.*use shares/);
+  assert.doesNotMatch((await tool('recent_expenses', {})).text, /Odd pizza/);
+});
+
 test('"since" has to be a real day', async () => {
   const r = await tool('recent_expenses', { since: '2026-02-30' });
   assert.ok(r.bad); assert.match(r.text, /since must be a real day/);
