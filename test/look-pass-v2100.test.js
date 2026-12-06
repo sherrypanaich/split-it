@@ -31,7 +31,9 @@ test('the side rail runs the full height with Settings at the bottom from tablet
 
 test('the first day shows one short list of first steps instead of three empty boxes', () => {
   const home = between('function viewHome(', '\nfunction ');
-  assert.match(home, /if\(canWrite && !myGroups\(\)\.length && !friendIds\(\)\.length && !alive\(myEntries\(\)\)\.length\)\{/);
+  assert.match(home, /const firstDay = canWrite && !myGroups\(\)\.length && !friendIds\(\)\.length && !alive\(myEntries\(\)\)\.length;/);
+  assert.match(home, /if\(!firstDay\) h \+= newsCard\(\);/);   // no What's new card on day one
+  assert.match(home, /if\(firstDay\)\{/);
   assert.match(home, /<h2>Get started<\/h2>/);
   for (const id of ['newGroup', 'addFriend', 'firstAdd']) assert.match(home, new RegExp("step\\(\\d, '" + id + "'"));
   assert.match(PAGE, /on\('#firstAdd','onclick',\(\)=>document\.getElementById\('addBtn'\)\.click\(\)\)/);

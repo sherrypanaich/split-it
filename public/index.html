@@ -2619,7 +2619,8 @@ function viewHome(){
     <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
     ${(() => { const m = recSum(moneyRecord().filter(x => (x.e.date||'').startsWith(cur))); return m.out || m.in ? `<button class="hrec" id="homeRec" type="button"><span class="dots"><span>${esc(monthLabel(cur,true))} <b>${money(m.out)}</b> out to friends</span><span><b>${money(m.in)}</b> back in ›</span></span></button>` : ''; })()}
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
-  h += newsCard();
+  const firstDay = canWrite && !myGroups().length && !friendIds().length && !alive(myEntries()).length;
+  if(!firstDay) h += newsCard();   // what changed in an update means nothing on day one
   h += statementCard();
   h += inboxCards();
   h += notSavedCard();
@@ -2632,7 +2633,7 @@ function viewHome(){
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
   }
   // v2.10.0 first day: nothing to show yet, so one short list of first steps instead of three empty boxes
-  if(canWrite && !myGroups().length && !friendIds().length && !alive(myEntries()).length){
+  if(firstDay){
     const step = (n, id, t, m) => `<button class="row first" type="button" id="${id}"><span class="stepn" aria-hidden="true">${n}</span><div class="body"><div class="t">${t}</div><div class="m">${m}</div></div><span class="chev">›</span></button>`;
     h += installCard();
     h += `<div class="sec-h"><h2>Get started</h2></div><div class="card">${step(1, 'newGroup', 'Start a group', 'For your house, a trip or a team: one shared tab')}${step(2, 'addFriend', 'Or add a friend', 'For a dinner or a ride. They don’t need the app')}${step(3, 'firstAdd', 'Then add what you paid', matchMedia('(min-width:760px)').matches ? 'Type it above like a text, or use Add expense' : 'Type it above like a text, or tap the plus')}</div>`;
