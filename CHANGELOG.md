@@ -18,6 +18,7 @@
 - **Letters on the coloured circles are easier to read.** The first letter of a name is now dark on every colour. White on red, green or teal was too faint.
 - **Delete is quieter.** In an expense, a bill, a chore and a contact, Delete was a filled red button sitting where Save usually is. It is now an outlined red button, the same as in Budget it and Drive it.
 - **Tablets get the side bar too.** From tablet width up, the side bar runs the full height with Settings at the bottom, the same as on a laptop and in your other apps.
+- **Buttons answer the mouse.** On a laptop, a button changes shade when the pointer is over it, so you can tell what a click will hit. Touch screens are unchanged.
 
 ### Fixed
 - **Small phones.** On a phone narrower than most (320 wide), this month's spend sat on top of last month's on Home, "Record payment" and "Expenses" were cut off, and the three amounts at the top of a statement ended in "…". Each now fits.

@@ -82,3 +82,10 @@ test('an amount from ten thousand up in the three small tiles is set smaller on 
   assert.equal((PAGE.match(/\$\{tileAmt\(/g) || []).length, 9);
   assert.match(css, /@media \(max-width:480px\)\{html:not\(#_\) \.stm-sum b\.long\{font-size:\.94rem;letter-spacing:-\.02em\}html:not\(#_\) \.stm-sum b\.xlong\{font-size:\.84rem;letter-spacing:-\.02em\}\}/);
 });
+
+test('with a mouse a button answers when the pointer is over it, and only where there is a mouse', () => {
+  const hov = css.slice(css.indexOf('@media (hover:hover){'));
+  assert.ok(hov.includes("html:not(#_) .btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}"));
+  assert.ok(hov.includes("html:not(#_) .btn.primary:not(:disabled):hover{filter:brightness(1.08)}"));
+  assert.ok(hov.includes("html:not(#_) .btn.danger:not(:disabled):hover{background:var(--alert-soft)}"));
+});

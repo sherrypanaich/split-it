@@ -1097,6 +1097,8 @@ html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-co
 /* Three small tiles on a phone: an amount from ten thousand up is set smaller instead of ending in dots. */
 @media (max-width:480px){html:not(#_) .stm-sum b.long{font-size:.94rem;letter-spacing:-.02em}html:not(#_) .stm-sum b.xlong{font-size:.84rem;letter-spacing:-.02em}}
 @media (max-width:359px){html:not(#_) .stm-sum b.long,html:not(#_) .stm-sum b.xlong{font-size:.78rem}html:not(#_) .stm-sum>div{display:grid;align-content:space-between}}
+/* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
+@media (hover:hover){html:not(#_) .btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}html:not(#_) .btn.primary:not(:disabled):hover{filter:brightness(1.08)}html:not(#_) .btn.danger:not(:disabled):hover{background:var(--alert-soft)}html:not(#_) .icon-btn:hover{filter:brightness(1.15)}}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
