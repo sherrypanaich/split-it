@@ -2582,7 +2582,7 @@ function newsCard(){
   if(!seen){ try{ if(Date.now() - (S.people[myUid]?.joinedAt||0) < 864e5){ localStorage.setItem('hs.news', NEWS.v); return ''; } }catch(e){ return ''; } }
   if(seen === NEWS.v) return '';
   return `<div class="banner" id="newsCard" style="margin-top:14px"><b>What’s new in v${NEWS.v}</b>${NEWS.lines.map(([t,d])=>`<div style="margin-top:6px"><b>${esc(t)}.</b> ${esc(d)}</div>`).join('')}
-    <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="btn sm primary" id="newsOk">Got it</button><a href="https://github.com/sherrypanaich/split-it/releases" target="_blank" rel="noopener" style="color:inherit;font-weight:700">Everything that changed</a></div></div>`;
+    <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="btn sm primary" id="newsOk">Got it</button><a href="https://github.com/sherrypanaich/split-it/releases" target="_blank" rel="noopener" style="color:inherit;font-weight:700;display:inline-flex;align-items:center;min-height:44px">Everything that changed</a></div></div>`;
 }
 function viewHome(){
   const t = myTotals(), cur = ymOf(new Date());
