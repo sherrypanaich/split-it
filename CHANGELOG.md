@@ -13,6 +13,7 @@
 - **"Since" has to be a real day.** Asking for expenses since February 30 is refused instead of quietly answered.
 - **An expense with a broken day or title can't be saved.** The app never sends one, but another program could: a number where the day or the title belongs was saved as it came, and from then on the month statement and the assistant's list of expenses failed for everyone in the group. A day also has to be a real day on the calendar.
 - **One that was already saved is mended.** If such an expense got in before this version, its day becomes the day it was added the next time Split it starts, so the month statement, the month summary and the money record work again.
+- **A year that is a slip of the finger.** An expense or payment dated in 2062, 9999 or 0206 was saved and then sat at the top of every list and in no month anyone opens. A day before 2000 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the day."
 
 ## v2.9.0 · December 6, 2026
 

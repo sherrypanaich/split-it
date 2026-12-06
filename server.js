@@ -553,6 +553,9 @@ function entryProblem(uid, p, before, after, alsoNew = new Set()) {   // -> what
   // failed for everyone in the group. Only what this save changes is checked, so an old entry can still be edited.
   for (const k of ['title', 'note', 'category', 'date']) if (after[k] != null && typeof after[k] !== 'string' && (fresh || before[k] !== after[k])) return `The ${k === 'date' ? 'day' : k} has to be text.`;
   if (after.date && (fresh || before.date !== after.date) && !realDay(after.date)) return 'The day has to be a real one that looks like 2026-12-06.';
+  // and in a year that can be meant: 2062 or 0206 for 2026 is a slip of the finger, and such an entry sat at the top (or
+  // the bottom) of every list and in no month anyone opens
+  if (after.date && (fresh || before.date !== after.date) && (after.date < '2000-01-01' || +after.date.slice(0, 4) > new Date().getFullYear() + 1)) return `The year ${after.date.slice(0, 4)} doesn’t look right. Check the day.`;
   // moving an entry to another group (or out of one) checks it again, strictly: everyone on it must be in the new place
   const moved = !fresh && (before.groupId || null) !== (after.groupId || null);
   const changed = fresh || moved || before.kind !== after.kind || before.amount !== after.amount || (pay

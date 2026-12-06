@@ -112,6 +112,13 @@ test('an expense whose day or title is not text is not saved, so the month state
     const r = await ben.set('expenses/bad' + (++i), { ...base, ...extra });
     assert.equal(r.status, 422, what); assert.match(r.data.error, /has to be text|has to be a real one/, what);
   }
+  // a year that is a slip of the finger (2062, 0206) is refused too; next year is fine
+  const y = new Date().getFullYear();
+  for (const d of ['9999-12-31', (y + 2) + '-01-15', '0206-12-06', '1999-12-31']) {
+    const r = await ben.set('expenses/bad' + (++i), { ...base, title: 'Tea', date: d });
+    assert.equal(r.status, 422, d); assert.match(r.data.error, /The year \d{4} doesn’t look right/, d);
+  }
+  assert.equal((await ben.set('expenses/nextyear', { ...base, title: 'Trip deposit', date: (y + 1) + '-03-01' })).status, 200);
   // the usual shape is saved, and so is an edit of it
   assert.equal((await ben.set('expenses/good1', { ...base, title: 'Tea', date: '2026-12-06', note: 'green' })).status, 200);
   assert.equal((await ben.write({ op: 'update', path: 'expenses/good1', data: { title: 'Green tea' } })).status, 200);
