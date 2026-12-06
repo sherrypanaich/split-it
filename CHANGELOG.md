@@ -1,5 +1,19 @@
 # What's new in Split it
 
+## v2.10.0 · December 6, 2026
+
+**More on each screen, less to scroll.** A group's month sits on its card, chores and the money record read in two clean lines, and the first day starts with three steps.
+
+### New
+- **A group's month at a glance.** A group's page says what everyone spent this month and your share of it, on the card at the top. Paying a friend back does not count as spending.
+- **First steps on the first day.** With no groups, friends or expenses yet, Home shows one short list (start a group, add a friend, add what you paid) instead of three empty boxes, and it fits on one phone screen.
+
+### Improved
+- **Chores keep their whole name.** When a chore is due moved to the second line, beside whose turn it is, so the name is no longer squeezed between a label and the Done button.
+- **The money record is shorter.** Each row is two lines: what it was and how much, then the details across the full width. More rows fit on a screen.
+- **People in a group fit on one line.** The names at the top of a group are smaller chips, so the last person is not left alone on a second row.
+- **Tablets get the side bar too.** From tablet width up, the side bar runs the full height with Settings at the bottom, the same as on a laptop and in your other apps.
+
 ## v2.9.0 · December 6, 2026
 
 **Easier to read at a glance.** Expenses get a picture that fits, details are split by small dots, and the laptop side bar matches your other apps.

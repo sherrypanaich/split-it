@@ -1,0 +1,38 @@
+// v2.10.0 look pass: chores, the money record, a group's month, the tablet rail and the first day.
+// These read the page's source, so they run anywhere. Run with: node --test test/look-pass-v2100.test.js
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const PAGE = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+const css = PAGE.slice(PAGE.indexOf('<style>'), PAGE.indexOf('</style>'));
+const between = (a, b) => { const i = PAGE.indexOf(a); assert.ok(i >= 0, 'not found: ' + a); return PAGE.slice(i, PAGE.indexOf(b, i + a.length)); };
+
+test('a chore keeps its whole name: the due date sits on the second line with whose turn it is', () => {
+  assert.match(PAGE, /<div class="m chorem"><span>/);
+  assert.match(css, /html:not\(#_\) \.chorem\{display:flex;flex-wrap:wrap/);
+});
+
+test('a group page says what the group spent this month and your share of it', () => {
+  const g = between('function viewGroup(', '\nfunction ');
+  assert.match(g, /spent, everyone<\/small>/);
+  assert.match(g, /<small>Your share<\/small>/);
+  assert.match(g, /e\.kind!=='payment'/);   // paying a friend back is not spending
+});
+
+test('a money record row is two lines: what and how much, then the details', () => {
+  assert.match(css, /html:not\(#_\) \.rec-row\{display:grid/);
+});
+
+test('the side rail runs the full height with Settings at the bottom from tablet width up', () => {
+  assert.match(css, /@media \(min-width:760px\)\{[^@]*nav\.tabs \.in\{[^}]*height:100%/);
+});
+
+test('the first day shows one short list of first steps instead of three empty boxes', () => {
+  const home = between('function viewHome(', '\nfunction ');
+  assert.match(home, /if\(canWrite && !myGroups\(\)\.length && !friendIds\(\)\.length && !alive\(myEntries\(\)\)\.length\)\{/);
+  assert.match(home, /<h2>Get started<\/h2>/);
+  for (const id of ['newGroup', 'addFriend', 'firstAdd']) assert.match(home, new RegExp("step\\(\\d, '" + id + "'"));
+  assert.match(PAGE, /on\('#firstAdd','onclick',\(\)=>document\.getElementById\('addBtn'\)\.click\(\)\)/);
+});
