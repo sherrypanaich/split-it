@@ -15,6 +15,7 @@
 - **One that was already saved is mended.** If such an expense got in before this version, its day becomes the day it was added the next time Split it starts, so the month statement, the month summary and the money record work again.
 - **A year that is a slip of the finger.** An expense or payment dated in 2062, 9999 or 0206 was saved and then sat at the top of every list and in no month anyone opens. A day before 2000 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the day."
 - **A name that isn’t text.** When an assistant sent the people to split between in the wrong shape, the answer was: No one called "[object Object]". It now says a name has to be text and how to send an uneven split.
+- **"False" means no.** A yes or no sent by an assistant as the word "false" counted as yes, so a repeat marked "again: false" was added a second time. The words are now read as meant and anything else is refused.
 
 ## v2.9.0 · December 6, 2026
 

@@ -1119,6 +1119,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const v = args[k], types = [].concat(def.type || []); if (v == null) continue;
         if (types.includes('string') && !types.includes('object') && !types.includes('array') && !types.includes('boolean') && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be text.`);
         if ((types.includes('number') || types.includes('integer')) && types.length === 1 && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be a number.`);
+        // yes or no has to be true or false: the words "true" and "false" are read as meant, anything else is refused
+        // (the word "false" used to count as yes)
+        if (types.length === 1 && types[0] === 'boolean' && typeof v !== 'boolean') {
+          const w = typeof v === 'string' ? v.trim().toLowerCase() : '';
+          if (w === 'true' || w === 'yes') args[k] = true; else if (w === 'false' || w === 'no') args[k] = false; else throw new Error(`${k} has to be true or false.`);
+        }
       }
       const r = t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
       return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };

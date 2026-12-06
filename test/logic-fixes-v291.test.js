@@ -101,6 +101,9 @@ test('a name that is not text gets a sentence that says what to send', async () 
   const r = await tool('add_expense', { title: 'Odd pizza', amount: 60, group: 'Maple House', split_between: [{ person: 'me', share: 1 }, { person: 'Ben', share: 3 }] });
   assert.ok(r.bad); assert.doesNotMatch(r.text, /object Object/); assert.match(r.text, /A name has to be text.*use shares/);
   assert.doesNotMatch((await tool('recent_expenses', {})).text, /Odd pizza/);
+  // yes or no is true or false: anything else is refused (the word "false" used to count as yes)
+  const m = await tool('add_expense', { title: 'Odd pizza', amount: 60, group: 'Maple House', again: 'maybe' });
+  assert.ok(m.bad); assert.match(m.text, /again has to be true or false/);
 });
 
 test('"since" has to be a real day', async () => {
