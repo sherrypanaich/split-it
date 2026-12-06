@@ -74,7 +74,14 @@ test('the app’s own checks: a split that adds up, who pays whom, no payment re
     const o = await phone('Olivia'), b = await phone('Ben');
 
     // ---------- Add expense: every way a split can fail to add up is said out loud, and Save waits ----------
-    await group(o); await o.click('#gAdd'); await o.waitForSelector('#amt');
+    // the cursor goes to the amount a moment after the form opens, but not when the person is already in another box
+    // (the late jump put what was being typed for the title into the amount, and Save stayed off)
+    await group(o); await o.evaluate(() => { document.querySelector('#gAdd').click(); document.querySelector('#ttl').focus(); });
+    await o.waitForTimeout(300);
+    assert.strictEqual(await o.evaluate(() => document.activeElement.id), 'ttl', 'the cursor stays in the title');
+    await o.keyboard.press('Escape'); await o.waitForSelector('#amt', { state: 'detached' });
+    await o.click('#gAdd'); await o.waitForSelector('#amt'); await o.waitForTimeout(200);
+    assert.strictEqual(await o.evaluate(() => document.activeElement.id), 'amt', 'left alone, the cursor is in the amount');
     const form = async () => o.evaluate(() => ({ note: document.querySelector('#sn').textContent, off: document.querySelector('#save').disabled }));
     await o.fill('#amt', '90'); await o.fill('#ttl', 'Groceries');
     assert.deepStrictEqual(await form(), { note: 'Split 3 ways.', off: false });

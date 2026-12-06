@@ -69,7 +69,8 @@ test('on a phone: plain names in To split and in a group, nothing past the edge,
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/Toronto' });
     const [k, ...v] = cookie.split('=');
     await ctx.addCookies([{ name: k, value: v.join('='), domain: '127.0.0.1', path: '/' }]);
-    await ctx.addInitScript(() => { try { localStorage.setItem('hs.news', '2.8.1'); } catch (e) {} });   // the What's new card quotes a bank name on purpose
+    // the What's new card quotes a bank name on purpose, so it is marked as read (whatever version the page is on)
+    await ctx.addInitScript(v => { try { localStorage.setItem('hs.news', v); } catch (e) {} }, /const NEWS = \{ v:'([\d.]+)'/.exec(PAGE)[1]);
     const p = await ctx.newPage(); p.setDefaultTimeout(10000);
     await p.clock.setFixedTime(new Date('2026-12-05T10:00:00-05:00'));
     p.on('pageerror', e => errors.push(String(e))); p.on('dialog', d => d.dismiss().catch(() => {}));
