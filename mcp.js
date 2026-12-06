@@ -444,6 +444,19 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   // A date's day on the laptop's clock (the TZ setting). Never toISOString().slice(0, 10): that is the day in UTC.
   const dayOf = d => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const today = () => dayOf(new Date());
+  // A month as assistants send it: 2026-11, "this month", "last month", or a month's name (the latest one that isn't
+  // after this month). Anything else is refused: "2026-13" used to be answered as an empty month.
+  const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const monthOf = (v, def) => {
+    if (v == null || v === '') return def;
+    const x = String(v).trim().toLowerCase(), now = new Date(), ym = (y, m) => dayOf(new Date(y, m, 1)).slice(0, 7);
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(x)) return x;
+    if (x === 'this month') return ym(now.getFullYear(), now.getMonth());
+    if (x === 'last month') return ym(now.getFullYear(), now.getMonth() - 1);
+    const i = x.length >= 3 ? MONTHS.findIndex(n => n === x || n.slice(0, 3) === x) : -1;
+    if (i >= 0) return ym(now.getFullYear() - (i > now.getMonth() ? 1 : 0), i);
+    throw new Error('Month must look like 2026-11, or “this month”, “last month” or a month’s name like “October”.');
+  };
   // The odd cent goes where the page puts it: the server's split engine, seeded with the expense id, so editing
   // an assistant-made expense in the app never moves a cent.
   // Every write goes through the same checks as a save from the app (server.js canWrite and entryProblem).
@@ -1001,11 +1014,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'month_summary', title: 'A month in a group',
       description: 'Sums up one month of spending in a Split it group: the total, the signed-in person’s share, what they paid, spending by category and the biggest expenses. Defaults to the current month.' + USER_TEXT,
-      inputSchema: { type: 'object', additionalProperties: false, required: ['group'], properties: { group: { type: 'string', description: 'Group name' }, month: { type: 'string', description: 'YYYY-MM, defaults to this month' } } },
+      inputSchema: { type: 'object', additionalProperties: false, required: ['group'], properties: { group: { type: 'string', description: 'Group name' }, month: { type: 'string', description: 'YYYY-MM, or “this month”, “last month” or a month’s name. Defaults to this month' } } },
       annotations: { readOnlyHint: true },
       run(uid, a) {
         const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err);
-        const ym = a.month || today().slice(0, 7); if (!/^\d{4}-\d\d$/.test(ym)) throw new Error('Month must look like 2026-11.');
+        const ym = monthOf(a.month, today().slice(0, 7));
         const list = h.sharedEntries().filter(e => e.groupId === r.g.id && e.kind !== 'payment' && (e.date || '').startsWith(ym));
         if (!list.length) return `Nothing was spent in ${q(r.g.name)} in ${ym}.`;
         const total = list.reduce((t, e) => t + e.amount, 0), mine = list.reduce((t, e) => t + ((e.split || {})[uid] || 0), 0), paid = list.filter(e => e.paidBy === uid).reduce((t, e) => t + e.amount, 0);
@@ -1017,11 +1030,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'month_statement', title: 'My month statement',
       description: 'The signed-in person’s statement for one month across every group they are in: what each house spent, their share and what they paid, which entries changed after the month closed, and who they owe or are owed right now, with the other person’s e-Transfer details when their profile has them. A month closes on the 1st of the next month, when everyone’s statement goes out. Defaults to last month. The numbers also come back as structured data.' + USER_TEXT,
-      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, defaults to last month' } } },
+      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, or “this month”, “last month” or a month’s name. Defaults to last month' } } },
       annotations: { readOnlyHint: true },
       run(uid, a) {
         const now = new Date(), last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        const ym = a.month || dayOf(last).slice(0, 7); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Month must look like 2026-11.');
+        const ym = monthOf(a.month, dayOf(last).slice(0, 7));
         const d = h.statementFor(uid, ym), per = perPerson(uid);   // per: + they owe the person, private one-on-ones included
         const owes = Object.entries(per).filter(([, v]) => v < 0).sort((x, y) => x[1] - y[1]).map(([id, v]) => ({ id, amount: -v, et: h.users().users[id] ? String((docs()['people/' + id] || {}).etransfer || '') : '' }));
         const owed = Object.entries(per).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]).map(([id, v]) => ({ id, amount: v }));
@@ -1038,10 +1051,10 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'money_record', title: 'Money out to friends and back in',
       description: 'The signed-in person’s money record for one month (default this month): every time they paid for a friend or paid a friend (out), and every time a friend paid them or paid for them (in), with where the two of them stood right after it, and the totals out and in. Same as Activity, Money record in the app. Optionally one friend.' + USER_TEXT,
-      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, defaults to this month' }, friend: { type: 'string', description: 'A friend’s name (optional)' } } },
+      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, or “this month”, “last month” or a month’s name. Defaults to this month' }, friend: { type: 'string', description: 'A friend’s name (optional)' } } },
       annotations: { readOnlyHint: true },
       run(uid, a) {
-        const ym = a.month || dayOf(new Date()).slice(0, 7); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Month must look like 2026-11.');
+        const ym = monthOf(a.month, dayOf(new Date()).slice(0, 7));
         const rec = [];
         for (const e of [...h.sharedEntries().filter(x => (x.people || []).includes(uid)), ...privEntries(uid)]) {
           if (e.carried) continue;

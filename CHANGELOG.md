@@ -17,6 +17,7 @@
 - **A name that isn’t text.** When an assistant sent the people to split between in the wrong shape, the answer was: No one called "[object Object]". It now says a name has to be text and how to send an uneven split.
 - **"False" means no.** A yes or no sent by an assistant as the word "false" counted as yes, so a repeat marked "again: false" was added a second time. The words are now read as meant and anything else is refused.
 - **A charge that is gone in Budget it leaves To split.** When your bank took a pending charge back, or you deleted a cash purchase in Budget it, it stayed in To split here as a charge with nothing behind it. Budget it now takes it off the list (this needs Budget it v1.10.1 too).
+- **"Last month" is a month.** An assistant asking for the statement for "last month" or "November" was told the month must look like 2026-11. Those are now understood, as they already are in Budget it, and a month that doesn't exist (2026-13) is refused instead of answered as an empty month.
 
 ## v2.9.0 · December 6, 2026
 

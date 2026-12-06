@@ -112,6 +112,21 @@ test('"since" has to be a real day', async () => {
   assert.ok(!(await tool('recent_expenses', { since: '2026-02-28' })).bad);
 });
 
+test('a month can be said as "last month" or by its name, and a month that does not exist is refused', async () => {
+  const now = new Date(), p = n => String(n).padStart(2, '0'), ym = d => d.getFullYear() + '-' + p(d.getMonth() + 1);
+  const last = ym(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+  let r = await tool('month_statement', { month: 'last month' }); assert.ok(!r.bad, r.text); assert.match(r.text, new RegExp('statement for ' + last));
+  r = await tool('month_statement', { month: 'This month' }); assert.ok(!r.bad, r.text); assert.match(r.text, new RegExp('statement for ' + ym(now)));
+  // a month's name is the latest one that isn't after this month
+  const name = new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleString('en-CA', { month: 'long' });
+  r = await tool('money_record', { month: name }); assert.ok(!r.bad, r.text);
+  r = await tool('month_statement', { month: name.slice(0, 3) }); assert.match(r.text, new RegExp('statement for ' + last));
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1), nextName = next.toLocaleString('en-CA', { month: 'long' });
+  r = await tool('month_statement', { month: nextName }); assert.match(r.text, new RegExp('statement for ' + (next.getFullYear() - 1) + '-' + p(next.getMonth() + 1)), 'next month’s name means the one a year back');
+  for (const month of ['2026-13', '2026-00', 'soon', 'ma']) { r = await tool('month_statement', { month }); assert.ok(r.bad, month); assert.match(r.text, /Month must look like 2026-11, or “this month”, “last month”/); }
+  r = await tool('month_summary', { group: 'House', month: '2026-13' }); assert.ok(r.bad); assert.match(r.text, /Month must look like/);
+});
+
 test('an expense whose day or title is not text is not saved, so the month statement keeps working for everyone', async () => {
   const base = { kind: 'expense', groupId: GID, amount: 300, paidBy: ben.uid, split: { [ben.uid]: 150, [ana.uid]: 150 }, people: [ana.uid, ben.uid], createdAt: Date.now(), category: 'other' };
   const tries = { 'a number for the day': { title: 'Tea', date: 20261206 }, 'a list for the day': { title: 'Tea', date: ['2026-12-06'] }, 'a day that is not on the calendar': { title: 'Tea', date: '2026-02-30' },
