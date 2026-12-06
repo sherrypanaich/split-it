@@ -1,5 +1,16 @@
 # What's new in Split it
 
+## v2.9.0 · December 6, 2026
+
+**Easier to read at a glance.** Expenses get a picture that fits, details are split by small dots, and the laptop side bar matches your other apps.
+
+### Improved
+- **A picture that fits.** An expense that came in without a category (from Budget it, from your assistant, or an old one) gets the picture its name suggests: a cart for Costco, a fork for "Pizza night", a house for rent, a ticket for a concert. Nothing about the expense itself changes.
+- **Details split by dots.** Under each expense the day, the group and who paid are separate pieces ("Yesterday · Maple St · You paid") that wrap whole, and who paid is a first name so a long name is not written twice.
+- **Friends, the same everywhere.** Balances on Home shows each friend the way Friends does: the last thing between you two under the name, the amount, and "owes you" or "you owe" under it. A friend who is not on the app says so after it.
+- **Last month beside this month.** The spend tile on Home shows last month's number next to this month's. The small line only draws once there are three months to compare.
+- **Settings on the side.** On a laptop the side bar runs the full height of the window with Settings at the bottom, the same as in Budget it and Drive it.
+
 ## v2.8.1 · December 5, 2026
 
 **Plain names, nothing cut off.** Charges read the way you’d say them instead of the way a bank prints them, and nothing on a screen is cut short or runs off the edge.

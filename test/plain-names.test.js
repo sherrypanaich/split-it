@@ -103,8 +103,11 @@ test('on a phone: plain names in To split and in a group, nothing past the edge,
   } finally { if (browser) await browser.close(); proc.kill(); fs.rmSync(DIR, { recursive: true, force: true }); }
 });
 
-test('version and notes say v2.8.1', () => {
-  assert.match(fs.readFileSync(SERVER, 'utf8'), /const VERSION = '2\.8\.1'/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8'), /^## v2\.8\.1 · /m);
-  assert.match(PAGE, /const NEWS = \{ v:'2\.8\.1'/);
+test('the notes have v2.8.1, and the version is the newest entry in the notes', () => {
+  const notes = fs.readFileSync(path.join(__dirname, '..', 'CHANGELOG.md'), 'utf8');
+  assert.match(notes, /^## v2\.8\.1 · /m);
+  // not pinned to one number, so the next release doesn't fail here
+  const top = /^## v(\d+\.\d+\.\d+) · /m.exec(notes)[1].replace(/\./g, '\\.');
+  assert.match(fs.readFileSync(SERVER, 'utf8'), new RegExp("const VERSION = '" + top + "'"));
+  assert.match(PAGE, new RegExp("const NEWS = \\{ v:'" + top + "'"));
 });

@@ -1026,6 +1026,21 @@ html:not(#_) :is(.row .m,.todo .m,.note,.qhint){text-wrap:pretty}
 /* links inside a sentence are easier to tap */
 html:not(#_) :is(.note,.qhint,p) .link{padding-block:10px!important;margin-block:-10px!important}
 html:not(#_) .row .t:not(.ell){-webkit-line-clamp:3}
+
+/* v2.9.0: on a laptop the side rail runs the full height like Budget it and Drive it, with Settings at the bottom. */
+html:not(#_) nav.tabs .tab.railonly{display:none}
+@media (min-width:900px){
+  html:not(#_) nav.tabs .in{height:100%}
+  html:not(#_) nav.tabs .tab.railonly{display:grid;margin-top:auto}
+}
+@media (min-width:1100px){ html:not(#_) nav.tabs .tab.railonly{display:flex} }
+
+/* v2.9.0: this month's spend sits beside last month's, so the tile says something on its own. */
+html:not(#_) .tiles.one .tile{grid-template-columns:minmax(0,1fr) auto auto}
+html:not(#_) .tiles.one .tile .tprev{grid-column:2;grid-row:1/span 2;display:grid;justify-items:end;gap:0}
+html:not(#_) .tiles.one .tile .tprev small{grid-column:auto;color:var(--ink-muted)}
+html:not(#_) .tiles.one .tile .tprev i{font:600 17px/24px var(--font-display);font-style:normal;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+html:not(#_) .tiles.one .tile svg{grid-column:3}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -1037,6 +1052,7 @@ html:not(#_) .row .t:not(.ell){-webkit-line-clamp:3}
   <button class="add" id="addBtn" aria-label="Add an expense"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="addlbl">Add expense</span></button>
   <button class="tab" data-tab="friends"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.93,220a8,8,0,0,1-6.93,4H32a8,8,0,0,1-6.92-12c15.23-26.33,38.7-45.21,66.09-54.16a72,72,0,1,1,73.66,0c27.39,8.95,50.86,27.83,66.09,54.16A8,8,0,0,1,230.93,220Z"/></svg>Friends</button>
   <button class="tab" data-tab="activity"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V208a8,8,0,0,0,11.58,7.15L64,200.94l28.42,14.21a8,8,0,0,0,7.16,0L128,200.94l28.42,14.21a8,8,0,0,0,7.16,0L192,200.94l28.42,14.21A8,8,0,0,0,232,208V56A16,16,0,0,0,216,40ZM176,144H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Zm0-32H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Z"/></svg>Activity</button>
+  <button class="tab railonly" id="railSet" type="button"><svg class="ti i0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg><svg class="ti i1" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></svg>Settings</button>
 </div></nav>
 <input type="file" id="receipt" accept="image/*" hidden>
 <div id="layer"></div>
@@ -1115,6 +1131,8 @@ const CATS = [
   ['travel','plane','Travel'],['tickets','ticket','Tickets'],['gift','gift','Gift'],['fun','star','Fun'],['other','box','Other']
 ];
 const catIcon = id => icon(catOf(id)[1]);
+// The picture beside an entry: its category, or what the title looks like when nobody picked one ("Pizza night" gets the fork)
+const rowIcon = e => catIcon(e.category && e.category !== 'other' ? e.category : (guessCat(e.title) || e.category));
 const BILL_CATS = new Set(['rent','utilities','internet']);
 const catOf = id => CATS.find(c => c[0] === id) || CATS[CATS.length-1];
 // The money this install keeps everything in. The laptop sets it (HOME_CURRENCY); CAD unless changed.
@@ -2545,10 +2563,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.8.1', lines:[
-  ['Plain names', 'A charge sent over from Budget it reads the way you’d say it: “COSTCO WHOLESALE W1265 BRAMPTON ON” is Costco. A title you typed is left alone.'],
-  ['Nothing cut off', 'Long names wrap onto a second line instead of running off the edge, and the dots between details no longer hang at the end of a line.'],
-  ['Friends says more', 'Under each friend is the last thing between you, instead of “you owe” written twice.'] ] };
+const NEWS = { v:'2.9.0', lines:[
+  ['A picture that fits', 'An expense nobody gave a category gets the picture its name suggests: a cart for Costco, a fork for pizza night, a house for rent.'],
+  ['Friends, the same everywhere', 'Home shows each friend the way Friends does: the last thing between you two, how much, and which way.'],
+  ['Settings on the side', 'On a laptop the side bar runs the full height, with Settings at the bottom, the same as Budget it and Drive it.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2584,9 +2602,9 @@ function viewHome(){
       <button class="qbtn go" id="quickGo" aria-label="Fill it in">${SPARK}</button></div>
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
   }
-  const mine0 = myShareIn(cur);
+  const mine0 = myShareIn(cur), prev0 = myShareIn(prevYm(cur)).total, spark0 = lastMonths(6).map(ym=>myShareIn(ym).total);   // last month beside this one; the line only once there are three months to draw
   h += `<div class="tiles one">
-    <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${sparkline(lastMonths(6).map(ym=>myShareIn(ym).total))}</button></div>`;
+    <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${prev0 ? `<span class="tprev"><small>${monthLabel(prevYm(cur),true)}</small><i>${money(prev0)}</i></span>` : ''}${spark0.filter(Boolean).length >= 3 ? sparkline(spark0) : ''}</button></div>`;
   h += installCard();
   h += favChips();
   h += budgetLines();
@@ -2595,7 +2613,7 @@ function viewHome(){
 
   const fr = friendIds().map(id => ({id, v:friendTotal(id)})).filter(x=>x.v).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,5);
   h += `<div class="sec-h"><h2>Balances</h2>${friendIds().length?'<button class="link" data-back="friends">All friends</button>':''}</div>`;
-  h += fr.length ? `<div class="card">${fr.map(x=>`<button class="row" data-friend="${esc(x.id)}">${av(x.id)}<div class="body"><div class="t ell">${esc(nameOf(x.id))}</div><div class="m">${owesLine(x.v, esc(firstName(x.id)))}</div></div><div class="r"><b class="${amtClass(x.v)}">${money(Math.abs(x.v))}</b></div><span class="chev">›</span></button>`).join('')}</div>`
+  h += fr.length ? `<div class="card">${friendRows(fr)}</div>`
     : `<div class="empty with-lulu">${guideOf(myUid)!==null?lulu('calm','mini'):''}<div><strong>You’re all settled up ${icon('sparkle','tiny')}</strong>${friendIds().length?'Nobody owes anybody right now.':'Add a friend or start a group to split something.'}</div></div>`;
 
   h += `</div><div class="col-side">`;
@@ -2823,10 +2841,7 @@ function viewFriends(){
   if(!ids.length) return h + `<div class="empty with-lulu">${guideOf(myUid)!==null?lulu('calm','mini'):''}<div><strong>No friends yet</strong>Add someone to split a dinner, a ride or anything one‑off. They don’t need the app.</div></div>`;
   const t = myTotals();
   h += `<div class="statgrid" style="margin-bottom:14px"><div class="stat"><div class="v neg">${money(t.owe)}</div><div class="k">You owe</div></div><div class="stat"><div class="v pos">${money(t.owed)}</div><div class="k">You’re owed</div></div></div>`;
-  const rec = moneyRecord(), lastWith = id => { const x = rec.find(r => r.id === id); if(!x) return ''; const e = x.e; return `Last: ${esc(e.kind==='payment' ? (e.note || 'Settle up') : (e.title || 'Expense'))}, ${esc(shortDay(e.date))}`; };
-  h += `<div class="card">${ids.map(x=>`<button class="row" data-friend="${esc(x.id)}">${av(x.id)}<div class="body"><div class="t ell">${esc(nameOf(x.id))}</div>
-    <div class="m">${isContact(x.id)?'Not on the app, private to you':(lastWith(x.id) || owesLine(x.v, esc(firstName(x.id))))}</div></div>
-    <div class="r"><b class="${amtClass(x.v)}">${x.v?money(Math.abs(x.v)):'Settled'}</b>${x.v?`<small class="${amtClass(x.v)}">${x.v>0?'owes you':'you owe'}</small>`:''}</div><span class="chev">›</span></button>`).join('')}</div>`;
+  h += `<div class="card">${friendRows(ids)}</div>`;
   return h;
 }
 function viewFriend(fid){
@@ -2920,26 +2935,34 @@ function viewRecord(){
   return h;
 }
 
+// One row per friend, the same on Home and on Friends: the last thing between you two under the name,
+// how much and which way on the right.
+function friendRows(list){
+  const rec = moneyRecord(), lastWith = id => { const x = rec.find(r => r.id === id); if(!x) return ''; const e = x.e; return `Last: ${esc(e.kind==='payment' ? (e.note || 'Settle up') : (e.title || 'Expense'))}, ${esc(shortDay(e.date))}`; };
+  return list.map(x=>`<button class="row" data-friend="${esc(x.id)}">${av(x.id)}<div class="body"><div class="t ell">${esc(nameOf(x.id))}</div>
+    <div class="m">${[lastWith(x.id), isContact(x.id) ? (lastWith(x.id) ? 'not on the app' : 'Not on the app, private to you') : ''].filter(Boolean).join(' · ') || owesLine(x.v, esc(firstName(x.id)))}</div></div>
+    <div class="r"><b class="${amtClass(x.v)}">${x.v?money(Math.abs(x.v)):'Settled'}</b>${x.v?`<small class="${amtClass(x.v)}">${x.v>0?'owes you':'you owe'}</small>`:''}</div><span class="chev">›</span></button>`).join('');
+}
 /* ================= ACTIVITY ================= */
 const byDate = (a,b) => (b.date||'').localeCompare(a.date||'') || (b.createdAt||0)-(a.createdAt||0);
 function myEntries(){ return S.expensesRaw.filter(e => e.people.includes(myUid) && (e.groupId === null || S.groups[e.groupId])).concat(S.privEntries); }
 function rowFor(e, showCtx){
-  const ctx = showCtx ? ', '+esc(ctxLabel(e)) : '';
+  const ctx = showCtx ? ' · '+esc(ctxLabel(e)) : '';
   const priv = e._priv ? ' data-priv="1"' : '';
   if(e.kind==='payment'){
     return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${icon('coin')}</span>
-      <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?', '+esc(e.note):''}${e.confirmed===false?', not confirmed yet':''}</div></div>
+      <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?' · '+esc(e.note):''}${e.confirmed===false?' · not confirmed yet':''}</div></div>
       <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':''}</div></button>`;
   }
-  if(e.status==='needs_amount') return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${catIcon(e.category)}</span>
+  if(e.status==='needs_amount') return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
       <div class="body"><div class="t">${esc(e.title)}</div><div class="m">${dayLabel(e.date)}${ctx}</div></div><span class="pill soon">Needs amount</span></button>`;
   let yours = '';
   if(e.deletedAt) yours = `<small class="mut">deleted</small>`;
   else { const share = (e.split||{})[myUid]||0, v = (e.paidBy===myUid?e.amount:0) - share;
     yours = e.amount<0 ? (v>0?`<small class="pos">you get ${money(v)} back</small>`:v<0?`<small class="neg">you owe ${money(-v)}</small>`:`<small class="mut">${share?'just you':'not involved'}</small>`)
       : v>0?`<small class="pos">you lent ${money(v)}</small>`:v<0?`<small class="neg">you owe ${money(-v)}</small>`:`<small class="mut">${share?'just you':'not involved'}</small>`; }
-  return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${catIcon(e.category)}</span>
-    <div class="body"><div class="t">${esc(e.title)}${e.recurringId?` <span class="mut" aria-label="monthly bill">${icon('repeat','tiny')}</span>`:''}${e.comments?` <span class="mut cmt${unreadOn(e)?' new':''}">${icon('bubble','tiny')}${e.comments}</span>`:''}</div><div class="m">${dayLabel(e.date)}${ctx}, ${esc(youOr(e.paidBy))} ${e.amount<0?'got it':'paid'}</div></div>
+  return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
+    <div class="body"><div class="t">${esc(e.title)}${e.recurringId?` <span class="mut" aria-label="monthly bill">${icon('repeat','tiny')}</span>`:''}${e.comments?` <span class="mut cmt${unreadOn(e)?' new':''}">${icon('bubble','tiny')}${e.comments}</span>`:''}</div><div class="m">${dayLabel(e.date)}${ctx} · ${e.paidBy===myUid?'You':esc(firstName(e.paidBy))} ${e.amount<0?'got it':'paid'}</div></div>
     <div class="r"><b>${e.amount<0?'+'+money(-e.amount)+' in':money(e.amount)}</b>${yours}</div></button>`;
 }
 // "54", "$54" or "54.20" finds the $54.20 thing. Whole dollars match any cents.
@@ -4885,6 +4908,7 @@ async function migrate(){
 
 /* ================= boot ================= */
 document.getElementById('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if(b) go(b.dataset.tab); });
+document.getElementById('railSet').addEventListener('click', () => openProfile());
 // Offline: a small pill says so, counts the changes waiting to reach the laptop, and says when it last caught up.
 // Changes the laptop couldn't take show up there too, and on Home, until you redo or dismiss them.
 const syncedLabel = t => { if(!t) return ''; const d = new Date(t), tm = d.toLocaleTimeString('en-CA', {hour:'numeric', minute:'2-digit'});
