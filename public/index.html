@@ -1064,6 +1064,9 @@ html:not(#_) .rec-row .r small{grid-column:2/-1;grid-row:3;max-width:none;margin
 html:not(#_) .stackrow .chip{min-height:36px;padding:4px 12px 4px 6px;gap:6px}
 /* the two month figures in a group's card sit like the ones on Home */
 html:not(#_) .hero.v2.sm .halves{margin-top:14px;padding-top:12px}
+/* v2.10.0 first day: numbered first steps, the same as Budget it's */
+html:not(#_) .row.first{width:100%;text-align:left}
+html:not(#_) .stepn{width:44px;height:44px;flex:none;border-radius:999px;background:var(--glow-soft);color:var(--glow-ink);display:grid;place-items:center;font:600 17px/1 var(--display,inherit)}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -1825,6 +1828,7 @@ function bind(){
   on('#budgetsBtn','onclick',el=>openGroupEditor(el.dataset.gid));
   on('#newGroup','onclick',()=>openGroupEditor(null));
   on('#addFriend','onclick',()=>openAddFriend());
+  on('#firstAdd','onclick',()=>document.getElementById('addBtn').click());
   on('#gSettings','onclick',el=>openGroupEditor(el.dataset.gid));
   on('#gAdd','onclick',el=>openExpense({ctx:{type:'group',id:el.dataset.gid}}));
   on('#gBill','onclick',el=>openExpense({ctx:{type:'group',id:el.dataset.gid}, asBill:true}));
@@ -2626,6 +2630,13 @@ function viewHome(){
       <button class="qbtn" id="quickCam" aria-label="Scan a receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
       <button class="qbtn go" id="quickGo" aria-label="Fill it in">${SPARK}</button></div>
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
+  }
+  // v2.10.0 first day: nothing to show yet, so one short list of first steps instead of three empty boxes
+  if(canWrite && !myGroups().length && !friendIds().length && !alive(myEntries()).length){
+    const step = (n, id, t, m) => `<button class="row first" type="button" id="${id}"><span class="stepn" aria-hidden="true">${n}</span><div class="body"><div class="t">${t}</div><div class="m">${m}</div></div><span class="chev">›</span></button>`;
+    h += installCard();
+    h += `<div class="sec-h"><h2>Get started</h2></div><div class="card">${step(1, 'newGroup', 'Start a group', 'For your house, a trip or a team: one shared tab')}${step(2, 'addFriend', 'Or add a friend', 'For a dinner or a ride. They don’t need the app')}${step(3, 'firstAdd', 'Then add what you paid', matchMedia('(min-width:760px)').matches ? 'Type it above like a text, or use Add expense' : 'Type it above like a text, or tap the plus')}</div>`;
+    return h + `</div><div class="col-side"></div></div>`;
   }
   const mine0 = myShareIn(cur), prev0 = myShareIn(prevYm(cur)).total, spark0 = lastMonths(6).map(ym=>myShareIn(ym).total);   // last month beside this one; the line only once there are three months to draw
   h += `<div class="tiles one">
