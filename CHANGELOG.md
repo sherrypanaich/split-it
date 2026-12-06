@@ -16,6 +16,7 @@
 - **A year that is a slip of the finger.** An expense or payment dated in 2062, 9999 or 0206 was saved and then sat at the top of every list and in no month anyone opens. A day before 2000 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the day."
 - **A name that isn’t text.** When an assistant sent the people to split between in the wrong shape, the answer was: No one called "[object Object]". It now says a name has to be text and how to send an uneven split.
 - **"False" means no.** A yes or no sent by an assistant as the word "false" counted as yes, so a repeat marked "again: false" was added a second time. The words are now read as meant and anything else is refused.
+- **A charge that is gone in Budget it leaves To split.** When your bank took a pending charge back, or you deleted a cash purchase in Budget it, it stayed in To split here as a charge with nothing behind it. Budget it now takes it off the list (this needs Budget it v1.10.1 too).
 
 ## v2.9.0 · December 6, 2026
 

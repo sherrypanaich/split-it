@@ -650,6 +650,14 @@ test('Budget it can send a charge to "To split", and hears back once it is split
   assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_456'] })).structuredContent.items[0].state, 'waiting');
   assert.match((await call('list_split_inbox', {})).text, /"Lunch" \$20\.00/);
   for (const item of ['Lunch', id]) assert.ok(!(await call('dismiss_inbox_item', { item })).isError);   // leave the list empty for the tests after this one
+
+  // Budget it takes a charge off the list by the ref it sent it with (the bank took the charge back there)
+  r = await call('inbox_add', { title: 'Gas station hold', amount: 150, ref: 'bud_tx_789' });
+  assert.ok(!r.isError, r.text);
+  r = await call('dismiss_inbox_item', { item: 'bud_tx_789' });
+  assert.ok(!r.isError, r.text); assert.match(r.text, /Gas station hold/);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_789'] })).structuredContent.items[0].state, 'removed');
+  assert.doesNotMatch((await call('list_split_inbox', {})).text, /Gas station/);
 });
 
 test('each person links their own assistants from the app, and only they can disconnect them', async () => {

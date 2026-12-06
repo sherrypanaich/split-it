@@ -954,7 +954,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       run(uid, a) {
         const list = inboxItems(uid).filter(x => x.state === 'waiting');
-        const byId = list.find(x => x.id === a.item), f = byId ? { x: byId } : findOne(list, a.item, 'charge waiting to be split'); if (f.err) throw new Error(f.err);
+        // also by the ref it was added with: Budget it sends that when the charge is gone there (the bank took it back)
+        const byId = list.find(x => x.id === a.item) || list.find(x => x.ref && x.ref === a.item), f = byId ? { x: byId } : findOne(list, a.item, 'charge waiting to be split'); if (f.err) throw new Error(f.err);
         write1(uid, [{ op: 'update', path: privRoot(uid) + 'inbox/' + f.x.id, data: { state: 'removed', doneAt: Date.now() } }], 'Nothing was changed.');
         return `Kept ${q(f.x.title)} as yours. It's off the "To split" list.`;
       } },
