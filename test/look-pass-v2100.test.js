@@ -64,3 +64,10 @@ test('the letter on a coloured circle is the one that is easier to read: dark on
   assert.equal(inkOn('#1B1830'), '#FFFFFF');
   assert.equal(inkOn('#2A2456'), '#FFFFFF');
 });
+
+test('a short window keeps every tab in reach: the side bar tightens, drops the logo and scrolls as a last resort', () => {
+  const short = css.slice(css.indexOf('@media (min-width:760px) and (max-height:560px){'));
+  assert.ok(short.includes("html:not(#_) nav.tabs .in .tab{flex:0 1 64px;min-height:40px;padding-block:2px}"));
+  assert.ok(short.includes('{overflow-y:auto;scrollbar-width:none}'));
+  assert.ok(short.includes("@media (min-width:760px) and (max-height:480px){html:not(#_) nav.tabs .in .brand{display:none}"));
+});
