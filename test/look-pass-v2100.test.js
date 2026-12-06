@@ -103,3 +103,13 @@ test('on Home, Balances lead the side column (first screen on a laptop) and the 
   const side = home.indexOf('<div class="col-side">'), bal = home.indexOf('<h2>Balances</h2>'), grp = home.indexOf('<h2>Your groups</h2>'), rec = home.indexOf('<h2>Recent</h2>');
   assert.ok(side > 0 && side < bal && bal < grp && grp < rec, 'side column opens before Balances, then groups, then Recent');
 });
+
+test('on a laptop Enter in a pop-up box presses its main button; phones are left alone and guarded buttons are never pressed', () => {
+  const i = PAGE.indexOf("// On a laptop, Enter in a pop-up's box presses its main button");
+  assert.ok(i > 0);
+  const h = PAGE.slice(i, PAGE.indexOf('});', i));
+  assert.ok(h.includes("!matchMedia('(pointer:fine)').matches"), 'only with a mouse or trackpad');
+  assert.ok(h.includes('e.defaultPrevented'), 'a box with its own Enter (a search, add a name) keeps it');
+  assert.ok(h.includes("seen.find(b => 'enter' in b.dataset) || (main.length === 1 && !('noenter' in main[0].dataset) ? main[0] : null)"));
+  assert.ok(h.includes('!go.disabled'), 'a Save that is switched off stays off');
+});

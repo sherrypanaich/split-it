@@ -1651,6 +1651,15 @@ function closeSheet(fromBack){ if(S.sheetUnsub){ S.sheetUnsub(); S.sheetUnsub=nu
   if(reduceMotion || sc.classList.contains('out')){ layer.innerHTML=''; return; }
   sc.classList.add('out'); setTimeout(() => sc.remove(), 210); }
 let sheetOpener = null;
+// On a laptop, Enter in a pop-up's box presses its main button, the way a form does: type the amount, press Enter, done.
+// A button marked data-enter wins; one marked data-noenter is never pressed this way. Phones are left alone: there the return key puts the keyboard away.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !matchMedia('(pointer:fine)').matches) return;
+  const t = e.target, sh = t instanceof HTMLInputElement && !/^(checkbox|radio|file|button|submit|range|color)$/.test(t.type) && t.closest('.sheet'); if (!sh) return;
+  const seen = [...sh.querySelectorAll('button')].filter(b => b.offsetParent !== null), main = seen.filter(b => b.classList.contains('primary'));
+  const go = seen.find(b => 'enter' in b.dataset) || (main.length === 1 && !('noenter' in main[0].dataset) ? main[0] : null);
+  if (go) setTimeout(() => { if (go.isConnected && !go.disabled && go.offsetParent !== null) go.click(); }, 0);   // after the box has taken the key, so what was typed is in
+});
 document.addEventListener('keydown', e => { if(e.key==='Escape') closeSheet();
   // Tab stays inside an open sheet
   const sh = e.key==='Tab' && layer.querySelector('.scrim:not(.out) .sheet'); if(!sh) return;
