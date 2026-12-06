@@ -12,6 +12,7 @@
 - **Two waiting charges with the same name are told apart.** When two charges in To split share a name, the answer lists each with its day, amount and id, so the right one is shared.
 - **"Since" has to be a real day.** Asking for expenses since February 30 is refused instead of quietly answered.
 - **An expense with a broken day or title can't be saved.** The app never sends one, but another program could: a number where the day or the title belongs was saved as it came, and from then on the month statement and the assistant's list of expenses failed for everyone in the group. A day also has to be a real day on the calendar.
+- **One that was already saved is mended.** If such an expense got in before this version, its day becomes the day it was added the next time Split it starts, so the month statement, the month summary and the money record work again.
 
 ## v2.9.0 · December 6, 2026
 

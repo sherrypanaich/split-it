@@ -167,6 +167,19 @@ function storageProblem() {
   const f = Object.values(storage.failing)[0]; return f ? f.message : null;
 }
 let db = load(DB_FILE, { docs: {} }, newestBackups(), d => !dataProblem(d, false));          // { docs: { "groups/g1/members/u1": {...} } }
+// An expense saved by an older version with a day that isn't text (a number or a list, which only a hand-made request
+// could send) stopped the month statement, the month summary and the money record for everyone who shared it. Such a
+// day becomes the day the entry was added. New ones are refused when they are written (entryProblem).
+function mendDates(docs) {
+  let n = 0;
+  for (const [k, e] of Object.entries(docs || {})) if (/^expenses\/[^/]+$/.test(k) && isPlainObject(e) && e.date != null && typeof e.date !== 'string') {
+    const at = Number(e.createdAt) || Number(e.updatedAt) || Date.now();
+    e.date = localDay(new Date(at)); n++;
+  }
+  if (n) console.error(`Mended ${n} expense${n === 1 ? '' : 's'} whose day was not text.`);
+  return n;
+}
+if (mendDates(db.docs)) setImmediate(() => { dbDirty = true; flushDb(); });
 let users = load(USERS_FILE, { users: {}, sessions: {} }, [USERS_FILE + '.bak'], u => isPlainObject(u) && isPlainObject(u.users));
 let pushes = load(PUSH_FILE, { subs: {}, remindedOn: null }, [PUSH_FILE + '.bak']);   // subs: { uid: [subscription, ...] }
 // db.json is the big one, so quick bursts of writes are batched into one save a moment later.
@@ -1077,7 +1090,7 @@ function restoreFile(file, pass = '', { photosDir = null } = {}) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     try { for (const f of ['db.json', 'users.json', 'push.json', 'oauth.json', 'claims.json']) { const fp = path.join(DATA_DIR, f); if (fs.existsSync(fp)) fs.copyFileSync(fp, path.join(BACKUP_DIR, `before-restore-${stamp}-${f}`)); } }
     catch (e) { throw diskError(e); }
-    const was = db; db = got.db; dbDirty = true;
+    const was = db; db = got.db; mendDates(db.docs); dbDirty = true;
     if (!flushDb()) { db = was; dbDirty = false; throw diskError(Object.assign(new Error('db.json couldn’t be saved'), { code: storage.failing['db.json']?.code })); }
     // Sign-ins and open invites are not in a backup: the ones here now keep working if that person is still there.
     if (got.users) { const now = users; users = got.users; users.sessions = {}; users.sessionsHashed = true;

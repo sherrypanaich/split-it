@@ -119,3 +119,20 @@ test('an expense whose day or title is not text is not saved, so the month state
   for (const name of ['recent_expenses', 'month_statement', 'money_record', 'get_balances']) { const r = await tool(name, {}); assert.ok(!r.bad, name + ': ' + r.text); }
   assert.match((await tool('recent_expenses', {})).text, /Green tea/);
 });
+
+test('an expense already stored with a day that is not text is mended when Split it starts', async () => {
+  // an older version saved such a day; from then on the month statement failed for everyone who shared the expense
+  proc.removeAllListeners('exit'); const gone = new Promise(r => proc.on('exit', r)); proc.kill(); await gone;
+  const file = path.join(env.DATA_DIR, 'db.json'), db = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const at = new Date(2026, 10, 14, 15, 0).getTime();   // added November 14
+  db.docs['expenses/old1'] = { ...db.docs['expenses/good1'], title: 'Old tea', date: 20261114, createdAt: at };
+  db.docs['expenses/old2'] = { ...db.docs['expenses/good1'], title: 'Older tea', date: ['2026-11-14'], createdAt: at };
+  fs.writeFileSync(file, JSON.stringify(db));
+  proc = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+    const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; proc.stdout.on('data', on); proc.stderr.on('data', on); });
+  for (const name of ['recent_expenses', 'month_statement', 'money_record', 'get_balances']) { const r = await tool(name, name === 'month_statement' ? { month: '2026-11' } : {}); assert.ok(!r.bad, name + ': ' + r.text); }
+  const r = await tool('recent_expenses', {});
+  assert.match(r.text, /Old tea/); assert.match(r.text, /2026-11-14/);
+  assert.match((await tool('month_statement', { month: '2026-11' })).text, /2 expenses/);
+});
