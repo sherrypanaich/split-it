@@ -97,3 +97,9 @@ test('the join page carries the same tab icon as the sign-in page', () => {
   assert.ok(icons(login).length > 0);
   assert.equal(icons(join), icons(login));
 });
+
+test('on Home, Balances lead the side column (first screen on a laptop) and the phone order stays Needs you, Balances, Your groups', () => {
+  const home = between("if(todo.length) h += `<div class=\"sec-h\"><h2>Needs you</h2>", '// what a filled-in bill covers');
+  const side = home.indexOf('<div class="col-side">'), bal = home.indexOf('<h2>Balances</h2>'), grp = home.indexOf('<h2>Your groups</h2>'), rec = home.indexOf('<h2>Recent</h2>');
+  assert.ok(side > 0 && side < bal && bal < grp && grp < rec, 'side column opens before Balances, then groups, then Recent');
+});

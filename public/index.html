@@ -2684,12 +2684,13 @@ function viewHome(){
   const todo = needsYou();
   if(todo.length) h += `<div class="sec-h"><h2>Needs you</h2></div><div class="card">${todo.join('')}</div>`;
 
+  // Balances lead the side column: on a laptop who owes what shows beside the main card without scrolling; on a phone the order is the same as before
+  h += `</div><div class="col-side">`;
   const fr = friendIds().map(id => ({id, v:friendTotal(id)})).filter(x=>x.v).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,5);
   h += `<div class="sec-h"><h2>Balances</h2>${friendIds().length?'<button class="link" data-back="friends">All friends</button>':''}</div>`;
   h += fr.length ? `<div class="card">${friendRows(fr)}</div>`
     : `<div class="empty with-lulu">${guideOf(myUid)!==null?lulu('calm','mini'):''}<div><strong>You’re all settled up ${icon('sparkle','tiny')}</strong>${friendIds().length?'Nobody owes anybody right now.':'Add a friend or start a group to split something.'}</div></div>`;
 
-  h += `</div><div class="col-side">`;
   const gs = myGroups();
   h += `<div class="sec-h"><h2>Your groups</h2><button class="link" data-back="groups">${gs.length?'All groups':'New group'}</button></div>`;
   h += gs.length ? `<div class="gcards">${gs.slice(0,8).map(g=>{ const v = netOf(groupEntries(g.id))[myUid]||0;

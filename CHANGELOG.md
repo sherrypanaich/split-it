@@ -13,6 +13,7 @@
 - **The money record is shorter.** Each row is two lines: what it was and how much, then the details across the full width. More rows fit on a screen.
 - **People in a group fit on one line.** The names at the top of a group are smaller chips, so the last person is not left alone on a second row.
 - **Two groups share the row.** With two groups, their cards on Home fill the width of a phone instead of leaving an empty strip beside them.
+- **Balances beside the main card on a laptop.** Who owes what now leads the right column on Home, so it shows on the first screen instead of far down the page. Your groups and Recent follow under it. Phones are unchanged.
 - **Laptop columns start level.** On Home, a group and a friend's page, the right column's first heading starts on the same line as the card that leads the left column.
 - **Switches match your other apps.** An on/off choice such as "Remind people who owe me" has its words first and the switch at the right, with the same dark knob as in Home it and Drive it.
 - **Letters on the coloured circles are easier to read.** The first letter of a name is now dark on every colour. White on red, green or teal was too faint.
