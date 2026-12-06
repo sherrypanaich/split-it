@@ -38,3 +38,8 @@ test('the first day shows one short list of first steps instead of three empty b
   for (const id of ['newGroup', 'addFriend', 'firstAdd']) assert.match(home, new RegExp("step\\(\\d, '" + id + "'"));
   assert.match(PAGE, /on\('#firstAdd','onclick',\(\)=>document\.getElementById\('addBtn'\)\.click\(\)\)/);
 });
+
+test('on a laptop the right column starts level with the left, and two groups share a phone row', () => {
+  assert.match(css, /@media \(min-width:1100px\)\{html:not\(#_\) \.dash \.col-side>\.sec-h:first-child\{margin-top:8px\}\}/);
+  assert.match(css, /\.gcards>\.gcard:first-child:nth-last-child\(2\),html:not\(#_\) \.gcards>\.gcard:nth-child\(2\):last-child\{flex:1 1 0;width:auto;min-width:0\}/);
+});

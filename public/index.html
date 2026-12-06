@@ -837,6 +837,8 @@ html:not(#_) :is(.tile,.gcard):active{transform:scale(.98);box-shadow:none}
 /* v2.9.0: with one group, its card is a full row (picture, name, who's in it, the amount) instead of a small tile beside an empty space */
 .gcard .gwho{display:none}
 html:not(#_) .gcards>.gcard:only-child{flex:1;width:auto;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:0;padding:14px 16px}
+/* v2.10.0: on a laptop the right column's first heading starts level with the card that leads the left column */
+@media (min-width:1100px){html:not(#_) .dash .col-side>.sec-h:first-child{margin-top:8px}}
 /* v2.10.0: two groups share the row on a phone instead of leaving an empty strip beside them */
 html:not(#_) .gcards>.gcard:first-child:nth-last-child(2),html:not(#_) .gcards>.gcard:nth-child(2):last-child{flex:1 1 0;width:auto;min-width:0}
 html:not(#_) .gcards>.gcard:only-child .ic{grid-row:1/3}
