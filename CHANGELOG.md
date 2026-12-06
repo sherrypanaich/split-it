@@ -12,6 +12,7 @@
 - **Chores keep their whole name.** When a chore is due moved to the second line, beside whose turn it is, so the name is no longer squeezed between a label and the Done button.
 - **The money record is shorter.** Each row is two lines: what it was and how much, then the details across the full width. More rows fit on a screen.
 - **People in a group fit on one line.** The names at the top of a group are smaller chips, so the last person is not left alone on a second row.
+- **Two groups share the row.** With two groups, their cards on Home fill the width of a phone instead of leaving an empty strip beside them.
 - **Tablets get the side bar too.** From tablet width up, the side bar runs the full height with Settings at the bottom, the same as on a laptop and in your other apps.
 
 ## v2.9.0 · December 6, 2026
