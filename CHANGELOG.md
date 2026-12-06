@@ -6,6 +6,7 @@
 
 ### Fixed
 - **A charge you split and then deleted is back under To split.** When an expense made from a To split charge was deleted, the charge stayed hidden, so it could not be divided a second time while Budget it kept waiting for it. Your assistant now sees it as waiting again and can divide it again.
+- **What you type for the title no longer lands in the amount.** The form puts the cursor in the amount a moment after it opens. On a slow phone that came late, after you had tapped the title, so your words went into the amount box and Save stayed off. The cursor now stays where you put it. The same goes for a part payment and for the search box.
 - **Assistants are told when they send the wrong thing.** A list or an object where a name belongs was read as “[object Object]”. Now the assistant is told, for example, “group has to be text”, before anything happens.
 - **A charge kept as “only mine” can be sent again.** Sending the same charge from Budget it a second time was refused as already there, although it showed nowhere. It now goes back on the list.
 - When your assistant records a payment that the other person still has to confirm, it says that the balance changes once they confirm, instead of “you still owe” the full amount with no reason.
