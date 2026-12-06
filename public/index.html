@@ -1036,7 +1036,7 @@ html:not(#_) .row .t:not(.ell){-webkit-line-clamp:3}
 
 /* v2.9.0: on a laptop the side rail runs the full height like Budget it and Drive it, with Settings at the bottom. */
 html:not(#_) nav.tabs .tab.railonly{display:none}
-@media (min-width:900px){
+@media (min-width:760px){
   html:not(#_) nav.tabs .in{height:100%}
   html:not(#_) nav.tabs .tab.railonly{display:grid;margin-top:auto}
 }
@@ -1048,6 +1048,22 @@ html:not(#_) .tiles.one .tile .tprev{grid-column:2;grid-row:1/span 2;display:gri
 html:not(#_) .tiles.one .tile .tprev small{grid-column:auto;color:var(--ink-muted)}
 html:not(#_) .tiles.one .tile .tprev i{font:600 17px/24px var(--font-display);font-style:normal;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 html:not(#_) .tiles.one .tile svg{grid-column:3}
+
+/* v2.10.0: a chore's name gets the row to itself. When it is due sits under it, beside whose turn it is, so only Done is on the right. */
+html:not(#_) .chorem{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+html:not(#_) .chorem .pill{font-size:12px;line-height:16px;padding:2px 8px}
+/* v2.10.0: a money record row is shorter. The amount sits beside what happened, and the details and where you two stood after it run the full width under them. */
+html:not(#_) .rec-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center}
+html:not(#_) .rec-row>:first-child{grid-row:1/span 3;align-self:center}
+html:not(#_) .rec-row .body,html:not(#_) .rec-row .r{display:contents}
+html:not(#_) .rec-row .t{grid-column:2;grid-row:1}
+html:not(#_) .rec-row .r b{grid-column:3;grid-row:1;text-align:right;white-space:nowrap}
+html:not(#_) .rec-row .m{grid-column:2/-1;grid-row:2}
+html:not(#_) .rec-row .r small{grid-column:2/-1;grid-row:3;max-width:none;margin:0;text-align:left}
+/* v2.10.0: who is in the group reads as a line of names, not buttons (they do nothing when tapped), so four people fit on one line of a phone */
+html:not(#_) .stackrow .chip{min-height:36px;padding:4px 12px 4px 6px;gap:6px}
+/* the two month figures in a group's card sit like the ones on Home */
+html:not(#_) .hero.v2.sm .halves{margin-top:14px;padding-top:12px}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -2276,8 +2292,7 @@ async function choreDone(id){
 function choreRow(c, showGroup){
   const who = choreWho(c), late = c.due && daysUntil(c.due) < 0, mine = who===myUid;
   return `<div class="row chore${mine?' mine':''}"><button class="choreopen" data-chore="${esc(c._id)}"><span class="ic${mine?' alert':''}">${icon('household')}</span><div class="body"><div class="t">${esc(c.title)}</div>
-    <div class="m">${esc(who ? youOr(who) : 'Nobody')}${who?(mine?'r turn':'’s turn'):''}${showGroup?', '+esc(S.groups[c.groupId]?.name||''):''}</div></div></button>
-    <span class="pill${late?' late':daysUntil(c.due)<=1?' soon':''}">${choreWhen(c.due)}</span>
+    <div class="m chorem"><span>${esc(who ? youOr(who) : 'Nobody')}${who?(mine?'r turn':'’s turn'):''}${showGroup?', '+esc(S.groups[c.groupId]?.name||''):''}</span><span class="pill${late?' late':daysUntil(c.due)<=1?' soon':''}">${choreWhen(c.due)}</span></div></div></button>
     ${canWrite && (mine || activeIn(c.groupId).some(m=>m.id===myUid)) ? `<button class="btn sm" data-chore-done="${esc(c._id)}">Done</button>` : ''}</div>`;
 }
 function openChore(gid, id){
@@ -2701,11 +2716,14 @@ function viewGroups(){
 function viewGroup(gid){
   const g = S.groups[gid], plan = groupPlan(gid), v = netOf(groupEntries(gid))[myUid]||0;
   const bg = colorOf(myUid), fg = inkOn(bg);
+  // this month in the group at a glance: what everyone spent, and your part of it
+  const gym = ymOf(new Date()), gm = counts(groupEntries(gid)).filter(e => e.kind!=='payment' && (e.date||'').startsWith(gym)).reduce((t,e) => ({ total: t.total + (e.amount||0), mine: t.mine + ((e.split||{})[myUid]||0) }), {total:0, mine:0});
   let h = pageBar('groups', 'groups', `${gIcon(g,'ttl')} ${esc(g.name)}`, `<button class="icon-btn" id="gSettings" data-gid="${esc(gid)}" aria-label="Group settings">${GEAR}</button>`);
   h += `<div class="dash page"><div class="col-main">`;
   const mems = activeIn(gid);
   h += `<div class="stackrow" style="margin:0 0 12px">${mems.map(m=>`<span class="chip" style="cursor:default">${av(m.id,'sm',gid)}<span class="ell" style="max-width:8em">${esc(m.id===myUid?'You':firstName(m.id))}</span></span>`).join('')}</div>`;
-  h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${guideOf(myUid)!==null?' has-art':''}"><div class="htext"><p class="lbl">${v>0?'You’re owed':v<0?'You owe':'In this group'}</p><p class="num" data-count="${v}" data-ck="g:${esc(gid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p></div>${guideOf(myUid)!==null?lulu(moodFor(v),'hart'):''}</section>`;
+  h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${guideOf(myUid)!==null?' has-art':''}"><div class="htext"><p class="lbl">${v>0?'You’re owed':v<0?'You owe':'In this group'}</p><p class="num" data-count="${v}" data-ck="g:${esc(gid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p>
+    ${gm.total ? `<div class="halves"><div><small>${monthLabel(gym,true)} spent, everyone</small><b>${tileMoney(gm.total)}</b></div><div><small>Your share</small><b>${tileMoney(gm.mine)}</b></div></div>` : ''}</div>${guideOf(myUid)!==null?lulu(moodFor(v),'hart'):''}</section>`;
   if(canWrite) h += `<div class="gacts"><button class="btn primary" id="gAdd" data-gid="${esc(gid)}">Add expense</button><button class="btn" id="gStats" data-gid="${esc(gid)}">Stats</button><button class="btn" id="gAct" data-gid="${esc(gid)}">Activity</button><button class="btn mob-only" id="gJump">Expenses</button></div>`;
   else h += `<div style="display:flex;margin-top:12px"><button class="btn" id="gAct" data-gid="${esc(gid)}" style="flex:1">Activity</button></div>`;
   const np = nextPayer(gid);
