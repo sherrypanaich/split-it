@@ -1,5 +1,14 @@
 # What's new in Split it
 
+## v2.8.2 · December 6, 2026
+
+**To split comes back when it should.** Three small things between Split it, Budget it and your assistant are fixed.
+
+### Fixed
+- **A charge you split and then deleted is back under To split.** When an expense made from a To split charge was deleted, the charge stayed hidden, so it could not be divided a second time while Budget it kept waiting for it. Your assistant now sees it as waiting again and can divide it again.
+- **A charge kept as “only mine” can be sent again.** Sending the same charge from Budget it a second time was refused as already there, although it showed nowhere. It now goes back on the list.
+- When your assistant records a payment that the other person still has to confirm, it says that the balance changes once they confirm, instead of “you still owe” the full amount with no reason.
+
 ## v2.8.1 · December 5, 2026
 
 **Plain names, nothing cut off.** Charges read the way you’d say them instead of the way a bank prints them, and nothing on a screen is cut short or runs off the edge.

@@ -631,6 +631,21 @@ test('Budget it can send a charge to "To split", and hears back once it is split
   // if the expense is deleted later, Budget it sees the charge as waiting again
   assert.strictEqual((await ana.write({ op: 'delete', path: 'expenses/' + eid })).status, 200);
   assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_123'] })).structuredContent.items[0].state, 'waiting');
+  // and it is back on the list, where it can be split again (it used to stay hidden as "split")
+  assert.match((await call('list_split_inbox', {})).text, /"Costco" \$84\.20/);
+  assert.match((await call('what_needs_me', {})).text, /To split: "Costco"/);
+  r = await call('split_inbox_item', { item: id, group: 'Maple St' });
+  assert.ok(!r.isError, r.text); assert.notStrictEqual(r.structuredContent.id, eid);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_123'] })).structuredContent.items[0].state, 'split');
+  assert.doesNotMatch((await call('list_split_inbox', {})).text, /Costco/);
+  assert.strictEqual((await ana.write({ op: 'delete', path: 'expenses/' + r.structuredContent.id })).status, 200);
+
+  // one kept as "only mine" and then sent again goes back on the list, instead of being refused while it shows nowhere
+  r = await call('inbox_add', { title: 'Lunch', amount: 20, ref: 'bud_tx_456' });
+  assert.match(r.text, /^Back in "To split"/); assert.strictEqual(r.structuredContent.duplicate, false);
+  assert.strictEqual((await call('inbox_status', { refs: ['bud_tx_456'] })).structuredContent.items[0].state, 'waiting');
+  assert.match((await call('list_split_inbox', {})).text, /"Lunch" \$20\.00/);
+  for (const item of ['Lunch', id]) assert.ok(!(await call('dismiss_inbox_item', { item })).isError);   // leave the list empty for the tests after this one
 });
 
 test('each person links their own assistants from the app, and only they can disconnect them', async () => {
