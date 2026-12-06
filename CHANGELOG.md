@@ -1,5 +1,20 @@
 # What's new in Split it
 
+## v2.8.1 · December 5, 2026
+
+**Plain names, nothing cut off.** Charges read the way you’d say them instead of the way a bank prints them, and nothing on a screen is cut short or runs off the edge.
+
+### Improved
+- **Plain names.** A charge sent over from Budget it, or an expense made from one, reads in plain words: “COSTCO WHOLESALE W1265 BRAMPTON ON” is **Costco**, “REAL CDN SUPERSTORE #1520 BRAMPTON ON” is **Real Canadian Superstore**. A title you typed is left alone.
+- **Friends says more.** Under each friend is the last thing between you (“Last: Rogers Internet, Dec 5”) instead of “you owe” written twice.
+- This month’s line on Home’s big card wraps as two whole pieces: what went out to friends, then what came back in.
+
+### Fixed
+- A long name in a list of choices no longer runs off the edge of the screen: it wraps inside its button.
+- Page titles, items on a receipt and the name in the bar above a new expense wrap onto a second line instead of being cut off. Titles in lists show up to three lines.
+- The small dots between details no longer hang at the end of a line or start the next one.
+- Links inside a sentence (“Paste a list”, “Add a bill”) are easier to tap.
+
 ## v2.8.0 · December 5, 2026
 
 **Your money record.** Split it now keeps a clear record of every dollar that went out to friends and came back in, so you can see it all, month by month.
