@@ -1071,6 +1071,13 @@ html:not(#_) .hero.v2.sm .halves{margin-top:14px;padding-top:12px}
 /* v2.10.0 first day: numbered first steps, the same as Budget it's */
 html:not(#_) .row.first{width:100%;text-align:left}
 html:not(#_) .stepn{width:44px;height:44px;flex:none;border-radius:999px;background:var(--glow-soft);color:var(--glow-ink);display:grid;place-items:center;font:600 17px/1 var(--display,inherit)}
+/* v2.10.0: an on/off switch looks and sits the same as in Home it and Drive it: the words first, the switch at the right, a dark knob */
+html:not(#_) .toggle{align-items:center}
+html:not(#_) .toggle>span{flex:1;min-width:0}
+html:not(#_) .toggle input[type=checkbox]{order:2;margin:0;background:var(--surface-200);border:2px solid var(--line-strong)}
+html:not(#_) .toggle input[type=checkbox]::after{width:22px;height:22px;background:var(--ink-muted);box-shadow:none}
+html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow);border-color:var(--glow)}
+html:not(#_) .toggle input[type=checkbox]:checked::after{background:var(--on-glow)}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>

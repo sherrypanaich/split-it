@@ -43,3 +43,8 @@ test('on a laptop the right column starts level with the left, and two groups sh
   assert.match(css, /@media \(min-width:1100px\)\{html:not\(#_\) \.dash \.col-side>\.sec-h:first-child\{margin-top:8px\}\}/);
   assert.match(css, /\.gcards>\.gcard:first-child:nth-last-child\(2\),html:not\(#_\) \.gcards>\.gcard:nth-child\(2\):last-child\{flex:1 1 0;width:auto;min-width:0\}/);
 });
+
+test('an on/off switch sits at the right with a dark knob, as in Home it and Drive it', () => {
+  assert.match(css, /html:not\(#_\) \.toggle input\[type=checkbox\]\{order:2;margin:0;background:var\(--surface-200\);border:2px solid var\(--line-strong\)\}/);
+  assert.match(css, /html:not\(#_\) \.toggle input\[type=checkbox\]:checked::after\{background:var\(--on-glow\)\}/);
+});
