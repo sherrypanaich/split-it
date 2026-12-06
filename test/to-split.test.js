@@ -97,6 +97,13 @@ test('a charge from Budget it can be split from Home, or kept as yours', { skip:
     await o.waitForTimeout(400);
     assert.ok(!/To split:/.test(await text(o)), 'nothing left to split');
     assert.strictEqual((await status(['bud_tx_2']))[0].state, 'removed');
+
+    // the Costco expense is deleted afterwards: the charge is waiting again, so it comes back under "To split" instead of being lost
+    await tab(o, 'activity'); await o.locator('[data-exp]', { hasText: 'Costco' }).first().click();
+    await o.waitForSelector('.sheet #del'); await o.click('.sheet #del'); await o.click('.sheet #del');
+    await home(o);
+    await until(o, /To split: Costco/, 'the Costco charge back on Home after its expense was deleted');
+    assert.ok(!/To split: Coffee beans/.test(await text(o)), 'the one kept as yours stays away');
     assert.deepStrictEqual(errors, [], 'no page errors');
   } finally {
     if (browser) await browser.close().catch(() => {});

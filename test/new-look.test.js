@@ -85,11 +85,13 @@ test('a friend\'s page and the home card fit a 320px and a 390px phone', { skip:
 
       // the tab bar is the same bar as in Budget it, Home it and Drive it: 60px items, 12px labels, a 56px round Add,
       // 24px icons, and the filled icon on the page you're on
-      const bar = await p.evaluate(() => { const ts = [...document.querySelectorAll('nav.tabs .tab')], add = document.querySelector('nav.tabs .add').getBoundingClientRect();
+      const bar = await p.evaluate(() => { const ts = [...document.querySelectorAll('nav.tabs .tab:not(.railonly)')], add = document.querySelector('nav.tabs .add').getBoundingClientRect();
         return { n: ts.length, h: ts.map(t => Math.round(t.getBoundingClientRect().height)), font: ts.map(t => getComputedStyle(t).fontSize), add: [Math.round(add.width), Math.round(add.height)],
           icon: ts.map(t => { const on = t.getAttribute('aria-current') === 'page', i = t.querySelector(on ? '.i1' : '.i0'); return i && getComputedStyle(i).display !== 'none' && Math.round(i.getBoundingClientRect().width); }),
-          here: ts.filter(t => t.getAttribute('aria-current') === 'page').map(t => t.dataset.tab) }; });
-      assert.equal(bar.n, 4); assert.ok(bar.h.every(h => h >= 60), 'tab heights ' + bar.h);
+          here: ts.filter(t => t.getAttribute('aria-current') === 'page').map(t => t.dataset.tab),
+          rail: getComputedStyle(document.getElementById('railSet')).display }; });
+      assert.equal(bar.n, 4); assert.equal(bar.rail, 'none', 'Settings in the bar is for the laptop side bar only');
+      assert.ok(bar.h.every(h => h >= 60), 'tab heights ' + bar.h);
       assert.ok(bar.font.every(f => f === '12px'), 'labels ' + bar.font); assert.deepEqual(bar.add, [56, 56]);
       assert.ok(bar.icon.every(w => w === 24), 'one 24px icon per tab, filled on the current page: ' + bar.icon);
       assert.deepEqual(bar.here, ['home']);

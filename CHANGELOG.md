@@ -1,5 +1,21 @@
 # What's new in Split it
 
+## v2.9.0 · December 6, 2026
+
+**Easier to read at a glance.** Expenses get a picture that fits, details are split by small dots, and the laptop side bar matches your other apps.
+
+### Improved
+- **A picture that fits.** An expense that came in without a category (from Budget it, from your assistant, or an old one) gets the picture its name suggests: a cart for Costco, a fork for "Pizza night", a house for rent, a ticket for a concert. Nothing about the expense itself changes.
+- **Details split by dots.** Under each expense the day, the group and who paid are separate pieces ("Yesterday · Maple St · You paid") that wrap whole, and who paid is a first name so a long name is not written twice.
+- **Friends, the same everywhere.** Balances on Home shows each friend the way Friends does: the last thing between you two under the name, the amount, and "owes you" or "you owe" under it. A friend who is not on the app says so after it.
+- **Last month beside this month.** The spend tile on Home shows last month's number next to this month's. The small line only draws once there are three months to compare.
+- **"To split" at a glance.** A charge waiting to be split shows its amount on the right, the same place as every other amount, and the card is shorter so more of Home fits on one screen.
+- **One group, one full row.** With a single group, Home shows it as a full row with who is in it and what you are owed, instead of a small tile beside an empty space.
+- **Settings on the side.** On a laptop the side bar runs the full height of the window with Settings at the bottom, the same as in Budget it and Drive it.
+
+### Fixed
+- A charge sent from Budget it that you split, and whose expense was deleted afterwards, comes back under "To split". Before, it was waiting in Budget it and showed nowhere in Split it.
+
 ## v2.8.2 · December 6, 2026
 
 **To split comes back when it should.** Three small things between Split it, Budget it and your assistant are fixed.

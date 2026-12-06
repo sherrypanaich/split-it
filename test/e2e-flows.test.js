@@ -193,7 +193,7 @@ test('a household goes through the app together and every phone agrees', { skip:
     // ---------- a bill due today posts itself; a chore with a swap ----------
     await group(o); await o.click('#gBill'); await o.waitForSelector('#amt');
     await form(o, { amount: '60', title: 'Internet' }); await o.click('#save'); await o.waitForSelector('#amt', { state: 'detached' });
-    await until(o, /Internet[\s\S]*Today, You paid\s+\$60\.00/, 'the bill posted for today');
+    await until(o, /Internet[\s\S]*Today\s+You paid\s+\$60\.00/, 'the bill posted for today');
     await group(a); await a.click('#gChore'); await a.fill('#chT', 'Trash'); await a.click('#chS'); await a.waitForSelector('#chT', { state: 'detached' });
     await group(b); await b.locator('[data-chore]', { hasText: 'Trash' }).click(); await b.locator('[data-sw]', { hasText: 'me' }).click();
     await until(o, /Trash\s+Ben’s turn/, 'Ben taking the chore');
