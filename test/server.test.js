@@ -499,6 +499,10 @@ test('an assistant can do what its person can, and nothing more', async () => {
   assert.strictEqual((await mcpCall(key, 'initialize', { protocolVersion: '2025-06-18' })).data.result.serverInfo.name, 'split-it');
 
   const before = (await ben.col('expenses')).data.docs.length;
+  // text has to be text before a tool runs (a group sent as an object was read as "[object Object]")
+  const oddG = await tool(key, 'settle_up_plan', { group: { a: 1 } }); assert.ok(oddG.isError); assert.equal(oddG.text, 'group has to be text.');
+  const oddT = await tool(key, 'add_expense', { title: ['Hydro'], amount: 90, group: 'Maple St' }); assert.ok(oddT.isError); assert.equal(oddT.text, 'title has to be text.');
+  const oddA = await tool(key, 'add_expense', { title: 'Hydro', amount: true, group: 'Maple St' }); assert.ok(oddA.isError); assert.equal(oddA.text, 'amount has to be a number.');
   const a = await tool(key, 'add_expense', { title: 'Hydro', amount: 90, group: 'Maple St', shares: { Ana: 2, Ben: 1 } });
   assert.ok(!a.isError, a.text);
   assert.match(a.text, /Your share: \$30\.00\.$/, 'the answer says what your own share is (Budget it reads this)');
