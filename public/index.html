@@ -183,7 +183,7 @@ button.row:active{background:var(--surface2)}
 .todo .line{display:flex;gap:12px;align-items:center}
 .todo .acts{display:flex;gap:8px;margin:10px 0 0 54px}
 
-.todo .body{flex:1;min-width:0}.todo .t{font-weight:600;line-height:1.25}.todo .m{color:var(--muted);font-size:.84rem;margin-top:2px}
+.todo .body{flex:1;min-width:0}.todo .amt{flex:none;font:600 19px/1.25 var(--font-display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}.todo .t{font-weight:600;line-height:1.25}.todo .m{color:var(--muted);font-size:.84rem;margin-top:2px}
 .hero .split2{display:flex;gap:24px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.25)}
 .hero .split2 small{display:block;font-size:.8rem;opacity:.85}.hero .split2 b{font-size:1.1rem}
 .ctxbar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 0}
@@ -834,6 +834,13 @@ html:not(#_) .hero.v2 .hline{color:var(--ink-muted);font-size:14px;line-height:2
 html:not(#_) .hero.v2 .hart .art,html:not(#_) .hero.v2 .hart.has-img .artimg{filter:none}
 html:not(#_) .tile small{color:var(--ink-muted);font-weight:600}
 html:not(#_) :is(.tile,.gcard):active{transform:scale(.98);box-shadow:none}
+/* v2.9.0: with one group, its card is a full row (picture, name, who's in it, the amount) instead of a small tile beside an empty space */
+.gcard .gwho{display:none}
+html:not(#_) .gcards>.gcard:only-child{flex:1;width:auto;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:0;padding:14px 16px}
+html:not(#_) .gcards>.gcard:only-child .ic{grid-row:1/3}
+html:not(#_) .gcards>.gcard:only-child b{grid-column:2;grid-row:1;align-self:end}
+html:not(#_) .gcards>.gcard:only-child .gwho{display:block;grid-column:2;grid-row:2;align-self:start;font:400 13px/18px var(--font-sans);font-style:normal;color:var(--ink-muted,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:not(#_) .gcards>.gcard:only-child small{grid-column:3;grid-row:1/3;font-size:15px;white-space:nowrap}
 html:not(#_) .settle.mine{background:transparent}
 html:not(#_) .settle .amt{font-size:22px}
 
@@ -2620,7 +2627,7 @@ function viewHome(){
   const gs = myGroups();
   h += `<div class="sec-h"><h2>Your groups</h2><button class="link" data-back="groups">${gs.length?'All groups':'New group'}</button></div>`;
   h += gs.length ? `<div class="gcards">${gs.slice(0,8).map(g=>{ const v = netOf(groupEntries(g.id))[myUid]||0;
-      return `<button class="gcard" data-group="${esc(g.id)}"><span class="ic">${gIcon(g)}</span><b class="ell">${esc(g.name)}</b><small class="${amtClass(v)}">${v?(v>0?'owed ':'owe ')+money(Math.abs(v)):'settled'}</small></button>`; }).join('')}</div>`
+      return `<button class="gcard" data-group="${esc(g.id)}"><span class="ic">${gIcon(g)}</span><b class="ell">${esc(g.name)}</b><em class="gwho">${esc(groupMembers(g.id).map(m=>m.id===myUid?'You':firstName(m.id)).join(', '))}</em><small class="${amtClass(v)}">${v?(v>0?'owed ':'owe ')+money(Math.abs(v)):'settled'}</small></button>`; }).join('')}</div>`
     : `<div class="empty"><strong>No groups yet</strong>Make one for your house, a trip or a night out.</div>`;
   if(!fr.length && !gs.length) h += `<div style="display:flex;gap:10px;margin-top:14px"><button class="btn primary" id="newGroup" style="flex:1">New group</button><button class="btn" id="addFriend" style="flex:1">Add a friend</button></div>`;
   const recent = alive(myEntries()).sort(byDate).slice(0,6);
@@ -2638,7 +2645,7 @@ function billPeriod(e){
 function needsYou(gid){
   const out = [], groups = gid ? [S.groups[gid]] : myGroups();
   if(!gid) for(const x of S.toSplit) out.push(`<div class="todo"><div class="line"><span class="ic">${icon('coin')}</span><div class="body"><div class="t">To split: ${esc(x.title||'A charge')}</div>
-      <div class="m">${x.currency&&x.currency!==HOME ? (x.amount/100).toFixed(2)+' '+esc(x.currency) : money(x.amount)} · ${esc(dayLabel(x.date))}${x.from?` · from ${esc(x.from)}`:''}. Share it with a friend or a group.</div></div></div>
+      <div class="m">${esc(dayLabel(x.date))}${x.from?` · from ${esc(x.from)}`:''}</div></div><b class="amt">${x.currency&&x.currency!==HOME ? (x.amount/100).toFixed(2)+' '+esc(x.currency) : money(x.amount)}</b></div>
       <div class="acts"><button class="btn sm primary" data-tosplit="${esc(x.id)}">Split it</button><button class="btn sm" data-notshared="${esc(x.id)}">Not shared</button></div></div>`);
   for(const g of groups){
     if(!LAPTOP && g.createdBy===myUid) suggestedLinks(g.id).forEach(({p, a}) => out.push(`<div class="todo"><div class="line">${av(a)}<div class="body"><div class="t">${esc(nameOf(a))} is in ${esc(g.name)}</div>
@@ -3345,6 +3352,13 @@ function splitFromInbox(id){
   const x = S.toSplit.find(t=>t.id===id); if(!x) return;
   openExpense({inbox:id, prefill:{title:x.title||'', amount:x.amount, date:x.date||today(), cur:x.currency, note:x.note||'', paidBy:myUid}});
 }
+// What shows under "To split": a charge that's waiting, and one that was split into an expense that has since been deleted (by you, a housemate or an
+// assistant). That one is waiting again, the same rule the laptop uses when it tells Budget it, so a charge is never waiting there and nowhere to be found here.
+const inboxWaiting = x => { if(x.state === 'waiting') return true; if(x.state !== 'split') return false;
+  const priv = /\/entries\//.test(x.expensePath||''); if(priv ? !S.got.privEntries : !S.got.expenses) return false;   // until the entries are in, nothing is called missing
+  const id = x.expenseId || String(x.expensePath||'').split('/').pop(), e = (priv ? S.privEntries : S.expensesRaw).find(e => e._id === id);
+  return !e || !!e.deletedAt; };
+function refreshToSplit(){ S.toSplit = (S.inboxRaw||[]).filter(inboxWaiting).map(x=>({...x, title:nice(x.title)})).sort((a,b)=>(b.date||'').localeCompare(a.date||'')); }
 const markInboxSplit = (inboxId, expenseId, priv) => inboxId && write(()=>privDoc().collection('inbox').doc(inboxId).update({state:'split', expenseId, expensePath: priv ? `data/users/${myUid}/root/entries/${expenseId}` : 'expenses/'+expenseId, doneAt:Date.now()}), true);
 function openExpense(opts={}){
   if(!canWrite) return;
@@ -5084,7 +5098,7 @@ async function boot(timer){
   let knownIds = null;
   watchAll('expenses', docs => { const prev = knownIds; knownIds = new Set(docs.map(d=>d.id));
     const aliveBefore = prev ? new Set(S.expensesRaw.filter(e=>!e.deletedAt).map(e=>e._id)) : null;
-    S.expensesRaw = docs.map(d => normEntry(d.data(), d.id, false)); S.got.expenses = true; done();
+    S.expensesRaw = docs.map(d => normEntry(d.data(), d.id, false)); S.got.expenses = true; refreshToSplit(); done();
     // someone else just moved something you're in to the bin: say who and what, with a way to look
     if(aliveBefore){ const gone = S.expensesRaw.filter(e => e.deletedAt && aliveBefore.has(e._id) && e.deletedBy && e.deletedBy!==myUid && e.people.includes(myUid) && Date.now()-e.deletedAt < 120000);
       if(gone.length){ const e = gone[0], what = e.kind==='payment' ? `a ${money(e.amount)} payment` : `${e.title||'an expense'}, ${money(e.amount)}`;
@@ -5103,9 +5117,9 @@ async function boot(timer){
     let gotF = false, gotE = false;
     privDoc().collection('friends').onSnapshot(s => { S.privFriends = s.docs.map(d=>({...d.data(), id:d.id})); gotF = true; S.got.priv = gotF && gotE; done(); }, () => { gotF = true; S.got.priv = gotF && gotE; done(); });
     // "To split": charges sent over from Budget it (or an assistant), waiting to be shared with someone
-    privDoc().collection('inbox').onSnapshot(s => { S.toSplit = s.docs.map(d=>({...d.data(), id:d.id})).map(x=>({...x, title:nice(x.title)})).filter(x=>x.state==='waiting').sort((a,b)=>(b.date||'').localeCompare(a.date||'')); schedule(); }, () => {});
+    privDoc().collection('inbox').onSnapshot(s => { S.inboxRaw = s.docs.map(d=>({...d.data(), id:d.id})); refreshToSplit(); schedule(); }, () => {});
     privDoc().collection('favs').onSnapshot(s => { S.favs = s.docs.map(d=>({...d.data(), id:d.id})).sort((a,b)=>(b.at||0)-(a.at||0)); schedule(); }, () => {});
-    privDoc().collection('entries').onSnapshot(s => { S.privEntries = s.docs.map(d => normEntry(d.data(), d.id, true)); gotE = true; S.got.priv = gotF && gotE; done(); }, () => { gotE = true; S.got.priv = gotF && gotE; done(); });
+    privDoc().collection('entries').onSnapshot(s => { S.privEntries = s.docs.map(d => normEntry(d.data(), d.id, true)); gotE = true; S.got.privEntries = true; S.got.priv = gotF && gotE; refreshToSplit(); done(); }, () => { gotE = true; S.got.priv = gotF && gotE; done(); });
   } else S.got.priv = true;
   if(myUid && LAPTOP){ loadInbox(true); useFriendLinkFromUrl(); pushForOthers(); }
 }
