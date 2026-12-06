@@ -1,0 +1,121 @@
+// v2.9.1: answers from the assistant tools that did the wrong thing quietly, and an expense saved with a day or a
+// title that isn't text. The real server, on a spare port.
+// Run with: node --test test/logic-fixes-v291.test.js
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const SERVER = path.join(__dirname, '..', 'server.js');
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'split-it-v291-'));
+let PORT, proc, env, key, ana, ben;
+const GID = 'g_v291';
+
+const freePort = () => new Promise(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const cli = (args, input = '') => { const r = spawnSync(process.execPath, [SERVER, ...args], { env, input, encoding: 'utf8' }); return (r.stdout || '') + (r.stderr || ''); };
+async function as(name) {
+  let cookie = '';
+  const call = async (method, url, body) => {
+    const r = await fetch(`http://127.0.0.1:${PORT}${url}`, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    return { status: r.status, data: await r.json().catch(() => null) };
+  };
+  const me = { get: url => call('GET', url), post: (url, body) => call('POST', url, body || {}), write: (...ops) => me.post('/api/write', { ops }), set: (p, data) => me.write({ op: 'set', path: p, data }) };
+  assert.equal((await me.post('/api/login', { name, password: name.toLowerCase() + '-password' })).status, 200);
+  me.uid = (await me.get('/api/me')).data.uid;
+  return me;
+}
+const tool = async (name, args) => {
+  const r = await fetch(`http://127.0.0.1:${PORT}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args || {} } }) });
+  const res = (await r.json()).result; return { bad: !!res.isError, text: res.content[0].text, data: res.structuredContent };
+};
+
+before(async () => {
+  PORT = await freePort();
+  env = { ...process.env, TZ: 'America/Toronto', DATA_DIR: path.join(DIR, 'data'), PORT: String(PORT), HOST: '127.0.0.1', BACKUP_COPY_DIR: '', UPDATE_CHECK: 'off', RESEND_API_KEY: '',
+    GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', PUBLIC_URL: '', RATES_URL: 'http://127.0.0.1:9/none' };
+  for (const name of ['Ana', 'Ben']) assert.match(cli(['add-user', name], name.toLowerCase() + '-password\n'), /Added/);
+  proc = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+    const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; proc.stdout.on('data', on); proc.stderr.on('data', on); proc.on('exit', c => rej(new Error('server stopped early (' + c + '): ' + out))); });
+  ana = await as('Ana'); ben = await as('Ben');
+  assert.equal((await ana.set('groups/' + GID, { name: 'Maple House', createdBy: ana.uid, createdAt: Date.now() })).status, 200);
+  assert.equal((await ana.write({ op: 'set', path: `groups/${GID}/members/${ana.uid}`, data: { kind: 'account', active: true } },
+    { op: 'set', path: `groups/${GID}/members/${ben.uid}`, data: { kind: 'account', active: true } })).status, 200);
+  key = /(hsk_\S+)/.exec(cli(['mcp-key', 'Ana']))[1];
+});
+after(async () => {
+  if (proc) { const gone = new Promise(r => proc.on('exit', r)); proc.kill(); await gone; }
+  fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+test('a group and with_person together is refused, instead of quietly splitting with the whole group', async () => {
+  const r = await tool('add_expense', { title: 'Pizza', amount: 30, group: 'Maple House', with_person: 'Ben' });
+  assert.ok(r.bad); assert.match(r.text, /Give a group or with_person, not both\. Nothing was added/); assert.match(r.text, /split_between/);
+  assert.match((await tool('recent_expenses', {})).text, /No expenses yet/);
+});
+
+test('a share below zero, or one that is not a number, is refused; a share of 0 still leaves that person out', async () => {
+  for (const shares of [{ me: -1, Ben: 2 }, { me: 'lots', Ben: 2 }]) {
+    const r = await tool('add_expense', { title: 'Lamp', amount: 30, group: 'Maple House', shares });
+    assert.ok(r.bad, JSON.stringify(shares)); assert.match(r.text, /The share for "me" has to be a number, 0 or more\. Nothing was added/);
+  }
+  const neg = await tool('add_expense', { title: 'Lamp', amount: 30, group: 'Maple House', exact_amounts: { me: 40, Ben: -10 } });
+  assert.ok(neg.bad); assert.match(neg.text, /The share for "Ben"/);
+  assert.match((await tool('recent_expenses', {})).text, /No expenses yet/);
+  const ok = await tool('add_expense', { title: 'Lamp', amount: 30, group: 'Maple House', shares: { me: 0, Ben: 2 } });
+  assert.ok(!ok.bad, ok.text); assert.equal(ok.data.yourShareCents, 0); assert.equal(ok.data.totalCents, 3000);
+});
+
+test('an amount that is too big says so, in every tool that takes one', async () => {
+  const big = /That amount is too big: the most is 1,000,000/;
+  assert.match((await tool('add_expense', { title: 'House', amount: 2000000, group: 'Maple House' })).text, big);
+  assert.match((await tool('record_payment', { to: 'Ben', amount: 2000000, group: 'Maple House' })).text, big);
+  assert.match((await tool('inbox_add', { ref: 'big-1', title: 'House', amount: 2000000 })).text, big);
+  for (const amount of [0, -5, 'ten']) assert.match((await tool('add_expense', { title: 'Nothing', amount, group: 'Maple House' })).text, /Amount must be more than 0/);
+  assert.ok(!(await tool('add_expense', { title: 'Car', amount: 1000000, group: 'Maple House' })).bad, 'a million is still fine');
+});
+
+test('a group name of only spaces does not pick the only group', async () => {
+  const r = await tool('add_expense', { title: 'Milk', amount: 5, group: '   ' });
+  assert.ok(r.bad); assert.match(r.text, /Say which group\. Your groups: "Maple House"/);
+});
+
+test('two waiting charges with the same name are told apart by day, amount and id', async () => {
+  await tool('inbox_add', { ref: 'same-a', title: 'Costco', amount: 12, date: '2026-12-01' });
+  await tool('inbox_add', { ref: 'same-b', title: 'Costco', amount: 15, date: '2026-12-02' });
+  const r = await tool('split_inbox_item', { item: 'Costco', group: 'Maple House' });
+  assert.ok(r.bad);
+  assert.match(r.text, /"Costco" \(2026-12-01, \$12\.00, id i[0-9a-f]+\), "Costco" \(2026-12-02, \$15\.00, id i[0-9a-f]+\)\. Use the id\./);
+  const id = /2026-12-02, \$15\.00, id (i[0-9a-f]+)/.exec(r.text)[1];
+  const done = await tool('split_inbox_item', { item: id, group: 'Maple House' });
+  assert.ok(!done.bad, done.text); assert.equal(done.data.totalCents, 1500);
+});
+
+test('"since" has to be a real day', async () => {
+  const r = await tool('recent_expenses', { since: '2026-02-30' });
+  assert.ok(r.bad); assert.match(r.text, /since must be a real day/);
+  assert.ok(!(await tool('recent_expenses', { since: '2026-02-28' })).bad);
+});
+
+test('an expense whose day or title is not text is not saved, so the month statement keeps working for everyone', async () => {
+  const base = { kind: 'expense', groupId: GID, amount: 300, paidBy: ben.uid, split: { [ben.uid]: 150, [ana.uid]: 150 }, people: [ana.uid, ben.uid], createdAt: Date.now(), category: 'other' };
+  const tries = { 'a number for the day': { title: 'Tea', date: 20261206 }, 'a list for the day': { title: 'Tea', date: ['2026-12-06'] }, 'a day that is not on the calendar': { title: 'Tea', date: '2026-02-30' },
+    'a day in another shape': { title: 'Tea', date: '06/12/2026' }, 'a number for the title': { title: 12345, date: '2026-12-06' }, 'an object for the title': { title: { a: 1 }, date: '2026-12-06' }, 'a number for the note': { title: 'Tea', date: '2026-12-06', note: 5 } };
+  let i = 0;
+  for (const [what, extra] of Object.entries(tries)) {
+    const r = await ben.set('expenses/bad' + (++i), { ...base, ...extra });
+    assert.equal(r.status, 422, what); assert.match(r.data.error, /has to be text|has to be a real one/, what);
+  }
+  // the usual shape is saved, and so is an edit of it
+  assert.equal((await ben.set('expenses/good1', { ...base, title: 'Tea', date: '2026-12-06', note: 'green' })).status, 200);
+  assert.equal((await ben.write({ op: 'update', path: 'expenses/good1', data: { title: 'Green tea' } })).status, 200);
+  assert.equal((await ben.write({ op: 'update', path: 'expenses/good1', data: { date: 20261207 } })).status, 422, 'an edit to a number is refused too');
+  for (const name of ['recent_expenses', 'month_statement', 'money_record', 'get_balances']) { const r = await tool(name, {}); assert.ok(!r.bad, name + ': ' + r.text); }
+  assert.match((await tool('recent_expenses', {})).text, /Green tea/);
+});

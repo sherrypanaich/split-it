@@ -527,11 +527,19 @@ function canWrite(uid, p, after) {
 // Only the parts of an entry that carry money are checked, and only when they are new or changed,
 // so older entries can still be commented on, moved or deleted exactly as they are.
 const sameJson = (a, b) => { const norm = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]])); return norm(a) === norm(b); };
+const realDay = d => { if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false;
+  const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, day));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
 function entryProblem(uid, p, before, after, alsoNew = new Set()) {   // -> what's wrong in plain words, or null
   const s = segs(p);
   if (s[0] !== 'expenses' || s.length !== 2 || after == null) return null;
   const fresh = before == null, pay = after.kind === 'payment';
   if (after.kind !== 'expense' && !pay) return fresh || before.kind !== after.kind ? 'An entry is either an expense or a payment.' : null;
+  // The words and the day are text, and the day is a real one. A number or a list there (the app never sends one, another
+  // program could) was saved as it came, and from then on the month statement and the assistant's list of expenses
+  // failed for everyone in the group. Only what this save changes is checked, so an old entry can still be edited.
+  for (const k of ['title', 'note', 'category', 'date']) if (after[k] != null && typeof after[k] !== 'string' && (fresh || before[k] !== after[k])) return `The ${k === 'date' ? 'day' : k} has to be text.`;
+  if (after.date && (fresh || before.date !== after.date) && !realDay(after.date)) return 'The day has to be a real one that looks like 2026-12-06.';
   // moving an entry to another group (or out of one) checks it again, strictly: everyone on it must be in the new place
   const moved = !fresh && (before.groupId || null) !== (after.groupId || null);
   const changed = fresh || moved || before.kind !== after.kind || before.amount !== after.amount || (pay

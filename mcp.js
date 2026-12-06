@@ -433,6 +433,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   }
   function findGroup(uid, name) {
     const n = norm(name), gs = groupsOf(uid).filter(g => !g.archived);
+    if (!n) return { err: `Say which group. Your groups: ${gs.map(g => q(g.name)).join(', ') || 'none'}.` };   // a name of only spaces used to match the only group
     const hit = gs.filter(g => norm(g.name) === n);
     const loose = hit.length ? hit : gs.filter(g => norm(g.name).includes(n));
     if (loose.length === 1) return { g: loose[0] };
@@ -489,6 +490,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     const w = recentDone.get(key); if (w) return w.out;
     const out = fn(); recentDone.set(key, { out, at: now }); return out;
   }
+  // An amount as typed, in cents. "More than 0" used to be the answer for an amount that was too big, too.
+  const MOST = 1e8;   // $1,000,000.00
+  const centsOf = v => { const c = Math.round(Number(v) * 100);
+    if (c > MOST) throw new Error('That amount is too big: the most is ' + (MOST / 100).toLocaleString('en-CA') + '. Nothing was saved.');
+    if (!(c > 0)) throw new Error('Amount must be more than 0.');
+    return c; };
   const realDate = d => { if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false;
     const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, day));
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
@@ -539,7 +546,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const groupName = id => String(docs()['groups/' + id]?.name || 'a group').slice(0, 200);   // as data, without the quotes
   const findOne = (list, text, what) => {
     const n = norm(text); if (!n) return { err: `Say which ${what}.` };
-    for (const test of [t => t === n, t => t.includes(n)]) { const hits = list.filter(x => test(norm(x.title))); if (hits.length === 1) return { x: hits[0] }; if (hits.length > 1) return { err: `More than one ${what} matches ${q(text)}: ${hits.map(x => q(x.title)).join(', ')}.` }; }
+    for (const test of [t => t === n, t => t.includes(n)]) { const hits = list.filter(x => test(norm(x.title))); if (hits.length === 1) return { x: hits[0] }; if (hits.length > 1) { const same = new Set(hits.map(x => norm(x.title))).size < hits.length;   // the same title twice: the date, the amount and the id tell them apart
+        return { err: `More than one ${what} matches ${q(text)}: ${hits.map(x => q(x.title) + (same ? ` (${[x.date, x.amount > 0 ? (x.currency ? inCur(x.amount, x.currency) : cad(x.amount)) : '', x.id ? 'id ' + x.id : ''].filter(Boolean).join(', ')})` : '')).join(', ')}.${same && hits.every(x => x.id) && /split/.test(what) ? ' Use the id.' : ''}` }; } }
     return { err: `No ${what} called ${q(text)}. ${list.length ? 'There is: ' + list.map(x => q(x.title)).join(', ') + '.' : ''}` };
   };
 
@@ -606,7 +614,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a) {
         let gid;
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); gid = r.g.id; }
-        if (a.since != null && !/^\d{4}-\d\d-\d\d$/.test(String(a.since))) throw new Error('since must look like 2026-11-01.');
+        if (a.since != null && !realDate(a.since)) throw new Error('since must be a real day that looks like 2026-11-01.');
         const all = [...sharedWithIds().filter(e => (e.people || []).includes(uid) && (!gid || e.groupId === gid)), ...(gid ? [] : privEntries(uid))];
         const list = all.filter(e => !a.since || (e.date || '') >= a.since)
           .sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.createdAt || 0) - (x.createdAt || 0))
@@ -640,11 +648,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       needsRates: a => a.currency && String(a.currency).trim().toUpperCase() !== HOME,
       run(uid, a, ctx = {}) {
-        const typed = Math.round(Number(a.amount) * 100);
-        if (!(typed > 0) || typed > 1e8) throw new Error('Amount must be more than 0.');
+        const typed = centsOf(a.amount);
         const title = String(a.title || '').trim().slice(0, 60); if (!title) throw new Error('A title is needed.');
         const date = a.date || today(); if (!realDate(date)) throw new Error('Date must be a real day that looks like 2026-11-06.');
         let g = null, pool;
+        // Both at once used to quietly drop with_person and split it between the whole group.
+        if (a.group && a.with_person) throw new Error('Give a group or with_person, not both. Nothing was added. For an expense in a group that only some people share, give the group and split_between (include "me" if you share it too).');
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); g = r.g; pool = memberDocs(g.id).filter(m => m.active !== false).map(m => m.id); }
         else {
           if (!a.with_person) throw new Error('Give a group, or with_person for a one-on-one expense.');
@@ -681,7 +690,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const paidBy = a.paid_by ? who(a.paid_by) : uid;
         if (!pool.includes(paidBy)) throw new Error('You’re not an active member of that group.');
         const id = 'e' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
-        const byName = (o, f) => { const out = {}; for (const [n, v] of Object.entries(o)) { const x = f(Number(v)); if (x > 0) out[who(n)] = (out[who(n)] || 0) + x; } return out; };
+        // A share of 0 leaves that person out. One below zero, or not a number, used to be left out the same way, so
+        // {"me": -1, "Alex": 2} put the whole expense on Alex.
+        const byName = (o, f) => { const out = {}; for (const [n, v] of Object.entries(o)) { const x = f(Number(v)); if (!(x >= 0)) throw new Error(`The share for ${q(n)} has to be a number, 0 or more. Nothing was added.`); if (x > 0) out[who(n)] = (out[who(n)] || 0) + x; } return out; };
         // fsplit is in the currency typed; a foreign one is then spread over the converted total, as the page does
         let ids, fsplit, splitMode = 'equal', splitInput, how = 'split equally between';
         if (a.shares && Object.keys(a.shares).length && a.exact_amounts && Object.keys(a.exact_amounts).length) throw new Error('Give shares or exact_amounts, not both.');
@@ -722,8 +733,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a, ctx = {}) {
         const cur = a.currency == null || a.currency === '' ? HOME : String(a.currency).trim().toUpperCase();
         if (cur !== HOME) throw new Error(`Nothing was recorded: payments are kept in ${HOME}. Ask the user how much it was in ${HOME}, then call again.`);
-        const amount = Math.round(Number(a.amount) * 100);
-        if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
+        const amount = centsOf(a.amount);
         let g = null, pool;
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); g = r.g; pool = memberDocs(g.id).filter(m => m.active !== false).map(m => m.id); }
         else pool = [...new Set([...Object.keys(h.users().users), ...privFriends(uid).filter(f => f.kind === 'contact').map(f => f.id)])];
@@ -807,7 +817,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         let e = months[0];
         if (a.period) { const p = String(a.period).trim(); e = months.find(x => (x.date || '').startsWith(p)); if (!e) throw new Error(`No ${q(months[0].title)} bill for ${p} is waiting. Waiting: ${months.map(x => x.date).join(', ')}.`); }
         else if (months.length > 1) throw new Error(`${q(months[0].title)} is waiting for an amount for ${months.length} dates: ${months.map(x => x.date).join(', ')}. Say which one with period (YYYY-MM).`);
-        const amount = Math.round(Number(a.amount) * 100); if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
+        const amount = centsOf(a.amount);
         const rb = docs()['recurring/' + e.recurringId] || {};
         const mode = e.splitMode || rb.splitMode || 'equal', input = e.splitInput || rb.splitInput || { ids: memberDocs(e.groupId).filter(m => m.active !== false).map(m => m.id) };
         const split = h.computeSplit(amount, mode, input, e.id);
@@ -885,7 +895,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         // there, while it showed nowhere: Budget it said "Moved to Split it" and then took that back a minute later.)
         const back = had && had.state === 'removed';
         if (had && !back) return { text: `Already in "To split": ${q(had.title)} (${had.state === 'waiting' || unshared(had) ? 'waiting to be split' : had.state}). It was not added again.`, data: { id, ref, duplicate: true } };
-        const amount = Math.round(Number(a.amount) * 100); if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
+        const amount = centsOf(a.amount);
         const title = String(a.title || '').trim().slice(0, 60); if (!title) throw new Error('A title is needed.');
         const currency = a.currency ? String(a.currency).trim().toUpperCase() : HOME; if (!/^[A-Z]{3}$/.test(currency)) throw new Error('currency has to be a 3-letter code like CAD.');
         const date = a.date || today(); if (!realDate(date)) throw new Error('Date must be a real day that looks like 2026-12-03.');
