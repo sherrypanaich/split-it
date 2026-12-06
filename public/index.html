@@ -1218,7 +1218,9 @@ const whenLabel = t => { if(!t) return ''; const l = dayLabel(dateStr(new Date(t
 const newId = p => (p||'x') + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-3);
 const hash = s => { let h = 2166136261; for(const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const inkOn = hex => { const n=parseInt(hex.slice(1),16), r=n>>16, g=n>>8&255, b=n&255; return (r*299+g*587+b*114)/1000 > 140 ? '#1B1830' : '#FFFFFF'; };
+// The letter on a coloured circle: dark or white, whichever is easier to read on that colour.
+const inkOn = hex => { const n=parseInt(hex.slice(1),16), l=[n>>16, n>>8&255, n&255].map(v => { v/=255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }), L=.2126*l[0]+.7152*l[1]+.0722*l[2];
+  return (L+.05)/.0607 >= 1.05/(L+.05) ? '#1B1830' : '#FFFFFF'; };
 const sumOf = o => Object.values(o||{}).reduce((s,v)=>s+v,0);
 const signed = c => (c>0?'+':c<0?'−':'')+money(Math.abs(c));
 

@@ -54,3 +54,13 @@ test('on a small phone nothing is cut or overlaps: spend strip, rows of buttons,
   const small = css.slice(css.lastIndexOf('@media (max-width:359px){'));
   for (const sel of ['.gacts .btn{font-size:15px', '.sheet .foot .btn{font-size:15px}', '.sheet .foot .btn.primary:not(:only-child){flex:1.4}', '.stm-sum.big b{font-size:1rem', '.seg.five button{font-size:13px']) assert.ok(small.includes(sel), sel);
 });
+
+test('the letter on a coloured circle is the one that is easier to read: dark on every one of the eight colours', () => {
+  const src = between('const inkOn = hex =>', '\nconst ') ;
+  const inkOn = new Function(src + '; return inkOn;')();
+  const colors = JSON.parse(PAGE.match(/const COLORS = (\[[^\]]+\])/)[1].replace(/'/g, '"'));
+  assert.equal(colors.length, 8);
+  for (const c of colors) assert.equal(inkOn(c), '#1B1830', c);
+  assert.equal(inkOn('#1B1830'), '#FFFFFF');
+  assert.equal(inkOn('#2A2456'), '#FFFFFF');
+});
