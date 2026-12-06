@@ -1092,6 +1092,8 @@ html:not(#_) .toggle input[type=checkbox]:checked::after{background:var(--on-glo
 @media (min-width:760px) and (max-height:560px){html:not(#_) nav.tabs .in{overflow-y:auto;scrollbar-width:none}html:not(#_) nav.tabs .in::-webkit-scrollbar{display:none}html:not(#_) nav.tabs .in .add{flex:0 0 auto}html:not(#_) nav.tabs .in .tab{flex:0 1 64px;min-height:40px;padding-block:2px}}
 @media (min-width:1100px) and (max-height:560px){html:not(#_) nav.tabs .in .tab{flex-basis:52px}}
 @media (min-width:760px) and (max-height:480px){html:not(#_) nav.tabs .in .brand{display:none}html:not(#_) nav.tabs .in .add{margin-bottom:8px}}
+/* Delete is an outlined red button, as in Budget it and Drive it. A filled one sat where Save usually is and pulled the eye first. */
+html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>

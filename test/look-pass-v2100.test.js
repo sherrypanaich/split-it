@@ -71,3 +71,8 @@ test('a short window keeps every tab in reach: the side bar tightens, drops the 
   assert.ok(short.includes('{overflow-y:auto;scrollbar-width:none}'));
   assert.ok(short.includes("@media (min-width:760px) and (max-height:480px){html:not(#_) nav.tabs .in .brand{display:none}"));
 });
+
+test('Delete is an outlined red button, as in Budget it and Drive it, not a filled one where Save usually sits', () => {
+  assert.ok(css.trimEnd().endsWith('html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}') || css.includes('\nhtml:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}\n'));
+  assert.ok(css.lastIndexOf('.btn.danger{background:transparent') > css.lastIndexOf('.btn.danger{background:var(--alert)'), 'the outlined rule comes last');
+});

@@ -16,6 +16,7 @@
 - **Laptop columns start level.** On Home, a group and a friend's page, the right column's first heading starts on the same line as the card that leads the left column.
 - **Switches match your other apps.** An on/off choice such as "Remind people who owe me" has its words first and the switch at the right, with the same dark knob as in Home it and Drive it.
 - **Letters on the coloured circles are easier to read.** The first letter of a name is now dark on every colour. White on red, green or teal was too faint.
+- **Delete is quieter.** In an expense, a bill, a chore and a contact, Delete was a filled red button sitting where Save usually is. It is now an outlined red button, the same as in Budget it and Drive it.
 - **Tablets get the side bar too.** From tablet width up, the side bar runs the full height with Settings at the bottom, the same as on a laptop and in your other apps.
 
 ### Fixed
