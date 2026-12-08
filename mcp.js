@@ -421,6 +421,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const norm = s => String(s || '').trim().toLowerCase();
   // Find a person by name among a list of ids (accounts and guests). Exact name, then first name, then prefix.
   function pick(name, ids) {
+    // a name is text: {"person": "Alex", "share": 3} in a list of names used to be answered with: No one called "[object Object]"
+    if (name != null && typeof name !== 'string') return { err: 'A name has to be text, like "Alex". For an uneven split use shares, like {"me": 1, "Alex": 3}, or exact_amounts.' };
     const n = norm(name); if (!n) return { err: 'No name given.' };
     if (['me', 'i', 'myself', 'you'].includes(n)) return { id: '__me__' };
     const named = ids.map(id => ({ id, all: [nameOf(id), h.users().users[id]?.name].filter(Boolean).map(norm) }));
@@ -433,6 +435,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   }
   function findGroup(uid, name) {
     const n = norm(name), gs = groupsOf(uid).filter(g => !g.archived);
+    if (!n) return { err: `Say which group. Your groups: ${gs.map(g => q(g.name)).join(', ') || 'none'}.` };   // a name of only spaces used to match the only group
     const hit = gs.filter(g => norm(g.name) === n);
     const loose = hit.length ? hit : gs.filter(g => norm(g.name).includes(n));
     if (loose.length === 1) return { g: loose[0] };
@@ -441,6 +444,19 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   // A date's day on the laptop's clock (the TZ setting). Never toISOString().slice(0, 10): that is the day in UTC.
   const dayOf = d => { const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const today = () => dayOf(new Date());
+  // A month as assistants send it: 2026-11, "this month", "last month", or a month's name (the latest one that isn't
+  // after this month). Anything else is refused: "2026-13" used to be answered as an empty month.
+  const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  const monthOf = (v, def) => {
+    if (v == null || v === '') return def;
+    const x = String(v).trim().toLowerCase(), now = new Date(), ym = (y, m) => dayOf(new Date(y, m, 1)).slice(0, 7);
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(x)) return x;
+    if (x === 'this month') return ym(now.getFullYear(), now.getMonth());
+    if (x === 'last month') return ym(now.getFullYear(), now.getMonth() - 1);
+    const i = x.length >= 3 ? MONTHS.findIndex(n => n === x || n.slice(0, 3) === x) : -1;
+    if (i >= 0) return ym(now.getFullYear() - (i > now.getMonth() ? 1 : 0), i);
+    throw new Error('Month must look like 2026-11, or “this month”, “last month” or a month’s name like “October”.');
+  };
   // The odd cent goes where the page puts it: the server's split engine, seeded with the expense id, so editing
   // an assistant-made expense in the app never moves a cent.
   // Every write goes through the same checks as a save from the app (server.js canWrite and entryProblem).
@@ -489,6 +505,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     const w = recentDone.get(key); if (w) return w.out;
     const out = fn(); recentDone.set(key, { out, at: now }); return out;
   }
+  // An amount as typed, in cents. "More than 0" used to be the answer for an amount that was too big, too.
+  const MOST = 1e8;   // $1,000,000.00
+  const centsOf = v => { const c = Math.round(Number(v) * 100);
+    if (c > MOST) throw new Error('That amount is too big: the most is ' + (MOST / 100).toLocaleString('en-CA') + '. Nothing was saved.');
+    if (!(c > 0)) throw new Error('Amount must be more than 0.');
+    return c; };
   const realDate = d => { if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false;
     const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, day));
     return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
@@ -539,7 +561,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const groupName = id => String(docs()['groups/' + id]?.name || 'a group').slice(0, 200);   // as data, without the quotes
   const findOne = (list, text, what) => {
     const n = norm(text); if (!n) return { err: `Say which ${what}.` };
-    for (const test of [t => t === n, t => t.includes(n)]) { const hits = list.filter(x => test(norm(x.title))); if (hits.length === 1) return { x: hits[0] }; if (hits.length > 1) return { err: `More than one ${what} matches ${q(text)}: ${hits.map(x => q(x.title)).join(', ')}.` }; }
+    for (const test of [t => t === n, t => t.includes(n)]) { const hits = list.filter(x => test(norm(x.title))); if (hits.length === 1) return { x: hits[0] }; if (hits.length > 1) { const same = new Set(hits.map(x => norm(x.title))).size < hits.length;   // the same title twice: the date, the amount and the id tell them apart
+        return { err: `More than one ${what} matches ${q(text)}: ${hits.map(x => q(x.title) + (same ? ` (${[x.date, x.amount > 0 ? (x.currency ? inCur(x.amount, x.currency) : cad(x.amount)) : '', x.id ? 'id ' + x.id : ''].filter(Boolean).join(', ')})` : '')).join(', ')}.${same && hits.every(x => x.id) && /split/.test(what) ? ' Use the id.' : ''}` }; } }
     return { err: `No ${what} called ${q(text)}. ${list.length ? 'There is: ' + list.map(x => q(x.title)).join(', ') + '.' : ''}` };
   };
 
@@ -606,7 +629,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a) {
         let gid;
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); gid = r.g.id; }
-        if (a.since != null && !/^\d{4}-\d\d-\d\d$/.test(String(a.since))) throw new Error('since must look like 2026-11-01.');
+        if (a.since != null && !realDate(a.since)) throw new Error('since must be a real day that looks like 2026-11-01.');
         const all = [...sharedWithIds().filter(e => (e.people || []).includes(uid) && (!gid || e.groupId === gid)), ...(gid ? [] : privEntries(uid))];
         const list = all.filter(e => !a.since || (e.date || '') >= a.since)
           .sort((x, y) => (y.date || '').localeCompare(x.date || '') || (y.createdAt || 0) - (x.createdAt || 0))
@@ -640,11 +663,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
       needsRates: a => a.currency && String(a.currency).trim().toUpperCase() !== HOME,
       run(uid, a, ctx = {}) {
-        const typed = Math.round(Number(a.amount) * 100);
-        if (!(typed > 0) || typed > 1e8) throw new Error('Amount must be more than 0.');
+        const typed = centsOf(a.amount);
         const title = String(a.title || '').trim().slice(0, 60); if (!title) throw new Error('A title is needed.');
         const date = a.date || today(); if (!realDate(date)) throw new Error('Date must be a real day that looks like 2026-11-06.');
         let g = null, pool;
+        // Both at once used to quietly drop with_person and split it between the whole group.
+        if (a.group && a.with_person) throw new Error('Give a group or with_person, not both. Nothing was added. For an expense in a group that only some people share, give the group and split_between (include "me" if you share it too).');
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); g = r.g; pool = memberDocs(g.id).filter(m => m.active !== false).map(m => m.id); }
         else {
           if (!a.with_person) throw new Error('Give a group, or with_person for a one-on-one expense.');
@@ -681,7 +705,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const paidBy = a.paid_by ? who(a.paid_by) : uid;
         if (!pool.includes(paidBy)) throw new Error('You’re not an active member of that group.');
         const id = 'e' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
-        const byName = (o, f) => { const out = {}; for (const [n, v] of Object.entries(o)) { const x = f(Number(v)); if (x > 0) out[who(n)] = (out[who(n)] || 0) + x; } return out; };
+        // A share of 0 leaves that person out. One below zero, or not a number, used to be left out the same way, so
+        // {"me": -1, "Alex": 2} put the whole expense on Alex.
+        const byName = (o, f) => { const out = {}; for (const [n, v] of Object.entries(o)) { const x = f(Number(v)); if (!(x >= 0)) throw new Error(`The share for ${q(n)} has to be a number, 0 or more. Nothing was added.`); if (x > 0) out[who(n)] = (out[who(n)] || 0) + x; } return out; };
         // fsplit is in the currency typed; a foreign one is then spread over the converted total, as the page does
         let ids, fsplit, splitMode = 'equal', splitInput, how = 'split equally between';
         if (a.shares && Object.keys(a.shares).length && a.exact_amounts && Object.keys(a.exact_amounts).length) throw new Error('Give shares or exact_amounts, not both.');
@@ -722,8 +748,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       run(uid, a, ctx = {}) {
         const cur = a.currency == null || a.currency === '' ? HOME : String(a.currency).trim().toUpperCase();
         if (cur !== HOME) throw new Error(`Nothing was recorded: payments are kept in ${HOME}. Ask the user how much it was in ${HOME}, then call again.`);
-        const amount = Math.round(Number(a.amount) * 100);
-        if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
+        const amount = centsOf(a.amount);
         let g = null, pool;
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); g = r.g; pool = memberDocs(g.id).filter(m => m.active !== false).map(m => m.id); }
         else pool = [...new Set([...Object.keys(h.users().users), ...privFriends(uid).filter(f => f.kind === 'contact').map(f => f.id)])];
@@ -807,7 +832,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         let e = months[0];
         if (a.period) { const p = String(a.period).trim(); e = months.find(x => (x.date || '').startsWith(p)); if (!e) throw new Error(`No ${q(months[0].title)} bill for ${p} is waiting. Waiting: ${months.map(x => x.date).join(', ')}.`); }
         else if (months.length > 1) throw new Error(`${q(months[0].title)} is waiting for an amount for ${months.length} dates: ${months.map(x => x.date).join(', ')}. Say which one with period (YYYY-MM).`);
-        const amount = Math.round(Number(a.amount) * 100); if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
+        const amount = centsOf(a.amount);
         const rb = docs()['recurring/' + e.recurringId] || {};
         const mode = e.splitMode || rb.splitMode || 'equal', input = e.splitInput || rb.splitInput || { ids: memberDocs(e.groupId).filter(m => m.active !== false).map(m => m.id) };
         const split = h.computeSplit(amount, mode, input, e.id);
@@ -885,7 +910,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         // there, while it showed nowhere: Budget it said "Moved to Split it" and then took that back a minute later.)
         const back = had && had.state === 'removed';
         if (had && !back) return { text: `Already in "To split": ${q(had.title)} (${had.state === 'waiting' || unshared(had) ? 'waiting to be split' : had.state}). It was not added again.`, data: { id, ref, duplicate: true } };
-        const amount = Math.round(Number(a.amount) * 100); if (!(amount > 0) || amount > 1e8) throw new Error('Amount must be more than 0.');
+        const amount = centsOf(a.amount);
         const title = String(a.title || '').trim().slice(0, 60); if (!title) throw new Error('A title is needed.');
         const currency = a.currency ? String(a.currency).trim().toUpperCase() : HOME; if (!/^[A-Z]{3}$/.test(currency)) throw new Error('currency has to be a 3-letter code like CAD.');
         const date = a.date || today(); if (!realDate(date)) throw new Error('Date must be a real day that looks like 2026-12-03.');
@@ -942,7 +967,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
       run(uid, a) {
         const list = inboxItems(uid).filter(x => x.state === 'waiting');
-        const byId = list.find(x => x.id === a.item), f = byId ? { x: byId } : findOne(list, a.item, 'charge waiting to be split'); if (f.err) throw new Error(f.err);
+        // also by the ref it was added with: Budget it sends that when the charge is gone there (the bank took it back)
+        const byId = list.find(x => x.id === a.item) || list.find(x => x.ref && x.ref === a.item), f = byId ? { x: byId } : findOne(list, a.item, 'charge waiting to be split'); if (f.err) throw new Error(f.err);
         write1(uid, [{ op: 'update', path: privRoot(uid) + 'inbox/' + f.x.id, data: { state: 'removed', doneAt: Date.now() } }], 'Nothing was changed.');
         return `Kept ${q(f.x.title)} as yours. It's off the "To split" list.`;
       } },
@@ -988,11 +1014,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'month_summary', title: 'A month in a group',
       description: 'Sums up one month of spending in a Split it group: the total, the signed-in person’s share, what they paid, spending by category and the biggest expenses. Defaults to the current month.' + USER_TEXT,
-      inputSchema: { type: 'object', additionalProperties: false, required: ['group'], properties: { group: { type: 'string', description: 'Group name' }, month: { type: 'string', description: 'YYYY-MM, defaults to this month' } } },
+      inputSchema: { type: 'object', additionalProperties: false, required: ['group'], properties: { group: { type: 'string', description: 'Group name' }, month: { type: 'string', description: 'YYYY-MM, or “this month”, “last month” or a month’s name. Defaults to this month' } } },
       annotations: { readOnlyHint: true },
       run(uid, a) {
         const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err);
-        const ym = a.month || today().slice(0, 7); if (!/^\d{4}-\d\d$/.test(ym)) throw new Error('Month must look like 2026-11.');
+        const ym = monthOf(a.month, today().slice(0, 7));
         const list = h.sharedEntries().filter(e => e.groupId === r.g.id && e.kind !== 'payment' && (e.date || '').startsWith(ym));
         if (!list.length) return `Nothing was spent in ${q(r.g.name)} in ${ym}.`;
         const total = list.reduce((t, e) => t + e.amount, 0), mine = list.reduce((t, e) => t + ((e.split || {})[uid] || 0), 0), paid = list.filter(e => e.paidBy === uid).reduce((t, e) => t + e.amount, 0);
@@ -1004,11 +1030,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'month_statement', title: 'My month statement',
       description: 'The signed-in person’s statement for one month across every group they are in: what each house spent, their share and what they paid, which entries changed after the month closed, and who they owe or are owed right now, with the other person’s e-Transfer details when their profile has them. A month closes on the 1st of the next month, when everyone’s statement goes out. Defaults to last month. The numbers also come back as structured data.' + USER_TEXT,
-      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, defaults to last month' } } },
+      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, or “this month”, “last month” or a month’s name. Defaults to last month' } } },
       annotations: { readOnlyHint: true },
       run(uid, a) {
         const now = new Date(), last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        const ym = a.month || dayOf(last).slice(0, 7); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Month must look like 2026-11.');
+        const ym = monthOf(a.month, dayOf(last).slice(0, 7));
         const d = h.statementFor(uid, ym), per = perPerson(uid);   // per: + they owe the person, private one-on-ones included
         const owes = Object.entries(per).filter(([, v]) => v < 0).sort((x, y) => x[1] - y[1]).map(([id, v]) => ({ id, amount: -v, et: h.users().users[id] ? String((docs()['people/' + id] || {}).etransfer || '') : '' }));
         const owed = Object.entries(per).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]).map(([id, v]) => ({ id, amount: v }));
@@ -1025,10 +1051,10 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     { name: 'money_record', title: 'Money out to friends and back in',
       description: 'The signed-in person’s money record for one month (default this month): every time they paid for a friend or paid a friend (out), and every time a friend paid them or paid for them (in), with where the two of them stood right after it, and the totals out and in. Same as Activity, Money record in the app. Optionally one friend.' + USER_TEXT,
-      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, defaults to this month' }, friend: { type: 'string', description: 'A friend’s name (optional)' } } },
+      inputSchema: { type: 'object', additionalProperties: false, properties: { month: { type: 'string', description: 'YYYY-MM, or “this month”, “last month” or a month’s name. Defaults to this month' }, friend: { type: 'string', description: 'A friend’s name (optional)' } } },
       annotations: { readOnlyHint: true },
       run(uid, a) {
-        const ym = a.month || dayOf(new Date()).slice(0, 7); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) throw new Error('Month must look like 2026-11.');
+        const ym = monthOf(a.month, dayOf(new Date()).slice(0, 7));
         const rec = [];
         for (const e of [...h.sharedEntries().filter(x => (x.people || []).includes(uid)), ...privEntries(uid)]) {
           if (e.carried) continue;
@@ -1107,6 +1133,12 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const v = args[k], types = [].concat(def.type || []); if (v == null) continue;
         if (types.includes('string') && !types.includes('object') && !types.includes('array') && !types.includes('boolean') && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be text.`);
         if ((types.includes('number') || types.includes('integer')) && types.length === 1 && (typeof v === 'object' || typeof v === 'boolean')) throw new Error(`${k} has to be a number.`);
+        // yes or no has to be true or false: the words "true" and "false" are read as meant, anything else is refused
+        // (the word "false" used to count as yes)
+        if (types.length === 1 && types[0] === 'boolean' && typeof v !== 'boolean') {
+          const w = typeof v === 'string' ? v.trim().toLowerCase() : '';
+          if (w === 'true' || w === 'yes') args[k] = true; else if (w === 'false' || w === 'no') args[k] = false; else throw new Error(`${k} has to be true or false.`);
+        }
       }
       const r = t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
       return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };

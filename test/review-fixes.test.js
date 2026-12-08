@@ -215,7 +215,7 @@ test('an assistant’s sign-in can’t ride in the web address, and impossible d
   const name = (await ana.doc('groups/' + gid)).data.data.name;
   const r = await tool(key, 'add_expense', { title: 'Odd', amount: 10, date: '2026-99-99', group: name });
   assert.ok(r.isError); assert.match(r.text, /real day/);
-  const ok = await tool(key, 'add_expense', { title: 'Leap', amount: 10, date: '2028-02-29', group: name });
+  const ok = await tool(key, 'add_expense', { title: 'Leap', amount: 10, date: '2024-02-29', group: name });
   assert.ok(!ok.isError, ok.text);
 });
 
