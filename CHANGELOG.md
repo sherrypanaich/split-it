@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.9.1 · December 6, 2026
+## v2.9.1 · December 8, 2026
 
 **Your assistant says what is wrong instead of doing something else.** A handful of requests through the assistant connector used to be carried out in a way nobody asked for. They are now refused with a plain reason.
 
