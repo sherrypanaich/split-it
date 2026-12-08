@@ -199,7 +199,8 @@ test('an assistant can read the month statement, and it marks what moved after t
   const c = await tool(catKey, 'month_statement', { month: M2 });
   assert.match(c.text, /Nothing was spent that month/); assert.strictEqual(c.data.total, 0);
   assert.ok(!JSON.stringify(c.data).includes('Maple'), 'nothing about a house Cat isn’t in');
-  assert.strictEqual((await tool(anaKey, 'month_statement', { month: 'last month' })).isError, true);
+  assert.strictEqual((await tool(anaKey, 'month_statement', { month: 'last month' })).isError, false);   // understood since v2.9.1
+  assert.strictEqual((await tool(anaKey, 'month_statement', { month: 'a while ago' })).isError, true);
   assert.strictEqual((await tool(anaKey, 'month_statement', { month: '2026-13' })).isError, true);
 });
 

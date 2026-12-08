@@ -1,5 +1,24 @@
 # What's new in Split it
 
+## v2.9.1 · December 8, 2026
+
+**Your assistant says what is wrong instead of doing something else.** A handful of requests through the assistant connector used to be carried out in a way nobody asked for. They are now refused with a plain reason.
+
+### Fixed
+- **A group and one person together.** An expense sent with both a group and "with" one person was quietly split between the whole group. It is now refused, with how to share it with only some people in the group.
+- **A share below zero.** Shares like "me −1, Alex 2" used to drop the person with the minus and put the whole expense on the other one. A share has to be 0 or more now. A share of 0 still leaves that person out.
+- **An amount that is too big says so.** Anything over $1,000,000 was answered with "Amount must be more than 0."
+- **A blank group name no longer picks your only group.**
+- **Two waiting charges with the same name are told apart.** When two charges in To split share a name, the answer lists each with its day, amount and id, so the right one is shared.
+- **"Since" has to be a real day.** Asking for expenses since February 30 is refused instead of quietly answered.
+- **An expense with a broken day or title can't be saved.** The app never sends one, but another program could: a number where the day or the title belongs was saved as it came, and from then on the month statement and the assistant's list of expenses failed for everyone in the group. A day also has to be a real day on the calendar.
+- **One that was already saved is mended.** If such an expense got in before this version, its day becomes the day it was added the next time Split it starts, so the month statement, the month summary and the money record work again.
+- **A year that is a slip of the finger.** An expense or payment dated in 2062, 9999 or 0206 was saved and then sat at the top of every list and in no month anyone opens. A day before 2000 or more than a year ahead is now refused, with "The year 2062 doesn’t look right. Check the day."
+- **A name that isn’t text.** When an assistant sent the people to split between in the wrong shape, the answer was: No one called "[object Object]". It now says a name has to be text and how to send an uneven split.
+- **"False" means no.** A yes or no sent by an assistant as the word "false" counted as yes, so a repeat marked "again: false" was added a second time. The words are now read as meant and anything else is refused.
+- **A charge that is gone in Budget it leaves To split.** When your bank took a pending charge back, or you deleted a cash purchase in Budget it, it stayed in To split here as a charge with nothing behind it. Budget it now takes it off the list (this needs Budget it v1.10.1 too).
+- **"Last month" is a month.** An assistant asking for the statement for "last month" or "November" was told the month must look like 2026-11. Those are now understood, as they already are in Budget it, and a month that doesn't exist (2026-13) is refused instead of answered as an empty month.
+
 ## v2.9.0 · December 6, 2026
 
 **Easier to read at a glance.** Expenses get a picture that fits, details are split by small dots, and the laptop side bar matches your other apps.

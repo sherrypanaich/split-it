@@ -25,7 +25,7 @@ const push = require('./push');
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.9.0';
+const VERSION = '2.9.1';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -167,6 +167,19 @@ function storageProblem() {
   const f = Object.values(storage.failing)[0]; return f ? f.message : null;
 }
 let db = load(DB_FILE, { docs: {} }, newestBackups(), d => !dataProblem(d, false));          // { docs: { "groups/g1/members/u1": {...} } }
+// An expense saved by an older version with a day that isn't text (a number or a list, which only a hand-made request
+// could send) stopped the month statement, the month summary and the money record for everyone who shared it. Such a
+// day becomes the day the entry was added. New ones are refused when they are written (entryProblem).
+function mendDates(docs) {
+  let n = 0;
+  for (const [k, e] of Object.entries(docs || {})) if (/^expenses\/[^/]+$/.test(k) && isPlainObject(e) && e.date != null && typeof e.date !== 'string') {
+    const at = Number(e.createdAt) || Number(e.updatedAt) || Date.now();
+    e.date = localDay(new Date(at)); n++;
+  }
+  if (n) console.error(`Mended ${n} expense${n === 1 ? '' : 's'} whose day was not text.`);
+  return n;
+}
+if (mendDates(db.docs)) setImmediate(() => { dbDirty = true; flushDb(); });
 let users = load(USERS_FILE, { users: {}, sessions: {} }, [USERS_FILE + '.bak'], u => isPlainObject(u) && isPlainObject(u.users));
 let pushes = load(PUSH_FILE, { subs: {}, remindedOn: null }, [PUSH_FILE + '.bak']);   // subs: { uid: [subscription, ...] }
 // db.json is the big one, so quick bursts of writes are batched into one save a moment later.
@@ -527,11 +540,22 @@ function canWrite(uid, p, after) {
 // Only the parts of an entry that carry money are checked, and only when they are new or changed,
 // so older entries can still be commented on, moved or deleted exactly as they are.
 const sameJson = (a, b) => { const norm = o => JSON.stringify(Object.keys(o || {}).sort().map(k => [k, o[k]])); return norm(a) === norm(b); };
+const realDay = d => { if (typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return false;
+  const [y, m, day] = d.split('-').map(Number), t = new Date(Date.UTC(y, m - 1, day));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
 function entryProblem(uid, p, before, after, alsoNew = new Set()) {   // -> what's wrong in plain words, or null
   const s = segs(p);
   if (s[0] !== 'expenses' || s.length !== 2 || after == null) return null;
   const fresh = before == null, pay = after.kind === 'payment';
   if (after.kind !== 'expense' && !pay) return fresh || before.kind !== after.kind ? 'An entry is either an expense or a payment.' : null;
+  // The words and the day are text, and the day is a real one. A number or a list there (the app never sends one, another
+  // program could) was saved as it came, and from then on the month statement and the assistant's list of expenses
+  // failed for everyone in the group. Only what this save changes is checked, so an old entry can still be edited.
+  for (const k of ['title', 'note', 'category', 'date']) if (after[k] != null && typeof after[k] !== 'string' && (fresh || before[k] !== after[k])) return `The ${k === 'date' ? 'day' : k} has to be text.`;
+  if (after.date && (fresh || before.date !== after.date) && !realDay(after.date)) return 'The day has to be a real one that looks like 2026-12-06.';
+  // and in a year that can be meant: 2062 or 0206 for 2026 is a slip of the finger, and such an entry sat at the top (or
+  // the bottom) of every list and in no month anyone opens
+  if (after.date && (fresh || before.date !== after.date) && (after.date < '2000-01-01' || +after.date.slice(0, 4) > new Date().getFullYear() + 1)) return `The year ${after.date.slice(0, 4)} doesn’t look right. Check the day.`;
   // moving an entry to another group (or out of one) checks it again, strictly: everyone on it must be in the new place
   const moved = !fresh && (before.groupId || null) !== (after.groupId || null);
   const changed = fresh || moved || before.kind !== after.kind || before.amount !== after.amount || (pay
@@ -1069,7 +1093,7 @@ function restoreFile(file, pass = '', { photosDir = null } = {}) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     try { for (const f of ['db.json', 'users.json', 'push.json', 'oauth.json', 'claims.json']) { const fp = path.join(DATA_DIR, f); if (fs.existsSync(fp)) fs.copyFileSync(fp, path.join(BACKUP_DIR, `before-restore-${stamp}-${f}`)); } }
     catch (e) { throw diskError(e); }
-    const was = db; db = got.db; dbDirty = true;
+    const was = db; db = got.db; mendDates(db.docs); dbDirty = true;
     if (!flushDb()) { db = was; dbDirty = false; throw diskError(Object.assign(new Error('db.json couldn’t be saved'), { code: storage.failing['db.json']?.code })); }
     // Sign-ins and open invites are not in a backup: the ones here now keep working if that person is still there.
     if (got.users) { const now = users; users = got.users; users.sessions = {}; users.sessionsHashed = true;
