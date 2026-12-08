@@ -1,5 +1,33 @@
 # What's new in Split it
 
+## v2.10.0 · December 8, 2026
+
+**More on each screen, less to scroll.** A group's month sits on its card, chores and the money record read in two clean lines, and the first day starts with three steps.
+
+### New
+- **A group's month at a glance.** A group's page says what everyone spent this month and your share of it, on the card at the top. Paying a friend back does not count as spending.
+- **First steps on the first day.** With no groups, friends or expenses yet, Home shows one short list (start a group, add a friend, add what you paid) instead of three empty boxes, and it fits on one phone screen.
+
+### Improved
+- **Chores keep their whole name.** When a chore is due moved to the second line, beside whose turn it is, so the name is no longer squeezed between a label and the Done button.
+- **The money record is shorter.** Each row is two lines: what it was and how much, then the details across the full width. More rows fit on a screen.
+- **People in a group fit on one line.** The names at the top of a group are smaller chips, so the last person is not left alone on a second row.
+- **Two groups share the row.** With two groups, their cards on Home fill the width of a phone instead of leaving an empty strip beside them.
+- **Balances beside the main card on a laptop.** Who owes what now leads the right column on Home, so it shows on the first screen instead of far down the page. Your groups and Recent follow under it. Phones are unchanged.
+- **Enter saves on a laptop.** In a pop-up, pressing Enter in a box presses its main button (Save, Create group, Record payment) when it is ready, so you can type and press Enter. On a phone the return key still only puts the keyboard away.
+- **Laptop columns start level.** On Home, a group and a friend's page, the right column's first heading starts on the same line as the card that leads the left column.
+- **Switches match your other apps.** An on/off choice such as "Remind people who owe me" has its words first and the switch at the right, with the same dark knob as in Home it and Drive it.
+- **Letters on the coloured circles are easier to read.** The first letter of a name is now dark on every colour. White on red, green or teal was too faint.
+- **Delete is quieter.** In an expense, a bill, a chore and a contact, Delete was a filled red button sitting where Save usually is. It is now an outlined red button, the same as in Budget it and Drive it.
+- **Tablets get the side bar too.** From tablet width up, the side bar runs the full height with Settings at the bottom, the same as on a laptop and in your other apps.
+- **Buttons answer the mouse.** On a laptop, a button changes shade when the pointer is over it, so you can tell what a click will hit. Touch screens are unchanged.
+
+### Fixed
+- **The join page has the app's icon in its browser tab.** It showed a blank page icon.
+- **Small phones.** On a phone narrower than most (320 wide), this month's spend sat on top of last month's on Home, "Record payment" and "Expenses" were cut off, and the three amounts at the top of a statement ended in "…". Each now fits.
+- **A short window keeps every tab.** With the phone on its side, or a laptop window that is short or zoomed in, the side bar ran off the bottom and Activity and Settings could not be reached. The bar now tightens to fit, and scrolls if it still cannot.
+- **Big amounts in the small tiles are not cut.** On a phone, a statement or money record amount from ten thousand dollars up ended in dots. It is now set a little smaller and shows in full.
+
 ## v2.9.1 · December 8, 2026
 
 **Your assistant says what is wrong instead of doing something else.** A handful of requests through the assistant connector used to be carried out in a way nobody asked for. They are now refused with a plain reason.

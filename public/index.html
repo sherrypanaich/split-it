@@ -837,6 +837,10 @@ html:not(#_) :is(.tile,.gcard):active{transform:scale(.98);box-shadow:none}
 /* v2.9.0: with one group, its card is a full row (picture, name, who's in it, the amount) instead of a small tile beside an empty space */
 .gcard .gwho{display:none}
 html:not(#_) .gcards>.gcard:only-child{flex:1;width:auto;grid-column:1/-1;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:0;padding:14px 16px}
+/* v2.10.0: on a laptop the right column's first heading starts level with the card that leads the left column */
+@media (min-width:1100px){html:not(#_) .dash .col-side>.sec-h:first-child{margin-top:8px}}
+/* v2.10.0: two groups share the row on a phone instead of leaving an empty strip beside them */
+html:not(#_) .gcards>.gcard:first-child:nth-last-child(2),html:not(#_) .gcards>.gcard:nth-child(2):last-child{flex:1 1 0;width:auto;min-width:0}
 html:not(#_) .gcards>.gcard:only-child .ic{grid-row:1/3}
 html:not(#_) .gcards>.gcard:only-child b{grid-column:2;grid-row:1;align-self:end}
 html:not(#_) .gcards>.gcard:only-child .gwho{display:block;grid-column:2;grid-row:2;align-self:start;font:400 13px/18px var(--font-sans);font-style:normal;color:var(--ink-muted,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1036,7 +1040,7 @@ html:not(#_) .row .t:not(.ell){-webkit-line-clamp:3}
 
 /* v2.9.0: on a laptop the side rail runs the full height like Budget it and Drive it, with Settings at the bottom. */
 html:not(#_) nav.tabs .tab.railonly{display:none}
-@media (min-width:900px){
+@media (min-width:760px){
   html:not(#_) nav.tabs .in{height:100%}
   html:not(#_) nav.tabs .tab.railonly{display:grid;margin-top:auto}
 }
@@ -1048,6 +1052,53 @@ html:not(#_) .tiles.one .tile .tprev{grid-column:2;grid-row:1/span 2;display:gri
 html:not(#_) .tiles.one .tile .tprev small{grid-column:auto;color:var(--ink-muted)}
 html:not(#_) .tiles.one .tile .tprev i{font:600 17px/24px var(--font-display);font-style:normal;color:var(--ink-muted);font-variant-numeric:tabular-nums}
 html:not(#_) .tiles.one .tile svg{grid-column:3}
+
+/* v2.10.0: a chore's name gets the row to itself. When it is due sits under it, beside whose turn it is, so only Done is on the right. */
+html:not(#_) .chorem{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+html:not(#_) .chorem .pill{font-size:12px;line-height:16px;padding:2px 8px}
+/* v2.10.0: a money record row is shorter. The amount sits beside what happened, and the details and where you two stood after it run the full width under them. */
+html:not(#_) .rec-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center}
+html:not(#_) .rec-row>:first-child{grid-row:1/span 3;align-self:center}
+html:not(#_) .rec-row .body,html:not(#_) .rec-row .r{display:contents}
+html:not(#_) .rec-row .t{grid-column:2;grid-row:1}
+html:not(#_) .rec-row .r b{grid-column:3;grid-row:1;text-align:right;white-space:nowrap}
+html:not(#_) .rec-row .m{grid-column:2/-1;grid-row:2}
+html:not(#_) .rec-row .r small{grid-column:2/-1;grid-row:3;max-width:none;margin:0;text-align:left}
+/* v2.10.0: who is in the group reads as a line of names, not buttons (they do nothing when tapped), so four people fit on one line of a phone */
+html:not(#_) .stackrow .chip{min-height:36px;padding:4px 12px 4px 6px;gap:6px}
+/* the two month figures in a group's card sit like the ones on Home */
+html:not(#_) .hero.v2.sm .halves{margin-top:14px;padding-top:12px}
+/* v2.10.0 first day: numbered first steps, the same as Budget it's */
+html:not(#_) .row.first{width:100%;text-align:left}
+html:not(#_) .stepn{width:44px;height:44px;flex:none;border-radius:999px;background:var(--glow-soft);color:var(--glow-ink);display:grid;place-items:center;font:600 17px/1 var(--display,inherit)}
+/* v2.10.0: an on/off switch looks and sits the same as in Home it and Drive it: the words first, the switch at the right, a dark knob */
+html:not(#_) .toggle{align-items:center}
+html:not(#_) .toggle>span{flex:1;min-width:0}
+html:not(#_) .toggle input[type=checkbox]{order:2;margin:0;background:var(--surface-200);border:2px solid var(--line-strong)}
+html:not(#_) .toggle input[type=checkbox]::after{width:22px;height:22px;background:var(--ink-muted);box-shadow:none}
+html:not(#_) .toggle input[type=checkbox]:checked{background:var(--glow);border-color:var(--glow)}
+html:not(#_) .toggle input[type=checkbox]:checked::after{background:var(--on-glow)}
+/* v2.10.0: on a small phone (under 360 wide) nothing is cut or sits on top of its neighbour: the month's spend drops its little
+   chart, and the buttons in a row of three and at the foot of a pop-up use slightly smaller letters. */
+@media (max-width:379px){html:not(#_) .tiles.one .tile svg{display:none}}
+@media (max-width:359px){
+  html:not(#_) .gacts .btn{font-size:15px;padding:0 4px}
+  html:not(#_) .sheet .foot .btn{font-size:15px}
+  html:not(#_) .sheet .foot .btn.primary:not(:only-child){flex:1.4}
+  html:not(#_) .stm-sum>div{padding:10px 8px}html:not(#_) .stm-sum.big b{font-size:1rem;letter-spacing:-.01em}
+  html:not(#_) .seg.five button{font-size:13px;padding-left:2px;padding-right:2px;letter-spacing:-.01em}
+}
+/* A short window (a phone on its side, a zoomed-in laptop): the side bar tightens so every tab stays in reach. */
+@media (min-width:760px) and (max-height:560px){html:not(#_) nav.tabs .in{overflow-y:auto;scrollbar-width:none}html:not(#_) nav.tabs .in::-webkit-scrollbar{display:none}html:not(#_) nav.tabs .in .add{flex:0 0 auto}html:not(#_) nav.tabs .in .tab{flex:0 1 64px;min-height:40px;padding-block:2px}}
+@media (min-width:1100px) and (max-height:560px){html:not(#_) nav.tabs .in .tab{flex-basis:52px}}
+@media (min-width:760px) and (max-height:480px){html:not(#_) nav.tabs .in .brand{display:none}html:not(#_) nav.tabs .in .add{margin-bottom:8px}}
+/* Delete is an outlined red button, as in Budget it and Drive it. A filled one sat where Save usually is and pulled the eye first. */
+html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-color:var(--alert-ink)}
+/* Three small tiles on a phone: an amount from ten thousand up is set smaller instead of ending in dots. */
+@media (max-width:480px){html:not(#_) .stm-sum b.long{font-size:.94rem;letter-spacing:-.02em}html:not(#_) .stm-sum b.xlong{font-size:.84rem;letter-spacing:-.02em}}
+@media (max-width:359px){html:not(#_) .stm-sum b.long,html:not(#_) .stm-sum b.xlong{font-size:.78rem}html:not(#_) .stm-sum>div{display:grid;align-content:space-between}}
+/* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
+@media (hover:hover){html:not(#_) .btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}html:not(#_) .btn.primary:not(:disabled):hover{filter:brightness(1.08)}html:not(#_) .btn.danger:not(:disabled):hover{background:var(--alert-soft)}html:not(#_) .icon-btn:hover{filter:brightness(1.15)}}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -1146,6 +1197,8 @@ const catOf = id => CATS.find(c => c[0] === id) || CATS[CATS.length-1];
 const HOME = (() => { const c = (document.querySelector('meta[name="home-currency"]')?.content||'').trim().toUpperCase(); try{ if(/^[A-Z]{3}$/.test(c)){ new Intl.NumberFormat('en-CA',{style:'currency',currency:c}); return c; } }catch(e){} return 'CAD'; })();
 const fmt = new Intl.NumberFormat('en-CA',{style:'currency',currency:HOME,currencyDisplay:'narrowSymbol'});
 const money = c => fmt.format((c||0)/100);
+// An amount in one of three small tiles: from ten thousand up it is marked long, and a phone sets it a little smaller so it is not cut.
+const tileAmt = c => { const t = money(c); return `<b${t.length > 10 ? ' class="xlong"' : t.length > 9 ? ' class="long"' : ''}>${t}</b>`; };
 const CUR_SIGN = (fmt.formatToParts(1).find(x=>x.type==='currency')||{}).value || '$';
 const fmt0 = new Intl.NumberFormat('en-CA',{style:'currency',currency:HOME,currencyDisplay:'narrowSymbol',maximumFractionDigits:0});
 const money0 = c => fmt0.format(Math.round((c||0)/100));
@@ -1178,7 +1231,9 @@ const whenLabel = t => { if(!t) return ''; const l = dayLabel(dateStr(new Date(t
 const newId = p => (p||'x') + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-3);
 const hash = s => { let h = 2166136261; for(const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const inkOn = hex => { const n=parseInt(hex.slice(1),16), r=n>>16, g=n>>8&255, b=n&255; return (r*299+g*587+b*114)/1000 > 140 ? '#1B1830' : '#FFFFFF'; };
+// The letter on a coloured circle: dark or white, whichever is easier to read on that colour.
+const inkOn = hex => { const n=parseInt(hex.slice(1),16), l=[n>>16, n>>8&255, n&255].map(v => { v/=255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }), L=.2126*l[0]+.7152*l[1]+.0722*l[2];
+  return (L+.05)/.0607 >= 1.05/(L+.05) ? '#1B1830' : '#FFFFFF'; };
 const sumOf = o => Object.values(o||{}).reduce((s,v)=>s+v,0);
 const signed = c => (c>0?'+':c<0?'−':'')+money(Math.abs(c));
 
@@ -1596,6 +1651,15 @@ function closeSheet(fromBack){ if(S.sheetUnsub){ S.sheetUnsub(); S.sheetUnsub=nu
   if(reduceMotion || sc.classList.contains('out')){ layer.innerHTML=''; return; }
   sc.classList.add('out'); setTimeout(() => sc.remove(), 210); }
 let sheetOpener = null;
+// On a laptop, Enter in a pop-up's box presses its main button, the way a form does: type the amount, press Enter, done.
+// A button marked data-enter wins; one marked data-noenter is never pressed this way. Phones are left alone: there the return key puts the keyboard away.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !matchMedia('(pointer:fine)').matches) return;
+  const t = e.target, sh = t instanceof HTMLInputElement && !/^(checkbox|radio|file|button|submit|range|color)$/.test(t.type) && t.closest('.sheet'); if (!sh) return;
+  const seen = [...sh.querySelectorAll('button')].filter(b => b.offsetParent !== null), main = seen.filter(b => b.classList.contains('primary'));
+  const go = seen.find(b => 'enter' in b.dataset) || (main.length === 1 && !('noenter' in main[0].dataset) ? main[0] : null);
+  if (go) setTimeout(() => { if (go.isConnected && !go.disabled && go.offsetParent !== null) go.click(); }, 0);   // after the box has taken the key, so what was typed is in
+});
 document.addEventListener('keydown', e => { if(e.key==='Escape') closeSheet();
   // Tab stays inside an open sheet
   const sh = e.key==='Tab' && layer.querySelector('.scrim:not(.out) .sheet'); if(!sh) return;
@@ -1809,6 +1873,7 @@ function bind(){
   on('#budgetsBtn','onclick',el=>openGroupEditor(el.dataset.gid));
   on('#newGroup','onclick',()=>openGroupEditor(null));
   on('#addFriend','onclick',()=>openAddFriend());
+  on('#firstAdd','onclick',()=>document.getElementById('addBtn').click());
   on('#gSettings','onclick',el=>openGroupEditor(el.dataset.gid));
   on('#gAdd','onclick',el=>openExpense({ctx:{type:'group',id:el.dataset.gid}}));
   on('#gBill','onclick',el=>openExpense({ctx:{type:'group',id:el.dataset.gid}, asBill:true}));
@@ -2276,8 +2341,7 @@ async function choreDone(id){
 function choreRow(c, showGroup){
   const who = choreWho(c), late = c.due && daysUntil(c.due) < 0, mine = who===myUid;
   return `<div class="row chore${mine?' mine':''}"><button class="choreopen" data-chore="${esc(c._id)}"><span class="ic${mine?' alert':''}">${icon('household')}</span><div class="body"><div class="t">${esc(c.title)}</div>
-    <div class="m">${esc(who ? youOr(who) : 'Nobody')}${who?(mine?'r turn':'’s turn'):''}${showGroup?', '+esc(S.groups[c.groupId]?.name||''):''}</div></div></button>
-    <span class="pill${late?' late':daysUntil(c.due)<=1?' soon':''}">${choreWhen(c.due)}</span>
+    <div class="m chorem"><span>${esc(who ? youOr(who) : 'Nobody')}${who?(mine?'r turn':'’s turn'):''}${showGroup?', '+esc(S.groups[c.groupId]?.name||''):''}</span><span class="pill${late?' late':daysUntil(c.due)<=1?' soon':''}">${choreWhen(c.due)}</span></div></div></button>
     ${canWrite && (mine || activeIn(c.groupId).some(m=>m.id===myUid)) ? `<button class="btn sm" data-chore-done="${esc(c._id)}">Done</button>` : ''}</div>`;
 }
 function openChore(gid, id){
@@ -2573,9 +2637,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.9.1', lines:[
-  ['Your assistant asks instead of guessing', 'An expense given both a group and one person, or a share below zero, is no longer added in a way you did not mean. It says what to change.'],
-  ['Same-named charges, told apart', 'Two charges waiting in To split with the same name are listed with their day and amount, so the right one gets shared.'] ] };
+const NEWS = { v:'2.10.0', lines:[
+  ['A group’s month', 'A group’s page says what everyone spent this month and your share of it, right on its card.'],
+  ['Chores in full', 'A chore keeps its whole name. When it is due sits on the second line, with whose turn it is.'],
+  ['First steps', 'On the first day Home shows three steps to start with instead of empty boxes.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2599,7 +2664,8 @@ function viewHome(){
     <div class="halves"><div><small>Owed to you</small><b class="pos" data-count="${t.owed}" data-ck="owed" data-fmt="tile">${tileMoney(t.owed)}</b></div><div><small>You owe</small><b class="neg" data-count="${t.owe}" data-ck="owe" data-good="-1" data-fmt="tile">${tileMoney(t.owe)}</b></div></div></div>
     ${(() => { const m = recSum(moneyRecord().filter(x => (x.e.date||'').startsWith(cur))); return m.out || m.in ? `<button class="hrec" id="homeRec" type="button"><span class="dots"><span>${esc(monthLabel(cur,true))} <b>${money(m.out)}</b> out to friends</span><span><b>${money(m.in)}</b> back in ›</span></span></button>` : ''; })()}
     ${showArt?lulu(moodFor(t.net),'hart'):''}</section>`;
-  h += newsCard();
+  const firstDay = canWrite && !myGroups().length && !friendIds().length && !alive(myEntries()).length;
+  if(!firstDay) h += newsCard();   // what changed in an update means nothing on day one
   h += statementCard();
   h += inboxCards();
   h += notSavedCard();
@@ -2611,6 +2677,13 @@ function viewHome(){
       <button class="qbtn go" id="quickGo" aria-label="Fill it in">${SPARK}</button></div>
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
   }
+  // v2.10.0 first day: nothing to show yet, so one short list of first steps instead of three empty boxes
+  if(firstDay){
+    const step = (n, id, t, m) => `<button class="row first" type="button" id="${id}"><span class="stepn" aria-hidden="true">${n}</span><div class="body"><div class="t">${t}</div><div class="m">${m}</div></div><span class="chev">›</span></button>`;
+    h += installCard();
+    h += `<div class="sec-h"><h2>Get started</h2></div><div class="card">${step(1, 'newGroup', 'Start a group', 'For your house, a trip or a team: one shared tab')}${step(2, 'addFriend', 'Or add a friend', 'For a dinner or a ride. They don’t need the app')}${step(3, 'firstAdd', 'Then add what you paid', matchMedia('(min-width:760px)').matches ? 'Type it above like a text, or use Add expense' : 'Type it above like a text, or tap the plus')}</div>`;
+    return h + `</div><div class="col-side"></div></div>`;
+  }
   const mine0 = myShareIn(cur), prev0 = myShareIn(prevYm(cur)).total, spark0 = lastMonths(6).map(ym=>myShareIn(ym).total);   // last month beside this one; the line only once there are three months to draw
   h += `<div class="tiles one">
     <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${prev0 ? `<span class="tprev"><small>${monthLabel(prevYm(cur),true)}</small><i>${money(prev0)}</i></span>` : ''}${spark0.filter(Boolean).length >= 3 ? sparkline(spark0) : ''}</button></div>`;
@@ -2620,12 +2693,13 @@ function viewHome(){
   const todo = needsYou();
   if(todo.length) h += `<div class="sec-h"><h2>Needs you</h2></div><div class="card">${todo.join('')}</div>`;
 
+  // Balances lead the side column: on a laptop who owes what shows beside the main card without scrolling; on a phone the order is the same as before
+  h += `</div><div class="col-side">`;
   const fr = friendIds().map(id => ({id, v:friendTotal(id)})).filter(x=>x.v).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,5);
   h += `<div class="sec-h"><h2>Balances</h2>${friendIds().length?'<button class="link" data-back="friends">All friends</button>':''}</div>`;
   h += fr.length ? `<div class="card">${friendRows(fr)}</div>`
     : `<div class="empty with-lulu">${guideOf(myUid)!==null?lulu('calm','mini'):''}<div><strong>You’re all settled up ${icon('sparkle','tiny')}</strong>${friendIds().length?'Nobody owes anybody right now.':'Add a friend or start a group to split something.'}</div></div>`;
 
-  h += `</div><div class="col-side">`;
   const gs = myGroups();
   h += `<div class="sec-h"><h2>Your groups</h2><button class="link" data-back="groups">${gs.length?'All groups':'New group'}</button></div>`;
   h += gs.length ? `<div class="gcards">${gs.slice(0,8).map(g=>{ const v = netOf(groupEntries(g.id))[myUid]||0;
@@ -2700,11 +2774,14 @@ function viewGroups(){
 function viewGroup(gid){
   const g = S.groups[gid], plan = groupPlan(gid), v = netOf(groupEntries(gid))[myUid]||0;
   const bg = colorOf(myUid), fg = inkOn(bg);
+  // this month in the group at a glance: what everyone spent, and your part of it
+  const gym = ymOf(new Date()), gm = counts(groupEntries(gid)).filter(e => e.kind!=='payment' && (e.date||'').startsWith(gym)).reduce((t,e) => ({ total: t.total + (e.amount||0), mine: t.mine + ((e.split||{})[myUid]||0) }), {total:0, mine:0});
   let h = pageBar('groups', 'groups', `${gIcon(g,'ttl')} ${esc(g.name)}`, `<button class="icon-btn" id="gSettings" data-gid="${esc(gid)}" aria-label="Group settings">${GEAR}</button>`);
   h += `<div class="dash page"><div class="col-main">`;
   const mems = activeIn(gid);
   h += `<div class="stackrow" style="margin:0 0 12px">${mems.map(m=>`<span class="chip" style="cursor:default">${av(m.id,'sm',gid)}<span class="ell" style="max-width:8em">${esc(m.id===myUid?'You':firstName(m.id))}</span></span>`).join('')}</div>`;
-  h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${guideOf(myUid)!==null?' has-art':''}"><div class="htext"><p class="lbl">${v>0?'You’re owed':v<0?'You owe':'In this group'}</p><p class="num" data-count="${v}" data-ck="g:${esc(gid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p></div>${guideOf(myUid)!==null?lulu(moodFor(v),'hart'):''}</section>`;
+  h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${guideOf(myUid)!==null?' has-art':''}"><div class="htext"><p class="lbl">${v>0?'You’re owed':v<0?'You owe':'In this group'}</p><p class="num" data-count="${v}" data-ck="g:${esc(gid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p>
+    ${gm.total ? `<div class="halves"><div><small>${monthLabel(gym,true)} spent, everyone</small><b>${tileMoney(gm.total)}</b></div><div><small>Your share</small><b>${tileMoney(gm.mine)}</b></div></div>` : ''}</div>${guideOf(myUid)!==null?lulu(moodFor(v),'hart'):''}</section>`;
   if(canWrite) h += `<div class="gacts"><button class="btn primary" id="gAdd" data-gid="${esc(gid)}">Add expense</button><button class="btn" id="gStats" data-gid="${esc(gid)}">Stats</button><button class="btn" id="gAct" data-gid="${esc(gid)}">Activity</button><button class="btn mob-only" id="gJump">Expenses</button></div>`;
   else h += `<div style="display:flex;margin-top:12px"><button class="btn" id="gAct" data-gid="${esc(gid)}" style="flex:1">Activity</button></div>`;
   const np = nextPayer(gid);
@@ -2934,7 +3011,7 @@ function viewRecord(){
   const list = inM.filter(x => !S.recF ? true : S.recF==='out' ? x.v>0 : S.recF==='in' ? x.v<0 : x.id===S.recF);
   const sm = recSum(list), entries = new Set(list.map(x=>x.e._id)).size;
   let h = `<div class="stm-nav rec-nav"><button class="btn sm" data-recm="${prevYm(ym)}" ${ym>first?'':'disabled'} aria-label="Earlier month">${BACK}</button><b>${esc(monthLabel(ym))}</b><button class="btn sm" data-recm="${nextYm(ym)}" ${ym<cur?'':'disabled'} aria-label="Later month"><span style="display:inline-flex;transform:scaleX(-1)">${BACK}</span></button></div>
-    <div class="stm-sum big rec-sum"><div><small>Out to friends</small><b>${money(sm.out)}</b></div><div><small>Back in</small><b>${money(sm.in)}</b></div><div><small>${sm.out>=sm.in?'More out':'More in'}</small><b>${money(Math.abs(sm.out-sm.in))}</b></div></div>
+    <div class="stm-sum big rec-sum"><div><small>Out to friends</small>${tileAmt(sm.out)}</div><div><small>Back in</small>${tileAmt(sm.in)}</div><div><small>${sm.out>=sm.in?'More out':'More in'}</small>${tileAmt(Math.abs(sm.out-sm.in))}</div></div>
     <div class="tools rec-chips">${[['','All'],['out','Money out'],['in','Money in']].map(([k,l])=>`<button class="chip" data-recf="${k}" aria-pressed="${(S.recF||'')===k}">${l}</button>`).join('')}${who.map(id=>`<button class="chip" data-recf="${esc(id)}" aria-pressed="${S.recF===id}">${esc(firstName(id))}</button>`).join('')}</div>`;
   if(!list.length) return h + `<div class="empty" style="margin-top:14px"><strong>Nothing ${S.recF==='out'?'went out':S.recF==='in'?'came in':'moved'} in ${esc(monthName(ym))}</strong>Money you pay for friends, and money they pay you back, shows up here.</div>`;
   h += `<p class="rec-line">${plural(entries,'entry','entries')} · ${money(sm.out)} out · ${money(sm.in)} back in</p>
@@ -4303,7 +4380,7 @@ function openStatement(ym){
       <div class="m">${esc(shortDay(e.date))}, ${esc(youOr(e.paidBy))} paid${x.late?` · <span class="stm-late">${CLOSE_WORD[x.late]}</span>`:''}</div></div>
       <div class="r"><b>${money(e.amount)}</b><small class="mut">${gone?'not counted':share?'your share '+money(share):'not yours'}</small></div></button>`; };
   const partHtml = x => `<div class="sec-h"><h2>${x.gid?gIcon(S.groups[x.gid],'ttl')+' ':''}${esc(x.label)}</h2><span class="side">${plural(x.n,'expense','expenses')}</span></div>
-    ${d.parts.length > 1 ? `<div class="stm-sum"><div><small>Spent</small><b>${money(x.total)}</b></div><div><small>Your share</small><b>${money(x.share)}</b></div><div><small>You paid</small><b>${money(x.paid)}</b></div></div>` : ''}
+    ${d.parts.length > 1 ? `<div class="stm-sum"><div><small>Spent</small>${tileAmt(x.total)}</div><div><small>Your share</small>${tileAmt(x.share)}</div><div><small>You paid</small>${tileAmt(x.paid)}</div></div>` : ''}
     <div class="card">${x.rows.map(row).join('')}</div>`;
   const stand = d.now.length ? `<div class="card">${d.now.map(x => { const et = x.v<0 && !isGuest(x.id) ? S.people[x.id]?.etransfer : '';
       return `<div class="row">${av(x.id)}<div class="body"><div class="t">${x.v<0?`You owe ${esc(nameOf(x.id))}`:`${esc(nameOf(x.id))} owes you`}</div>
@@ -4315,7 +4392,7 @@ function openStatement(ym){
     <div class="stm-nav no-print"><button class="btn sm" id="stmPrev" ${months.includes(prevYm(ym))?'':'disabled'} aria-label="Earlier month">${BACK}</button><b>${esc(monthLabel(ym))}</b><button class="btn sm" id="stmNext" ${ym<cur?'':'disabled'} aria-label="Later month" style="transform:scaleX(-1)">${BACK}</button></div>
     <p class="stm-title print-only">${esc(monthLabel(ym))} statement</p>
     <p class="note" style="margin:0 0 6px">For ${esc(nameOf(myUid))}. ${closeLine}</p>
-    <div class="stm-sum big"><div><small>Spent together</small><b>${money(d.total)}</b></div><div><small>Your share</small><b>${money(d.share)}</b></div><div><small>You paid</small><b>${money(d.paid)}</b></div></div>
+    <div class="stm-sum big"><div><small>Spent together</small>${tileAmt(d.total)}</div><div><small>Your share</small>${tileAmt(d.share)}</div><div><small>You paid</small>${tileAmt(d.paid)}</div></div>
     <div class="sec-h"><h2>Where you stand now</h2></div>${stand}
     ${d.parts.length ? d.parts.map(partHtml).join('') : `<div class="empty" style="margin-top:14px">Nothing was spent in ${esc(monthName(ym))}.</div>`}
     <p class="note print-only">From Split it, printed ${esc(new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'}))}.</p>
