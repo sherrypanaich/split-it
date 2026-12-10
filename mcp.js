@@ -433,11 +433,14 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     }
     return { err: `No one called "${name}" here. People you can use: ${ids.map(nameOf).join(', ') || 'none'}.` };
   }
-  function findGroup(uid, name) {
+  // left: when no group of theirs matches, also the groups uid has moved out of (they still settle up there, as in the app)
+  function findGroup(uid, name, left) {
     const n = norm(name), gs = groupsOf(uid).filter(g => !g.archived);
     if (!n) return { err: `Say which group. Your groups: ${gs.map(g => q(g.name)).join(', ') || 'none'}.` };   // a name of only spaces used to match the only group
-    const hit = gs.filter(g => norm(g.name) === n);
-    const loose = hit.length ? hit : gs.filter(g => norm(g.name).includes(n));
+    const match = list => { const hit = list.filter(g => norm(g.name) === n); return hit.length ? hit : list.filter(g => norm(g.name).includes(n)); };
+    let loose = match(gs);
+    if (!loose.length && left) loose = match(Object.entries(docs()).filter(([k, m]) => { const sg = segs(k); return sg[0] === 'groups' && sg.length === 4 && sg[2] === 'members' && sg[3] === uid && m && m.active === false; })
+      .map(([k]) => ({ id: segs(k)[1], ...docs()['groups/' + segs(k)[1]] })).filter(g => g.name != null && !g.archived));
     if (loose.length === 1) return { g: loose[0] };
     return { err: loose.length ? `More than one group matches ${q(name)}: ${loose.map(g => q(g.name)).join(', ')}.` : `You’re not in a group called ${q(name)}. Your groups: ${gs.map(g => q(g.name)).join(', ') || 'none'}.` };
   }
@@ -766,7 +769,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         // house" was answered with No one called "Cy" here.
         // (Those still in the group are matched first, so a name that is also a former housemate's still means the one there now.)
         let moved = [];
-        if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); g = r.g; const ms = memberDocs(g.id);
+        // Someone who moved out pays what they still owe there too: "I sent Mo $30 for the house" used to be answered with
+        // You’re not in a group called "House". Your groups: none. (The app lets them record it.)
+        if (a.group) { const r = findGroup(uid, a.group, true); if (r.err) throw new Error(r.err); g = r.g; const ms = memberDocs(g.id);
           pool = ms.filter(m => m.active !== false).map(m => m.id); moved = ms.filter(m => m.active === false).map(m => m.id); }
         else pool = [...new Set([...Object.keys(h.users().users), ...privFriends(uid).filter(f => f.kind === 'contact').map(f => f.id)])];
         const who = n => { let r = pick(n, pool); if (r.err && moved.length && !pick(n, moved).err) { r = pick(n, moved); pool.push(r.id); } if (r.err) throw new Error(r.err); return r.id === '__me__' ? uid : r.id; };
@@ -1123,7 +1128,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           const r = h.writeOps(uid, k.startsWith('expenses/') ? [{ op: 'delete', path: k }] : [{ op: 'update', path: k, data: { deletedAt: Date.now(), deletedBy: uid } }]);
           if (r.status !== 200) return `Couldn’t remove it: ${r.body?.error || 'the laptop refused'}.`;
         } else { docs()[k] = { ...e, deletedAt: Date.now(), deletedBy: uid }; h.saveDb(); h.broadcast([k]); }
-        return `Removed ${e.kind === 'payment' ? 'the payment of ' + cad(e.amount) + ' to ' + nameOf(e.to) : q(e.title || 'the expense') + ' (' + cad(e.amount) + ')'}. It can be restored from the bin in the app within 30 days.`;
+        // A payment says who paid whom. "Cy paid me $50", taken back, used to come out as "the payment of $50.00 to Sherry",
+        // said to Sherry herself, as if she had paid someone.
+        return `Removed ${e.kind === 'payment' ? 'the payment of ' + cad(e.amount) + ' from ' + label(e.from, uid) + ' to ' + label(e.to, uid) : q(e.title || 'the expense') + ' (' + cad(e.amount) + ')'}. It can be restored from the bin in the app within 30 days.`;
       } }
   ];
 

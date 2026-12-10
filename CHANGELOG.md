@@ -14,6 +14,9 @@
 - **The money record for one friend is that friend's only.** Asked for Mo, an assistant also got Simone's lines, and both went into the money out and back in. A friend is now found by full name, first name or the start of it, the same as everywhere else.
 - **Who owes whom says when a payment is waiting to be confirmed.** Right after sending $50, an assistant still answered "You owe Sherry $150.00" with no word of it, as if nothing was sent. Each person's line now says what you sent that they haven't confirmed yet, or what they say they sent you. The balance itself still changes once it is confirmed, as in the app.
 - **Budget it knows a house bill was just posted.** On the 1st, once the rent was posted, the next due day moved to next month, and Budget it dropped your share from safe to spend before you had paid the housemate back. The bill list now also says when each bill was last posted and your share of it, not only for bills whose amount changes.
+- **The statement of someone who moved out counts only what they are in.** After leaving, a housemate's statement said "the house spent $2,610.00 across 3 expenses", the rent they no longer pay included, while the app showed them $120.00 across 1. It now counts the entries they can see, the same as the app.
+- **Someone who moved out can tell an assistant they paid.** "I sent Mo $30 for the house" was answered with "You’re not in a group called House", though the app lets them record it. The payment is recorded in the group they left, and Mo is asked to confirm it.
+- **Taking back a payment says who paid whom.** After "Cy paid me $50" was undone, the assistant said it removed "the payment of $50.00 to Sherry", to Sherry herself. It now says "from Cy to you".
 
 ## v2.10.0 · December 8, 2026
 

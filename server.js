@@ -1594,7 +1594,10 @@ function statementFor(uid, ym, now = Date.now()) {
   const parts = [];
   for (const [k, g] of Object.entries(db.docs)) {
     const sg = segs(k); if (sg[0] !== 'groups' || sg.length !== 2 || !g || !memberOf(uid, sg[1])) continue;
-    const x = part(g.name || 'Group', sg[1], all.filter(e => e.groupId === sg[1])); if (x.n || x.changed.length) parts.push(x);
+    // Only the entries this person can see, as on the page. Someone who moved out still has the group, and used to get
+    // everything the house spent after they left: "the house spent $2,610.00 across 3 expenses. Your share $30.00",
+    // rent included, where the app showed them $120.00 across 1.
+    const x = part(g.name || 'Group', sg[1], all.filter(e => e.groupId === sg[1] && inEntry(uid, e))); if (x.n || x.changed.length) parts.push(x);
   }
   // Outside groups also has your private one-on-ones with friends who aren't on the app, as on the page. They used to be
   // left out, so a month of dinners with such a friend came back from the assistant (and the statement on the 1st) as

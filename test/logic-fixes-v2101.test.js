@@ -239,3 +239,34 @@ test('a bill with a fixed amount says when it was last posted, so Budget it keep
   assert.equal(row.lastDate, posted.date, 'it used to say when it was last posted only for a bill whose amount changes');
   assert.equal(row.lastShareCents, posted.split[ben.uid]); assert.equal(row.yourShareCents, 3000);
 });
+
+test('the month statement of someone who moved out counts only what they are in, as the app shows them', async () => {
+  // Cy left Maple House in the first test. The rent and the firewood posted since are Ana's and Ben's only.
+  assert.ok(Object.entries(db()).some(([k, e]) => k.startsWith('expenses/') && e.groupId === GID && e.kind === 'expense' && (e.date || '').startsWith(YM) && !e.people.includes(cy.uid)), 'the house spent on things Cy isn’t in');
+  const mine = Object.values(db()).filter(e => e && e.groupId === GID && e.kind === 'expense' && !e.deletedAt && e.status !== 'needs_amount' && (e.date || '').startsWith(YM)
+    && (e.paidBy === cy.uid || e.addedBy === cy.uid || (e.people || []).includes(cy.uid) || (e.split || {})[cy.uid] != null));
+  const r = await cy.tool('month_statement', { month: YM });
+  assert.ok(!r.bad, r.text);
+  const g = r.data.groups.find(x => x.name === 'Maple House');
+  assert.equal(g.expenses, mine.length, 'it used to count everything the house spent after Cy left: ' + r.text);
+  assert.equal(Math.round(g.total * 100), mine.reduce((t, e) => t + e.amount, 0));
+  assert.doesNotMatch(r.text, /2,300\.00/, 'the rent Cy no longer pays is not in Cy’s statement');
+});
+
+test('someone who moved out can tell an assistant they paid a housemate there', async () => {
+  const r = await cy.tool('record_payment', { to: 'Ben', amount: 5, group: 'Maple House' });
+  assert.ok(!r.bad, 'it used to say Cy is not in a group called "Maple House": ' + r.text);
+  assert.match(r.text, /^Recorded: you paid Ben \$5\.00 for "Maple House"\. Ben will be asked to confirm it/);
+  assert.equal(r.data.group, 'Maple House'); assert.equal(r.data.waitingToConfirm, true);
+  const p = db()['expenses/' + r.data.id]; assert.equal(p.groupId, GID); assert.equal(p.from, cy.uid); assert.equal(p.to, ben.uid);
+  assert.match((await ben.tool('what_needs_me')).text, /Confirm: Cy says they paid you \$5\.00/);
+  // a group they were never in is still not theirs
+  assert.match((await cy.tool('record_payment', { to: 'Ben', amount: 5, group: 'Lake Cottage' })).text, /not in a group called "Lake Cottage"/);
+});
+
+test('taking back a payment someone made to you says who paid whom', async () => {
+  const p = await ana.tool('record_payment', { from: 'Mia', to: 'me', amount: 7 });
+  assert.ok(!p.bad, p.text);
+  const r = await ana.tool('delete_last_expense');
+  assert.equal(r.text, 'Removed the payment of $7.00 from Mia to you. It can be restored from the bin in the app within 30 days.', 'it used to say "the payment of $7.00 to Ana", to Ana');
+});
