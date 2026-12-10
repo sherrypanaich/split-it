@@ -595,11 +595,22 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           if (from === uid) per[to] = (per[to] || 0) - amt;
           if (to === uid) per[from] = (per[from] || 0) + amt;
         }
-        const lines = []; let net = 0;
-        for (const [id, v] of Object.entries(per).filter(([, v]) => v).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))) {
-          lines.push(v > 0 ? `${nameOf(id)} owes you ${cad(v)}` : `You owe ${nameOf(id)} ${cad(-v)}`); net += v;
+        // A payment still waiting for the other person to confirm doesn't count yet (the same as the page), but it is said,
+        // as the page says it: "You owe Sherry $150.00" alone, right after sending $50 of it, read as if nothing was sent.
+        const wait = {}, w = id => (wait[id] = wait[id] || { sent: 0, got: 0 });
+        for (const e of h.sharedEntries()) if (e.kind === 'payment' && e.confirmed === false && e.from !== e.to) {
+          if (e.from === uid) w(e.to).sent += e.amount; else if (e.to === uid) w(e.from).got += e.amount;
         }
-        const data = { currency: HOME, net: dollars(net), netCents: net, people: Object.entries(per).filter(([, v]) => v).map(([id, v]) => ({ name: nameOf(id), amount: dollars(v), owesYou: dollars(v), owesYouCents: v })) };
+        const waitWords = id => { const x = wait[id]; if (!x) return '';
+          return [x.sent ? `${cad(x.sent)} you sent is waiting for ${nameOf(id)} to confirm` : '', x.got ? `${nameOf(id)} says they sent you ${cad(x.got)}: confirm it once it’s in` : ''].filter(Boolean).join('; '); };
+        const lines = []; let net = 0;
+        const ids = [...new Set([...Object.keys(per).filter(id => per[id]), ...Object.keys(wait)])];
+        for (const id of ids.sort((x, y) => Math.abs(per[y] || 0) - Math.abs(per[x] || 0))) {
+          const v = per[id] || 0, more = waitWords(id);
+          lines.push((v > 0 ? `${nameOf(id)} owes you ${cad(v)}` : v < 0 ? `You owe ${nameOf(id)} ${cad(-v)}` : `You and ${nameOf(id)} are square`) + (more ? ` (${more})` : '')); net += v;
+        }
+        const data = { currency: HOME, net: dollars(net), netCents: net, people: Object.entries(per).filter(([, v]) => v).map(([id, v]) => ({ name: nameOf(id), amount: dollars(v), owesYou: dollars(v), owesYouCents: v,
+          waitingSentCents: wait[id]?.sent || 0, waitingGotCents: wait[id]?.got || 0 })) };
         if (!lines.length) return { text: `${h.nameFor(uid)}, you’re all square with everyone.`, data };
         return { text: `Balances for ${h.nameFor(uid)}:\n- ${lines.join('\n- ')}\nOverall: ${net > 0 ? 'you’re owed ' + cad(net) : net < 0 ? 'you owe ' + cad(-net) : 'all square'}.`, data };
       } },
@@ -1080,7 +1091,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         rec.sort((x, y) => (x.e.date || '').localeCompare(y.e.date || '') || (x.e.createdAt || 0) - (y.e.createdAt || 0));
         const run = {}; for (const x of rec) { run[x.id] = (run[x.id] || 0) + x.v; x.bal = run[x.id]; }
         let list = rec.filter(x => (x.e.date || '').startsWith(ym));
-        if (a.friend) { const f = String(a.friend).trim().toLowerCase(); list = list.filter(x => nameOf(x.id).toLowerCase().includes(f)); }
+        // One friend, found the way every other tool finds a person (full name, first name, then the start of it). Any
+        // name that held the letters used to count: "Mo" also listed Simone's lines and added them to the totals.
+        if (a.friend) { const r = pick(a.friend, [...new Set(rec.map(x => x.id))]);
+          if (r.id === '__me__') throw new Error('friend is the other person, not you.');
+          if (r.err) { if (/^More than one/.test(r.err)) throw new Error(r.err); list = []; } else list = list.filter(x => x.id === r.id); }
         list.reverse();
         const outT = list.reduce((t, x) => t + (x.v > 0 ? x.v : 0), 0), inT = list.reduce((t, x) => t + (x.v < 0 ? -x.v : 0), 0);
         const said = { lent: n => `You paid for ${n}`, paid: n => `You paid ${n}`, got: n => `${n} paid you`, owe: n => `${n} paid for you` };

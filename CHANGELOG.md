@@ -11,6 +11,8 @@
 - **A To split charge stays split when the friend joins.** After a friend joined and took over the history, the charge came back as waiting, and Budget it counted the whole amount as yours again.
 - **An assistant can record a payment from someone who moved out.** The settle-up plan said "Cy pays you $30.00", but recording it answered that there is no one called Cy. New expenses for someone who left are still refused.
 - **A bill amount goes on the right date.** Filling in a bill's amount for "2026-1" filled October's. Now the month or day has to match in full, and when two dates match, the assistant is asked which.
+- **The money record for one friend is that friend's only.** Asked for Mo, an assistant also got Simone's lines, and both went into the money out and back in. A friend is now found by full name, first name or the start of it, the same as everywhere else.
+- **Who owes whom says when a payment is waiting to be confirmed.** Right after sending $50, an assistant still answered "You owe Sherry $150.00" with no word of it, as if nothing was sent. Each person's line now says what you sent that they haven't confirmed yet, or what they say they sent you. The balance itself still changes once it is confirmed, as in the app.
 
 ## v2.10.0 · December 8, 2026
 

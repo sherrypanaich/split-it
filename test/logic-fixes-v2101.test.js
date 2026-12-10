@@ -193,3 +193,34 @@ test('a bill amount goes on the date asked for, never on a date that only starts
   r = await ana.tool('fill_bill_amount', { bill: 'Hydro bill', amount: 70, period: '2026-11' });
   assert.ok(!r.bad, r.text); assert.equal(db()['expenses/r_hyd_2026-11-05'].amount, 7000);
 });
+
+test('money_record for one friend lists that friend only, not everyone whose name holds the letters', async () => {
+  assert.equal((await ana.set(`data/users/${ana.uid}/root/friends/f_reuben`, { kind: 'contact', name: 'Reuben', addedAt: Date.now() })).status, 200);
+  assert.ok(!(await ana.tool('add_expense', { title: 'Snacks', amount: 20, with_person: 'Reuben' })).bad);
+  const fw = await ana.tool('add_expense', { title: 'Firewood', amount: 30, group: 'Maple House', split_between: ['me', 'Ben'] }); assert.ok(!fw.bad, fw.text);
+  const r = await ana.tool('money_record', { friend: 'Ben' });
+  assert.ok(!r.bad, r.text);
+  assert.ok(r.data.lines.length > 0, r.text);
+  assert.deepStrictEqual([...new Set(r.data.lines.map(x => x.friend))], ['Ben'], '"Ben" also listed Reuben: ' + r.text);
+  assert.doesNotMatch(r.text, /Reuben|Snacks/);
+  assert.equal(r.data.out, r.data.lines.reduce((t, x) => t + x.out, 0), 'the totals are Ben’s lines only');
+  const reu = await ana.tool('money_record', { friend: 'Reu' });
+  assert.deepStrictEqual(reu.data.lines.map(x => [x.friend, x.what, x.out]), [['Reuben', 'Snacks', 10]], 'the start of a name still finds one friend');
+});
+
+test('get_balances says when a payment is waiting to be confirmed, on both sides', async () => {
+  const before = (await ben.tool('get_balances')).data.people.find(p => p.name === 'Ana');
+  assert.ok(before && before.owesYouCents < 0, 'Ben owes Ana');
+  const owe = -before.owesYouCents;
+  const paid = await ben.tool('record_payment', { to: 'Ana', amount: 10, group: 'Maple House' });
+  assert.ok(!paid.bad && paid.data.waitingToConfirm, paid.text);
+  const b = await ben.tool('get_balances');
+  assert.match(b.text, /You owe Ana \$[\d,]+\.\d\d \(\$10\.00 you sent is waiting for Ana to confirm\)/, 'it said "You owe Ana" and nothing about the $10 sent: ' + b.text);
+  assert.equal(b.data.people.find(p => p.name === 'Ana').waitingSentCents, 1000);
+  assert.equal(b.data.people.find(p => p.name === 'Ana').owesYouCents, -owe, 'the balance itself still waits for Ana, as on the page');
+  const a = await ana.tool('get_balances');
+  assert.match(a.text, /Ben owes you \$[\d.,]+ \(Ben says they sent you \$10\.00: confirm it once it’s in\)/, a.text);
+  assert.equal(a.data.people.find(p => p.name === 'Ben').waitingGotCents, 1000);
+  assert.ok(!(await ana.tool('confirm_payment', { from: 'Ben', amount: 10 })).bad);
+  assert.doesNotMatch((await ben.tool('get_balances')).text, /waiting/, 'once confirmed it is counted, and nothing waits');
+});
