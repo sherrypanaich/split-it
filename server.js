@@ -25,7 +25,7 @@ const push = require('./push');
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).

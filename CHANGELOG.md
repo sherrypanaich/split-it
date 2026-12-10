@@ -1,5 +1,16 @@
 # What's new in Split it
 
+## v2.11.0 · December 10, 2026
+
+**Two columns on your laptop.**
+
+### Improved
+- **A small laptop gets the two-column page.** A 14-inch laptop shows a page 960 wide, and Split it there was one stretched column. From 880 wide, Home shows balances and groups beside what you are owed, and a group shows its expenses beside its balances, bills and chores.
+- **Activity, Friends and Groups keep a readable width** on a laptop instead of stretching from edge to edge, so an amount sits near its name.
+
+### Fixed
+- **Taking over a bill split by exact amounts.** When someone leaves a group, the person who takes over a bill now gets the amount the other one paid. Before, an exact-amount split kept the person who left. With nobody named, the rest share that amount.
+
 ## v2.10.0 · December 8, 2026
 
 **More on each screen, less to scroll.** A group's month sits on its card, chores and the money record read in two clean lines, and the first day starts with three steps.

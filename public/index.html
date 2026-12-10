@@ -1099,6 +1099,16 @@ html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-co
 @media (max-width:359px){html:not(#_) .stm-sum b.long,html:not(#_) .stm-sum b.xlong{font-size:.78rem}html:not(#_) .stm-sum>div{display:grid;align-content:space-between}}
 /* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
 @media (hover:hover){html:not(#_) .btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}html:not(#_) .btn.primary:not(:disabled):hover{filter:brightness(1.08)}html:not(#_) .btn.danger:not(:disabled):hover{background:var(--alert-soft)}html:not(#_) .icon-btn:hover{filter:brightness(1.15)}}
+/* 880 to 1099px (a 14-inch laptop at 200% is 960 wide): the narrow rail stays and the page is two phone-wide columns, so an amount sits beside its name */
+@media (min-width:880px) and (max-width:1099.98px){
+  html:not(#_) .wrap{max-width:none}
+  html:not(#_) .dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+  html:not(#_) .dash .col-side>.sec-h:first-child{margin-top:8px}
+  html:not(#_) .dash.page{margin-top:6px}
+  html:not(#_) .dash .col-side .gcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* a page that is one list (Activity, Friends, Groups) keeps a readable width on a laptop instead of stretching edge to edge */
+@media (min-width:880px){html:not(#_) .wrap:not(:has(.dash))>*{max-width:680px}}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -2637,10 +2647,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.10.0', lines:[
-  ['A group’s month', 'A group’s page says what everyone spent this month and your share of it, right on its card.'],
-  ['Chores in full', 'A chore keeps its whole name. When it is due sits on the second line, with whose turn it is.'],
-  ['First steps', 'On the first day Home shows three steps to start with instead of empty boxes.'] ] };
+const NEWS = { v:'2.11.0', lines:[
+  ['Two columns on a laptop', 'On a small laptop Home shows balances and groups beside what you are owed, and a group shows its expenses beside everything else.'],
+  ['Lists you can read', 'Activity, Friends and Groups keep a readable width instead of stretching across the screen.'],
+  ['Taking over a bill', 'A bill split by exact amounts moves to whoever takes it over when someone leaves.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -3309,6 +3319,10 @@ async function takeOver(rid, heir){
     else if(heir){ splitMode = 'shares'; inp.shares = Object.fromEntries(inp.ids.map(x=>[x, x===heir?2:1])); delete inp.ids; }   // they already had a share: now they have two
   }
   for(const k of ['shares','pct']) if(inp[k] && who in inp[k]){ const v = inp[k][who]; delete inp[k][who]; if(heir) inp[k][heir] = (inp[k][heir]||0) + v; }
+  // exact amounts: the person taking over gets the amount of the one who left; with nobody named, the rest share it (cents to the first ones)
+  if(inp.exact && who in inp.exact){ const v = inp.exact[who] || 0; delete inp.exact[who];
+    if(heir) inp.exact[heir] = (inp.exact[heir]||0) + v;
+    else { const rest = Object.keys(inp.exact).filter(x=>inp.exact[x]>0); if(rest.length){ const each = Math.floor(v/rest.length); let extra = v - each*rest.length; for(const x of rest){ inp.exact[x] += each + (extra>0?1:0); if(extra>0) extra--; } } } }
   if(!Object.keys(computeSplit(100000, splitMode, inp, 'x')).length){ toast('Pick someone to take it over'); return; }
   const upd = { splitMode, splitInput:inp, takeover:null, paused:!!r.takeover.wasPaused, editedBy:myUid, ...(r.paidBy===who ? {paidBy:heir} : {}) };
   if(r.paidBy===who && !heir) return;
