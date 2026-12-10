@@ -20,3 +20,8 @@ test('taking over a bill split by exact amounts moves the amount of the person w
   assert.match(src, /if\(inp\.exact && who in inp\.exact\)/);
   assert.match(src, /if\(heir\) inp\.exact\[heir\] = \(inp\.exact\[heir\]\|\|0\) \+ v;/);
 });
+
+test('friend page totals count every row by its sign, like Home does', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.ok(html.includes('const lent = rec.filter(x=>x.v>0).reduce((t,x)=>t+x.v,0), back = rec.filter(x=>x.v<0).reduce((t,x)=>t-x.v,0);'));
+});

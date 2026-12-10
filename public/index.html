@@ -2956,7 +2956,7 @@ function viewFriend(fid){
     ${v<0 && S.people[fid]?.etransfer?`<div class="ctxbar" style="margin-top:10px"><span class="mut">e‑Transfer</span><b class="ell">${esc(S.people[fid].etransfer)}</b><button class="link" data-et="${esc(S.people[fid].etransfer)}">Copy</button></div>`:''}`;
   h += waitingNote(e => e.to===fid || e.from===fid);
   { const rec = moneyRecord().filter(x => x.id===fid);
-    if(rec.length){ const lent = rec.filter(x=>x.how==='lent'||x.how==='paid').reduce((t,x)=>t+x.v,0), back = rec.filter(x=>x.how==='got'||x.how==='owe').reduce((t,x)=>t-x.v,0);
+    if(rec.length){ const lent = rec.filter(x=>x.v>0).reduce((t,x)=>t+x.v,0), back = rec.filter(x=>x.v<0).reduce((t,x)=>t-x.v,0);   // by sign, like Home's totals, so money-back rows count too
       const lastPay = rec.find(x => x.how==='got' || x.how==='paid');
       h += `<div class="sec-h"><h2>Your record with ${esc(firstName(fid))}</h2></div><div class="stm-sum rec-sum f-rec"><div><small>Out to ${esc(firstName(fid))}</small><b>${money(lent)}</b></div><div><small>Back in</small><b>${money(back)}</b></div><div><small>${v>0?'Still owed to you':v<0?'You still owe':'Now'}</small><b>${v?money(Math.abs(v)):'Square'}</b></div></div>
         <p class="note" style="margin-top:0">${lastPay ? `Last payment: ${lastPay.how==='got' ? esc(firstName(fid))+' paid you' : 'you paid '+esc(firstName(fid))} ${money(Math.abs(lastPay.v))} on ${esc(shortDay(lastPay.e.date))}.` : 'No payments between you two yet.'} ${plural(rec.length,'entry','entries')} in all.</p>`; } }
