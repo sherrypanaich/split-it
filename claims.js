@@ -142,6 +142,10 @@ module.exports = function claims(h) {
           const x = swapEntry(e, fid, to); delete x.friendId; delete x._priv;
           x.groupId = null; x.people = [by, to]; x.claimedFrom = c.id;
           put(key, x); put(k, null); moved.push(x);
+          // A charge from "To split" that was shared as this entry points at it: it follows the entry. It used to point at
+          // the private copy that just went, so the charge came back as waiting to be split (and Budget it counted all of
+          // it as yours again) the moment the friend joined.
+          for (const [ik, it] of docsUnder(priv(by) + 'inbox/', 6)) if (it.expensePath === k) put(ik, { ...it, expensePath: key, expenseId: segs(key)[1] });
           if (e.photo) photos++; if (e.note || e.notes) notes++; if (e.kind === 'payment') pays++; else n++;
         } else {   // with other people too: stays yours in full, and counts once through the carried-over line
           const x = swapEntry(e, fid, to); x.carried = c.id; put(k, x);

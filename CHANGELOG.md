@@ -1,5 +1,17 @@
 # What's new in Split it
 
+## v2.10.1 · December 10, 2026
+
+**Money that follows the house.** Fixes for housemates who move out, statements that leave nothing out, and To split charges that stay split.
+
+### Fixed
+- **A housemate who moved out isn't charged rent any more.** A bill split by exact amounts kept charging the person who left, and so did a bill whose hand-over was still open when a second housemate left. Such a bill now pauses, says why, and tells the group.
+- **The month statement counts one-on-ones with friends who aren't on the app.** It said "Nothing was spent that month" after a dinner with a friend who isn't on the app, though the page counted it. These now go under Outside groups and in who owes whom.
+- **The statement on the 1st names everyone.** A housemate or friend who isn't on the app came out as "Someone".
+- **A To split charge stays split when the friend joins.** After a friend joined and took over the history, the charge came back as waiting, and Budget it counted the whole amount as yours again.
+- **An assistant can record a payment from someone who moved out.** The settle-up plan said "Cy pays you $30.00", but recording it answered that there is no one called Cy. New expenses for someone who left are still refused.
+- **A bill amount goes on the right date.** Filling in a bill's amount for "2026-1" filled October's. Now the month or day has to match in full, and when two dates match, the assistant is asked which.
+
 ## v2.10.0 · December 8, 2026
 
 **More on each screen, less to scroll.** A group's month sits on its card, chores and the money record read in two clean lines, and the first day starts with three steps.

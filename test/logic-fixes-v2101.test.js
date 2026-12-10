@@ -1,0 +1,195 @@
+// Wrong answers in everyday use: a bill that kept charging someone who moved out, a month statement that left out
+// one-on-ones with friends who aren't on the app, a "To split" charge that came back when that friend joined, a payment
+// from a housemate who moved out, and a bill amount typed in for the wrong date. The real server, on a spare port.
+// Run with: node --test test/logic-fixes-v2101.test.js
+'use strict';
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { spawn, spawnSync } = require('child_process');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const SERVER = path.join(__dirname, '..', 'server.js');
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'split-it-v2101-'));
+const pad = n => String(n).padStart(2, '0');
+const NOW = new Date(), YM = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}`;
+let PORT, proc, env, ana, ben, cy, dee, mia;
+const GID = 'g_maple', G2 = 'g_lake';
+
+const freePort = () => new Promise(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const cli = (args, input = '', e = env) => { const r = spawnSync(process.execPath, [SERVER, ...args], { env: e, input, encoding: 'utf8' }); return (r.stdout || '') + (r.stderr || ''); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// the server writes db.json a moment after a change that isn't money: look again until it is there
+const until = async (fn, ms = 4000) => { const end = Date.now() + ms; for (;;) { let v; try { v = fn(); } catch {} if (v || Date.now() > end) return v; await wait(100); } };
+async function as(name) {
+  let cookie = '';
+  const call = async (method, url, body) => {
+    const r = await fetch(`http://127.0.0.1:${PORT}${url}`, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
+    return { status: r.status, data: await r.json().catch(() => null) };
+  };
+  const me = { get: url => call('GET', url), post: (url, body) => call('POST', url, body || {}), write: (...ops) => me.post('/api/write', { ops }), set: (p, data) => me.write({ op: 'set', path: p, data }),
+    doc: async p => (await me.get('/api/doc?path=' + encodeURIComponent(p))).data };
+  assert.equal((await me.post('/api/login', { name, password: name.toLowerCase() + '-password' })).status, 200);
+  me.uid = (await me.get('/api/me')).data.uid;
+  const key = /(hsk_\S+)/.exec(cli(['mcp-key', name]))[1];
+  me.tool = async (tname, args) => {
+    const r = await fetch(`http://127.0.0.1:${PORT}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tname, arguments: args || {} } }) });
+    const res = (await r.json()).result; return { bad: !!res.isError, text: res.content[0].text, data: res.structuredContent };
+  };
+  return me;
+}
+const db = () => JSON.parse(fs.readFileSync(path.join(DIR, 'data', 'db.json'), 'utf8')).docs;
+const member = (gid, p) => ({ op: 'set', path: `groups/${gid}/members/${p.uid}`, data: { kind: 'account', active: true } });
+const leave = (p, gid) => p.write({ op: 'update', path: `groups/${gid}/members/${p.uid}`, data: { active: false, leftAt: Date.now() } });
+
+before(async () => {
+  PORT = await freePort();
+  env = { ...process.env, TZ: 'America/Toronto', DATA_DIR: path.join(DIR, 'data'), PORT: String(PORT), HOST: '127.0.0.1', BACKUP_COPY_DIR: '', UPDATE_CHECK: 'off', RESEND_API_KEY: '',
+    GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', PUBLIC_URL: '', RATES_URL: 'http://127.0.0.1:9/none' };
+  for (const name of ['Ana', 'Ben', 'Cy', 'Dee', 'Mia']) assert.match(cli(['add-user', name], name.toLowerCase() + '-password\n'), /Added/);
+  proc = spawn(process.execPath, [SERVER], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise((res, rej) => { let out = ''; const t = setTimeout(() => rej(new Error('server did not start: ' + out)), 15000);
+    const on = d => { out += d; if (/running at/.test(out)) { clearTimeout(t); res(); } }; proc.stdout.on('data', on); proc.stderr.on('data', on); proc.on('exit', c => rej(new Error('server stopped early (' + c + '): ' + out))); });
+  ana = await as('Ana'); ben = await as('Ben'); cy = await as('Cy'); dee = await as('Dee'); mia = await as('Mia');
+  assert.equal((await ana.set('groups/' + GID, { name: 'Maple House', createdBy: ana.uid, createdAt: Date.now() })).status, 200);
+  assert.equal((await ana.write(...[ana, ben, cy].map(p => member(GID, p)))).status, 200);
+  assert.equal((await ana.set('groups/' + G2, { name: 'Lake Cottage', createdBy: ana.uid, createdAt: Date.now() })).status, 200);
+  assert.equal((await ana.write(...[ana, ben, dee].map(p => member(G2, p)))).status, 200);
+});
+after(async () => {
+  if (proc) { const gone = new Promise(r => proc.on('exit', r)); proc.kill(); await gone; }
+  fs.rmSync(DIR, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+test('rent split by exact amounts stops charging the housemate who moved out, and waits with the reason', async () => {
+  const exact = { [ana.uid]: 90000, [ben.uid]: 75000, [cy.uid]: 65000 };
+  // set up paused, so nothing is posted until it is turned on below
+  assert.equal((await ana.set('recurring/rent', { groupId: GID, title: 'Rent', amount: 230000, paidBy: ana.uid, category: 'rent', splitMode: 'exact', splitInput: { exact },
+    day: 1, every: 'month', month: NOW.getMonth() + 1, startMonth: YM, lastPosted: null, paused: true, addedBy: ana.uid })).status, 200);
+  assert.equal((await leave(cy, GID)).status, 200);
+  const r = await until(() => db()['recurring/rent'].takeover && db()['recurring/rent']); assert.equal(r.takeover?.who, cy.uid, 'the bill waits for the group to pick who takes over');
+  // what the app sends when Ana takes over (an exact split is left as it was), and then turns the bill back on
+  assert.equal((await ana.write({ op: 'update', path: 'recurring/rent', data: { splitMode: 'exact', splitInput: r.splitInput, takeover: null, paused: false, editedBy: ana.uid } })).status, 200);
+  const now = await until(() => db()['recurring/rent'].pausedWhy && db()['recurring/rent']);
+  assert.equal(db()['expenses/r_rent_' + YM], undefined, 'Cy was not charged this month’s rent');
+  assert.equal(now.paused, true); assert.match(now.pausedWhy, /^Cy left the group but is still on it\./);
+  // fixed in the app: Cy's room is split between the other two, and the rent goes out again
+  assert.equal((await ana.write({ op: 'update', path: 'recurring/rent', data: { splitInput: { exact: { [ana.uid]: 125000, [ben.uid]: 105000 } }, paused: false, pausedWhy: null } })).status, 200);
+  const e = await until(() => db()['expenses/r_rent_' + YM]);
+  assert.ok(e, 'posted once the split is fixed'); assert.deepEqual(e.split, { [ana.uid]: 125000, [ben.uid]: 105000 });
+});
+
+test('a bill whose hand-over was still open when a second housemate left does not charge the second one', async () => {
+  assert.equal((await ana.set('recurring/net', { groupId: G2, title: 'Internet', amount: 9000, paidBy: ana.uid, category: 'internet', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid, dee.uid] },
+    day: 1, every: 'month', month: NOW.getMonth() + 1, startMonth: YM, lastPosted: null, paused: true, addedBy: ana.uid })).status, 200);
+  assert.equal((await leave(dee, G2)).status, 200);
+  assert.equal((await until(() => db()['recurring/net'].takeover))?.who, dee.uid);
+  assert.equal((await leave(ben, G2)).status, 200);   // the bill is already waiting on Dee's hand-over, so Ben's leaving isn't noted on it
+  await wait(200);
+  // the group splits Dee's part between the rest (Ben is still on the list) and turns it on
+  assert.equal((await ana.write({ op: 'update', path: 'recurring/net', data: { splitInput: { ids: [ana.uid, ben.uid] }, takeover: null, paused: false } })).status, 200);
+  const net = await until(() => db()['recurring/net'].pausedWhy && db()['recurring/net']);
+  assert.equal(db()['expenses/r_net_' + YM], undefined, 'Ben, who left, was not charged');
+  assert.match(net.pausedWhy, /^Ben left the group but is still on it\./);
+});
+
+test('the month statement counts one-on-ones with a friend who isn’t on the app', async () => {
+  assert.equal((await ana.set(`data/users/${ana.uid}/root/friends/f_jo`, { kind: 'contact', name: 'Jo Park', addedAt: Date.now() })).status, 200);
+  const add = await ana.tool('add_expense', { title: 'Dinner', amount: 60, with_person: 'Jo Park' });
+  assert.ok(!add.bad, add.text);
+  const r = await ana.tool('month_statement', { month: 'this month' });
+  assert.ok(!r.bad, r.text);
+  assert.doesNotMatch(r.text, /Nothing was spent that month/);
+  assert.match(r.text, /"Outside groups": together you spent \$60\.00 across 1 expense\. Your share \$30\.00, you paid \$60\.00\./);
+  const out = r.data.groups.find(g => g.name === 'Outside groups');
+  assert.equal(out.total, 60); assert.equal(out.yourShare, 30); assert.equal(out.youPaid, 60);
+  assert.match(r.text, /Owed to you: .*Jo Park \$30\.00/);
+});
+
+test('the message on the 1st names a housemate who isn’t on the app, and counts private one-on-ones', () => {
+  // the server's own functions, on a small house of their own
+  const UNIT = path.join(DIR, 'unit'), uenv = { ...env, DATA_DIR: UNIT };
+  for (const name of ['Sherry', 'Raj']) assert.match(cli(['add-user', name], name.toLowerCase() + '-password\n', uenv), /Added/);
+  const U = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(UNIT, 'users.json'), 'utf8')).users).map(([id, u]) => [u.name, id]));
+  const last = new Date(NOW.getFullYear(), NOW.getMonth() - 1, 1), LYM = `${last.getFullYear()}-${pad(last.getMonth() + 1)}`, at = new Date(last.getFullYear(), last.getMonth(), 10, 12).getTime();
+  const docs = {
+    'groups/g_h': { name: 'Dundas House', createdBy: U.Sherry, createdAt: at },
+    [`groups/g_h/members/${U.Sherry}`]: { kind: 'account', active: true },
+    [`groups/g_h/members/${U.Raj}`]: { kind: 'account', active: true },
+    'groups/g_h/members/g_lou': { kind: 'guest', name: 'Lou', active: true, addedBy: U.Sherry },
+    'expenses/e_hydro': { kind: 'expense', title: 'Hydro', amount: 9000, paidBy: 'g_lou', split: { [U.Sherry]: 3000, [U.Raj]: 3000, g_lou: 3000 }, splitMode: 'exact', people: [U.Sherry, U.Raj, 'g_lou'],
+      groupId: 'g_h', date: `${LYM}-12`, createdAt: at, addedBy: U.Sherry, v: 1, changes: [{ v: 1, at, by: U.Sherry, what: 'added' }] },
+    [`data/users/${U.Sherry}/root/friends/f_kim`]: { kind: 'contact', name: 'Kim' },
+    [`data/users/${U.Sherry}/root/entries/p_show`]: { kind: 'expense', title: 'Show', amount: 5000, paidBy: U.Sherry, split: { [U.Sherry]: 2500, f_kim: 2500 }, splitMode: 'equal',
+      people: [U.Sherry, 'f_kim'], friendId: 'f_kim', date: `${LYM}-20`, createdAt: at, addedBy: U.Sherry },
+  };
+  fs.writeFileSync(path.join(UNIT, 'db.json'), JSON.stringify({ docs }));
+  const was = process.env.DATA_DIR; process.env.DATA_DIR = UNIT;
+  let S; try { S = require('../server.js'); } finally { process.env.DATA_DIR = was; }
+  const d = S.statementFor(U.Sherry, LYM);
+  const out = d.parts.find(x => x.name === 'Outside groups');
+  assert.ok(out, 'the private one-on-one is in the statement'); assert.equal(out.total, 5000); assert.equal(out.share, 2500);
+  assert.equal(d.share, 5500, 'her share across the house and the one-on-one');
+  assert.deepEqual(d.owed, [{ id: 'f_kim', amount: 2500 }], 'Kim owes her, from the private one-on-one');
+  const m = S.statementMessage(U.Sherry, new Date(NOW.getFullYear(), NOW.getMonth(), 1, 10));
+  assert.match(m.body, /You owe Lou \$30\.00\./, m.body);
+  assert.doesNotMatch(m.body, /Someone/);
+});
+
+test('a "To split" charge shared with a friend stays shared when that friend joins and takes over the history', async () => {
+  assert.equal((await ana.set(`data/users/${ana.uid}/root/friends/f_mia`, { kind: 'contact', name: 'Mia Chen', addedAt: Date.now() })).status, 200);
+  assert.ok(!(await ana.tool('inbox_add', { title: 'Concert tickets', amount: 120, ref: 'tx_concert', from: 'Budget it' })).bad);
+  const s = await ana.tool('split_inbox_item', { item: 'Concert tickets', with_person: 'Mia Chen' });
+  assert.ok(!s.bad, s.text);
+  const before = (await ana.tool('inbox_status', { refs: ['tx_concert'] })).data.items[0];
+  assert.equal(before.state, 'split'); assert.equal(before.yourShareCents, 6000);
+  const c = await ana.post('/api/claims', { contact: 'f_mia', to: mia.uid });
+  assert.equal(c.status, 200, JSON.stringify(c.data));
+  assert.equal((await mia.post('/api/claims/answer', { id: c.data.id, yes: true })).status, 200);
+  const now = (await ana.tool('inbox_status', { refs: ['tx_concert'] })).data.items[0];
+  assert.equal(now.state, 'split', 'still split: Budget it keeps counting only her share');
+  assert.equal(now.totalCents, 12000); assert.equal(now.yourShareCents, 6000); assert.equal(now.friend, 'Mia');
+  assert.match((await ana.tool('list_split_inbox')).text, /Nothing is waiting to be split/);
+  // undone: back to the private copy, and still split
+  assert.equal((await ana.post('/api/claims/undo', { id: c.data.id })).status, 200);
+  const undone = (await ana.tool('inbox_status', { refs: ['tx_concert'] })).data.items[0];
+  assert.equal(undone.state, 'split'); assert.equal(undone.friend, 'Mia Chen');
+});
+
+test('a payment from a housemate who moved out can be recorded in the group, where the plan says they owe', async () => {
+  // Cy left Maple House in the first test, still owing for the hydro from before
+  assert.equal((await ana.set('expenses/e_old_hydro', { kind: 'expense', title: 'Hydro', amount: 9000, paidBy: ana.uid, split: { [ana.uid]: 3000, [ben.uid]: 3000, [cy.uid]: 3000 },
+    splitMode: 'exact', people: [ana.uid, ben.uid, cy.uid], groupId: GID, date: `${YM}-01`, createdAt: Date.now(), addedBy: ana.uid })).status, 200);
+  assert.match((await ana.tool('settle_up_plan', { group: 'Maple House' })).text, /Cy pays you \$30\.00/);
+  const r = await ana.tool('record_payment', { from: 'Cy', to: 'me', amount: 30, group: 'Maple House' });
+  assert.ok(!r.bad, r.text); assert.match(r.text, /Recorded: Cy paid you \$30\.00 for "Maple House"\. You and Cy are square now\./);
+  assert.doesNotMatch((await ana.tool('settle_up_plan', { group: 'Maple House' })).text, /Cy/);
+  // someone who has left still can't be put on a new expense
+  assert.match((await ana.tool('add_expense', { title: 'Milk', amount: 5, group: 'Maple House', split_between: ['me', 'Cy'] })).text, /No one called "Cy" here/);
+});
+
+test('a bill amount goes on the date asked for, never on a date that only starts the same way', async () => {
+  // two waiting weeks of a veg box in one month, and hydro for October to December
+  assert.equal((await ana.set('recurring/veg', { groupId: GID, title: 'Veg box', amount: 0, variable: true, paidBy: ana.uid, category: 'groceries', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] },
+    every: 'week', startDate: '2026-11-03', paused: true, addedBy: ana.uid })).status, 200);
+  assert.equal((await ana.set('recurring/hyd', { groupId: GID, title: 'Hydro bill', amount: 0, variable: true, paidBy: ana.uid, category: 'utilities', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] },
+    every: 'month', day: 5, startMonth: '2026-10', paused: true, addedBy: ana.uid })).status, 200);
+  const waiting = (rid, date, title) => ({ op: 'set', path: `expenses/r_${rid}_${date}`, data: { kind: 'expense', groupId: GID, title, paidBy: ana.uid, category: 'other', date,
+    splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid] }, recurringId: rid, amount: 0, split: {}, people: [ana.uid], status: 'needs_amount', createdAt: Date.now() } });
+  assert.equal((await ana.write(waiting('veg', '2026-11-03', 'Veg box'), waiting('veg', '2026-11-10', 'Veg box'),
+    waiting('hyd', '2026-10-05', 'Hydro bill'), waiting('hyd', '2026-11-05', 'Hydro bill'), waiting('hyd', '2026-12-05', 'Hydro bill'))).status, 200);
+  let r = await ana.tool('fill_bill_amount', { bill: 'Veg box', amount: 30, period: '2026-11' });
+  assert.ok(r.bad); assert.match(r.text, /waiting for an amount for 2 dates in 2026-11: 2026-11-03, 2026-11-10\. Say which one with period \(YYYY-MM-DD\)/);
+  assert.equal(db()['expenses/r_veg_2026-11-03'].status, 'needs_amount', 'nothing was filled');
+  r = await ana.tool('fill_bill_amount', { bill: 'Veg box', amount: 30, period: '2026-11-10' });
+  assert.ok(!r.bad, r.text); assert.equal(db()['expenses/r_veg_2026-11-10'].amount, 3000);
+  r = await ana.tool('fill_bill_amount', { bill: 'Hydro bill', amount: 70, period: '2026-1' });
+  assert.ok(r.bad); assert.match(r.text, /No "Hydro bill" bill for 2026-1 is waiting/);
+  assert.equal(db()['expenses/r_hyd_2026-10-05'].status, 'needs_amount', 'October was not filled by mistake');
+  r = await ana.tool('fill_bill_amount', { bill: 'Hydro bill', amount: 70, period: '2026-11' });
+  assert.ok(!r.bad, r.text); assert.equal(db()['expenses/r_hyd_2026-11-05'].amount, 7000);
+});

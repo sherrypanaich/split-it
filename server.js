@@ -25,7 +25,7 @@ const push = require('./push');
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.10.0';
+const VERSION = '2.10.1';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -1377,6 +1377,12 @@ function postDueBills() {
           if (!Object.keys(split).length) break;
           doc = { ...base, amount: r.amount, split, people: [...new Set([r.paidBy, ...Object.keys(split)])] };
         }
+        // Nobody who has left the group is charged. Someone who left still has a (switched off) place in the group, so
+        // the money rules let them through: a rent split by exact amounts kept charging the person who moved out after
+        // the group picked who takes over (that only moves people in an equal split, shares or percentages), and so did
+        // a bill whose hand-over was still open when a second person left. Now the bill waits, with the reason.
+        const left = [...new Set([r.paidBy, ...Object.keys(computeSplit(100000, mode, input, 'x'))])].filter(id => db.docs[`groups/${r.groupId}/members/${id}`]?.active === false);
+        if (left.length) { pauseBadBill(k, r, `${listWords(left.map(id => userOf(id) ? nameFor(id) : db.docs[`groups/${r.groupId}/members/${id}`]?.name || 'Someone'))} left the group but ${left.length === 1 ? 'is' : 'are'} still on it.`); changed.push(k); break; }
         // the same money rules as a save from a phone: shares add up, everyone is in the group
         const by = r.addedBy || r.createdBy || r.paidBy, wrong = entryProblem(by, p, null, doc);
         if (wrong) { pauseBadBill(k, r, wrong); changed.push(k); break; }
@@ -1590,13 +1596,30 @@ function statementFor(uid, ym, now = Date.now()) {
     const sg = segs(k); if (sg[0] !== 'groups' || sg.length !== 2 || !g || !memberOf(uid, sg[1])) continue;
     const x = part(g.name || 'Group', sg[1], all.filter(e => e.groupId === sg[1])); if (x.n || x.changed.length) parts.push(x);
   }
-  const ones = part('Outside groups', null, all.filter(e => !e.groupId && inEntry(uid, e))); if (ones.n || ones.changed.length) parts.push(ones);
+  // Outside groups also has your private one-on-ones with friends who aren't on the app, as on the page. They used to be
+  // left out, so a month of dinners with such a friend came back from the assistant (and the statement on the 1st) as
+  // "Nothing was spent that month", while the balance with them was right there underneath.
+  const pre = `data/users/${uid}/root/entries/`;
+  const priv = Object.entries(db.docs).filter(([k, e]) => k.startsWith(pre) && segs(k).length === 6 && e && e.kind !== 'payment' && e.status !== 'needs_amount').map(([, e]) => e);
+  const ones = part('Outside groups', null, all.filter(e => !e.groupId && inEntry(uid, e)).concat(priv)); if (ones.n || ones.changed.length) parts.push(ones);
+  // Where you stand with each person, your private one-on-ones included (+ they owe you), the same as the page's statement
+  const per = {}, add = (id, v) => { per[id] = (per[id] || 0) + v; };
+  for (const [k, amount] of Object.entries(allDebts())) { const [from, to] = k.split('|'); if (from === uid) add(to, -amount); else if (to === uid) add(from, amount); }
+  for (const [k, e] of Object.entries(db.docs)) {
+    if (!k.startsWith(pre) || segs(k).length !== 6 || !e || e.deletedAt || e.carried || e.status === 'needs_amount') continue;
+    if (e.kind === 'payment') { if (e.confirmed === false) continue; if (e.from === uid) add(e.to, e.amount); else if (e.to === uid) add(e.from, -e.amount); continue; }
+    for (const [id, c] of Object.entries(e.split || {})) { if (e.paidBy === uid && id !== uid) add(id, c); else if (id === uid && e.paidBy !== uid) add(e.paidBy, -c); }
+  }
   const owes = [], owed = [];
-  for (const [k, amount] of Object.entries(allDebts())) { const [from, to] = k.split('|'); if (from === uid) owes.push({ id: to, amount }); else if (to === uid) owed.push({ id: from, amount }); }
+  for (const [id, v] of Object.entries(per)) { if (v < 0) owes.push({ id, amount: -v }); else if (v > 0) owed.push({ id, amount: v }); }
   owes.sort((a, b) => b.amount - a.amount); owed.sort((a, b) => b.amount - a.amount);
   return { ym, closed: now >= closeTime(ym), closeAt: closeTime(ym), parts, owes, owed,
     total: parts.reduce((t, x) => t + x.total, 0), share: parts.reduce((t, x) => t + x.share, 0), paid: parts.reduce((t, x) => t + x.paid, 0), changed: parts.reduce((t, x) => t + x.changed.length, 0) };
 }
+// A name for anyone money can be owed to: someone on the app, a name-only member of a group, or one of your own contacts.
+// nameFor only knows accounts, so the message on the 1st used to say "You owe Someone $40.00" for a housemate not on the app.
+const whoIs = (uid, id) => userOf(id) ? nameFor(id) : db.docs[`data/users/${uid}/root/friends/${id}`]?.name
+  || Object.entries(db.docs).find(([k, m]) => k.endsWith('/members/' + id) && segs(k)[0] === 'groups' && m?.name)?.[1].name || nameFor(id);
 const listWords = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || '';
 // On the 1st: last month's statement. One message each: what the house spent, your share, and who you owe.
 // Tapping it opens the statement in the app, with the e-Transfer details to copy.
@@ -1606,7 +1629,7 @@ function statementMessage(uid, now) {
   if (!d.parts.length && !d.owes.length && !d.owed.length) return null;
   const houses = d.parts.filter(x => x.gid), bits = [];
   if (d.parts.length) bits.push(`${houses.length === 1 && d.parts.length === 1 ? houses[0].name : 'Your groups'} spent ${cad(d.total)}. Your share was ${cad(d.share)}.`);
-  bits.push(d.owes.length ? `You owe ${listWords(d.owes.slice(0, 3).map(x => `${nameFor(x.id)} ${cad(x.amount)}`))}${d.owes.length > 3 ? ' and more' : ''}.`
+  bits.push(d.owes.length ? `You owe ${listWords(d.owes.slice(0, 3).map(x => `${whoIs(uid, x.id)} ${cad(x.amount)}`))}${d.owes.length > 3 ? ' and more' : ''}.`
     : d.owed.length ? `You’re owed ${cad(d.owed.reduce((t, x) => t + x.amount, 0))}.` : 'You’re all square.');
   return { title: `Your ${monthName} statement`, body: bits.join(' '), tag: 'summary-' + ym, url: `/?do=statement&m=${ym}` };
 }
