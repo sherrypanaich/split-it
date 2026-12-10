@@ -50,8 +50,11 @@ async function start(name, extraEnv = {}, prepare) {
   const tool = async (k, toolName, args = {}) => {
     const r = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: toolName, arguments: args } }) });
-    const res = (await r.json()).result;
-    return { text: res.content[0].text, isError: !!res.isError, data: res.structuredContent };
+    const res = (await r.json()).result, sc = res.structuredContent;
+    // since v2.10.2 the sentence comes first in the numbers too (summary), word for word; the checks below look at the rest
+    if (sc) { assert.equal(Object.keys(sc)[0], 'summary', toolName); assert.equal(sc.summary, res.content[0].text, toolName); }
+    const { summary, ...data } = sc || {};
+    return { text: res.content[0].text, isError: !!res.isError, data: sc ? data : undefined };
   };
   const list = async k => (await (await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + k },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) })).json()).result.tools;

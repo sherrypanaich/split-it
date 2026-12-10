@@ -2637,10 +2637,8 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.10.0', lines:[
-  ['A group’s month', 'A group’s page says what everyone spent this month and your share of it, right on its card.'],
-  ['Chores in full', 'A chore keeps its whole name. When it is due sits on the second line, with whose turn it is.'],
-  ['First steps', 'On the first day Home shows three steps to start with instead of empty boxes.'] ] };
+const NEWS = { v:'2.10.2', lines:[
+  ['Your assistant hears it all', 'Claude and other assistants now get the full sentence with every answer, not only the numbers, so they know what to ask you first.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
