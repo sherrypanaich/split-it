@@ -224,3 +224,18 @@ test('get_balances says when a payment is waiting to be confirmed, on both sides
   assert.ok(!(await ana.tool('confirm_payment', { from: 'Ben', amount: 10 })).bad);
   assert.doesNotMatch((await ben.tool('get_balances')).text, /waiting/, 'once confirmed it is counted, and nothing waits');
 });
+
+test('a bill with a fixed amount says when it was last posted, so Budget it keeps your share until you pay it', async () => {
+  const G3 = 'g_pine';
+  assert.equal((await ana.set('groups/' + G3, { name: 'Pine Street', createdBy: ana.uid, createdAt: Date.now() })).status, 200);
+  assert.equal((await ana.write(...[ana, ben, mia].map(p => member(G3, p)))).status, 200);
+  // posted today (the 1st of this month has passed): Split it's next due day moves to next month
+  assert.equal((await ana.set('recurring/cottage', { groupId: G3, title: 'Cottage internet', amount: 9001, paidBy: ana.uid, category: 'utilities', splitMode: 'equal', splitInput: { ids: [ana.uid, ben.uid, mia.uid] },
+    day: 1, every: 'month', startMonth: YM, lastPosted: null, addedBy: ana.uid })).status, 200);
+  assert.ok(await until(() => db()['expenses/r_cottage_' + YM]), 'this month’s is posted');
+  const row = (await ben.tool('list_bills', { group: 'Pine Street' })).data.bills.find(b => b.title === 'Cottage internet');
+  const posted = db()['expenses/r_cottage_' + YM];
+  assert.ok(row.due > posted.date, 'next due is next month: ' + row.due);
+  assert.equal(row.lastDate, posted.date, 'it used to say when it was last posted only for a bill whose amount changes');
+  assert.equal(row.lastShareCents, posted.split[ben.uid]); assert.equal(row.yourShareCents, 3000);
+});

@@ -13,6 +13,7 @@
 - **A bill amount goes on the right date.** Filling in a bill's amount for "2026-1" filled October's. Now the month or day has to match in full, and when two dates match, the assistant is asked which.
 - **The money record for one friend is that friend's only.** Asked for Mo, an assistant also got Simone's lines, and both went into the money out and back in. A friend is now found by full name, first name or the start of it, the same as everywhere else.
 - **Who owes whom says when a payment is waiting to be confirmed.** Right after sending $50, an assistant still answered "You owe Sherry $150.00" with no word of it, as if nothing was sent. Each person's line now says what you sent that they haven't confirmed yet, or what they say they sent you. The balance itself still changes once it is confirmed, as in the app.
+- **Budget it knows a house bill was just posted.** On the 1st, once the rent was posted, the next due day moved to next month, and Budget it dropped your share from safe to spend before you had paid the housemate back. The bill list now also says when each bill was last posted and your share of it, not only for bills whose amount changes.
 
 ## v2.10.0 · December 8, 2026
 

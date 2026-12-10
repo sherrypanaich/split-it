@@ -1026,8 +1026,10 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           if (b.takeover) { rows.push({ due: null, data: row(b, null, true), text: `${q(b.title || 'Bill')}: paused because ${nameOf(b.takeover.who)} left. Someone in the group picks who takes over in the app [${gname[b.groupId]}]` }); continue; }
           const due = b.paused || !key ? null : h.billDate(b, key), d = row(b, due, !due);
           if (!b.variable && key && h.billMode) { try { const [mode, input] = h.billMode(b), mine = h.computeSplit(b.amount, mode, input, segs(k)[1] + key)[uid] || 0; d.yourShare = dollars(mine); d.yourShareCents = mine; } catch {} }
-          // a bill whose amount changes (hydro): what it was last time, and your share of it, as a guide for the next one
-          if (b.variable) { const last = lastPosted(segs(k)[1]); if (last) Object.assign(d, { lastDate: last.date, lastAmount: dollars(last.amount), lastAmountCents: last.amount, lastShare: dollars((last.split || {})[uid] || 0), lastShareCents: (last.split || {})[uid] || 0 }); }
+          // a bill whose amount changes (hydro): what it was last time, and your share of it, as a guide for the next one.
+          // Every bill says when it was last posted, so Budget it keeps your share spoken for until you pay it: on the
+          // day rent posted, "next due" moved to next month and your share dropped out of safe to spend.
+          { const last = lastPosted(segs(k)[1]); if (last) Object.assign(d, { lastDate: last.date, lastAmount: dollars(last.amount), lastAmountCents: last.amount, lastShare: dollars((last.split || {})[uid] || 0), lastShareCents: (last.split || {})[uid] || 0 }); }
           rows.push({ due, data: d, text: `${q(b.title || 'Bill')}: ${b.variable ? 'amount changes each time' : cad(b.amount)}, ${b.every === 'week' ? 'weekly' : b.every === 'year' ? 'yearly' : 'monthly'}, ${b.paidBy ? label(b.paidBy, uid) + (b.paidBy === uid ? ' pay' : ' pays') : 'nobody set to pay'} [${gname[b.groupId]}]` });
         }
         if (!rows.length) return { text: 'No repeating bills are set up.', data: { currency: HOME, bills: [] } };
