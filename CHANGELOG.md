@@ -17,6 +17,7 @@
 - **The statement of someone who moved out counts only what they are in.** After leaving, a housemate's statement said "the house spent $2,610.00 across 3 expenses", the rent they no longer pay included, while the app showed them $120.00 across 1. It now counts the entries they can see, the same as the app.
 - **Someone who moved out can tell an assistant they paid.** "I sent Mo $30 for the house" was answered with "You’re not in a group called House", though the app lets them record it. The payment is recorded in the group they left, and Mo is asked to confirm it.
 - **Taking back a payment says who paid whom.** After "Cy paid me $50" was undone, the assistant said it removed "the payment of $50.00 to Sherry", to Sherry herself. It now says "from Cy to you".
+- **Money back counts in the money record.** A refund on something you shared was left out, so after $20.02 came back on a $100 grocery run for four, the record still said "then Mo owes you $37.50" when Mo owed $32.49. Money back now shows as its own line ("Money back you got, Mo's part") and lowers what they owe, in the app and for your assistant.
 
 ## v2.10.0 · December 8, 2026
 

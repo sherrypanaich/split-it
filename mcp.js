@@ -1092,8 +1092,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
             else if (e.to === uid && e.from && e.from !== uid) rec.push({ e, id: e.from, v: -e.amount, how: 'got' });
             continue; }
           const sp = e.split || {};
-          if (e.paidBy === uid) { for (const [id, c] of Object.entries(sp)) if (id !== uid && c > 0) rec.push({ e, id, v: c, how: 'lent' }); }
-          else if (e.paidBy && (sp[uid] || 0) > 0) rec.push({ e, id: e.paidBy, v: -sp[uid], how: 'owe' });
+          // Money back (a negative expense) lowers what the other person owes, the same as on the page; it used to be skipped
+          if (e.paidBy === uid) { for (const [id, c] of Object.entries(sp)) if (id !== uid && c) rec.push({ e, id, v: c, how: c > 0 ? 'lent' : 'back' }); }
+          else if (e.paidBy && (sp[uid] || 0)) rec.push({ e, id: e.paidBy, v: -sp[uid], how: sp[uid] > 0 ? 'owe' : 'theyback' });
         }
         rec.sort((x, y) => (x.e.date || '').localeCompare(y.e.date || '') || (x.e.createdAt || 0) - (y.e.createdAt || 0));
         const run = {}; for (const x of rec) { run[x.id] = (run[x.id] || 0) + x.v; x.bal = run[x.id]; }
@@ -1105,7 +1106,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
           if (r.err) { if (/^More than one/.test(r.err)) throw new Error(r.err); list = []; } else list = list.filter(x => x.id === r.id); }
         list.reverse();
         const outT = list.reduce((t, x) => t + (x.v > 0 ? x.v : 0), 0), inT = list.reduce((t, x) => t + (x.v < 0 ? -x.v : 0), 0);
-        const said = { lent: n => `You paid for ${n}`, paid: n => `You paid ${n}`, got: n => `${n} paid you`, owe: n => `${n} paid for you` };
+        const said = { lent: n => `You paid for ${n}`, paid: n => `You paid ${n}`, got: n => `${n} paid you`, owe: n => `${n} paid for you`, back: n => `Money back you got, ${n}’s part`, theyback: n => `Money back ${n} got, your part` };
         const stand = (id, b) => b > 0 ? `${nameOf(id)} owes you ${cad(b)}` : b < 0 ? `you owe ${nameOf(id)} ${cad(-b)}` : 'square';
         const what = e => q(e.kind === 'payment' ? (e.note || 'Settle up') : (e.title || 'Expense'));
         const head = `Money record for ${ym}${a.friend ? ' with ' + q(a.friend) : ''}: ${cad(outT)} out to friends, ${cad(inT)} back in (${list.length} line${list.length === 1 ? '' : 's'}).`;

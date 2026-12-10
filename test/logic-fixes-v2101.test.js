@@ -270,3 +270,16 @@ test('taking back a payment someone made to you says who paid whom', async () =>
   const r = await ana.tool('delete_last_expense');
   assert.equal(r.text, 'Removed the payment of $7.00 from Mia to you. It can be restored from the bin in the app within 30 days.', 'it used to say "the payment of $7.00 to Ana", to Ana');
 });
+
+test('money back in the money record lowers what a friend owes, for the assistant and on the page', async () => {
+  // $10.02 came back to Ana from something she shared with Reuben: Reuben owes $5.01 less
+  const r0 = await ana.tool('money_record', { friend: 'Reuben' }), before = r0.data.lines[0].balanceAfter;   // newest first
+  assert.equal((await ana.set(`data/users/${ana.uid}/root/entries/e_refund`, { kind: 'expense', title: 'Refund', amount: -1002, paidBy: ana.uid, split: { [ana.uid]: -501, f_reuben: -501 },
+    splitMode: 'exact', splitInput: { ids: [ana.uid, 'f_reuben'] }, category: 'other', date: r0.data.lines[0].date, note: '', createdAt: Date.now() + 1000, addedBy: ana.uid })).status, 200);
+  const r = await ana.tool('money_record', { friend: 'Reuben' }), last = r.data.lines[0];
+  assert.equal(last.kind, 'back', r.text); assert.equal(last.in, 5.01); assert.equal(last.balanceAfter, Math.round((before - 5.01) * 100) / 100);
+  assert.match(r.text, /Money back you got, Reuben’s part/);
+  // the page's own record does the same
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  assert.match(page, /how:c>0\?'lent':'back'/); assert.match(page, /back: \(n\) =>/);
+});
