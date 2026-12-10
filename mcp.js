@@ -1039,7 +1039,9 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         }
         if (!rows.length) return { text: 'No repeating bills are set up.', data: { currency: HOME, bills: [] } };
         rows.sort((x, y) => (x.due || '9999').localeCompare(y.due || '9999'));
-        return { text: rows.map(x => `${x.due ? 'Next due ' + x.due : 'Paused'}: ${x.text}`).join('\n'), data: { currency: HOME, bills: rows.map(x => x.data) } };
+        // remindsYou: Split it's own "due tomorrow" and "due today" reach this person's phone, so Budget it doesn't send
+        // a third for a bill they pay here
+        return { text: rows.map(x => `${x.due ? 'Next due ' + x.due : 'Paused'}: ${x.text}`).join('\n'), data: { currency: HOME, bills: rows.map(x => x.data), remindsYou: !!(h.remindsYou && h.remindsYou(uid)) } };
       } },
     { name: 'month_summary', title: 'A month in a group',
       description: 'Sums up one month of spending in a Split it group: the total, the signed-in person’s share, what they paid, spending by category and the biggest expenses. Defaults to the current month.' + USER_TEXT,

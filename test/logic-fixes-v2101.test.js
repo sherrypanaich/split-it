@@ -283,3 +283,42 @@ test('money back in the money record lowers what a friend owes, for the assistan
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
   assert.match(page, /how:c>0\?'lent':'back'/); assert.match(page, /back: \(n\) =>/);
 });
+
+// ---------- phone notifications, with the laptop's clock set (Dec 10, later) ----------
+test('a hydro bill typed in before 9 says its amount in "due today", not "someone needs to enter" it', async () => {
+  const D2 = fs.mkdtempSync(path.join(os.tmpdir(), 'split-it-remind-')), LOG = path.join(D2, 'push.log'), P2 = await freePort();
+  // the laptop's clock (CLOCK_AT) and the phone, a list in a file
+  const pre = path.join(D2, 'pre.js');
+  fs.writeFileSync(pre, `const R = Date, off = Date.parse(process.env.CLOCK_AT) - R.now();
+globalThis.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } };
+const push = require(${JSON.stringify(path.join(__dirname, '..', 'push.js'))}); push.sendOne = async (k, s, m) => { require('fs').appendFileSync(${JSON.stringify(LOG)}, m.title + ': ' + m.body + '\\n'); return 'ok'; };`);
+  const e2 = at => ({ ...env, DATA_DIR: path.join(D2, 'data'), PORT: String(P2), CLOCK_AT: at, NODE_OPTIONS: `--require ${pre}` });
+  const up = async at => { const p = spawn(process.execPath, [SERVER], { env: e2(at), stdio: ['ignore', 'pipe', 'pipe'] });
+    await new Promise((res, rej) => { let o = ''; p.stdout.on('data', d => { o += d; if (/running at/.test(o)) res(); }); p.stderr.on('data', d => o += d); p.on('exit', c => rej(new Error(o))); }); return p; };
+  const down = async p => { const g = new Promise(r => p.on('exit', r)); p.kill(); await g; };
+  const tool = async (key, name, args) => (await (await fetch(`http://127.0.0.1:${P2}/mcp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json()).result;
+  let p;
+  try {
+    for (const n of ['Robin', 'Kai']) cli(['add-user', n], n.toLowerCase() + '-password\n', e2('2026-12-10T10:00:00-05:00'));
+    const key = /(hsk_\S+)/.exec(cli(['mcp-key', 'Robin'], '', e2('2026-12-10T10:00:00-05:00')))[1];
+    const ids = Object.keys(JSON.parse(fs.readFileSync(path.join(D2, 'data', 'users.json'))).users), [robin, kai] = ids;
+    fs.writeFileSync(path.join(D2, 'data', 'db.json'), JSON.stringify({ docs: { 'groups/g_h': { name: 'House', createdBy: robin, createdAt: 1 },
+      [`groups/g_h/members/${robin}`]: { kind: 'account', active: true }, [`groups/g_h/members/${kai}`]: { kind: 'account', active: true },
+      'recurring/hydro': { groupId: 'g_h', paidBy: robin, category: 'utilities', splitMode: 'equal', splitInput: { ids }, lastPosted: null, addedBy: robin, title: 'Hydro', amount: 0, variable: true, day: 15, every: 'month', startMonth: '2026-12' } } }));
+    fs.writeFileSync(path.join(D2, 'data', 'push.json'), JSON.stringify({ subs: { [robin]: [{ endpoint: 'https://fcm.googleapis.com/fcm/send/r', keys: { p256dh: 'a', auth: 'b' } }] }, remindedOn: '2026-12-15', summaryMonth: '2026-12', owedHalf: '2026-12-b' }));
+    // 7:30 on the 15th: posted at midnight, waiting for its amount; the bill email came and Robin types it in
+    p = await up('2026-12-15T07:30:00-05:00');
+    assert.ok(await until(() => db2(D2)['expenses/r_hydro_2026-12'], 9000), 'posted');
+    assert.match((await tool(key, 'fill_bill_amount', { bill: 'Hydro', amount: 112.4 })).content[0].text, /\$112\.40/);
+    // Split it says its reminders reach Robin's phone (Budget it leaves its own "due tomorrow" out for bills Robin pays)
+    assert.equal((await tool(key, 'list_bills', {})).structuredContent.remindsYou, true);
+    await down(p); p = null;
+    // 9:10, the day's reminders (remindedOn set to an earlier day)
+    const pf = path.join(D2, 'data', 'push.json'); fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), remindedOn: '2026-12-14' }));
+    p = await up('2026-12-15T09:10:00-05:00');
+    const said = await until(() => fs.existsSync(LOG) && fs.readFileSync(LOG, 'utf8'), 8000);
+    assert.equal(said, 'Hydro is due today: $112.40 for House. Robin pays this one.\n', 'it said "House: someone needs to enter this month’s amount."');
+  } finally { if (p) await down(p); fs.rmSync(D2, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+});
+const db2 = dir => JSON.parse(fs.readFileSync(path.join(dir, 'data', 'db.json'), 'utf8')).docs;

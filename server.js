@@ -1490,9 +1490,13 @@ async function billReminders() {
     for (const [when, d] of [['today', now], ['tomorrow', new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)]]) {
       if (!billDueOn(r, d)) continue;
       const g = db.docs['groups/' + r.groupId], members = activeMembers(r.groupId);
-      const needsAmount = r.variable && !r.amount;
+      // A bill whose amount changes and was already typed in for this time (the hydro bill came in the morning it's due)
+      // says that amount: it used to say "someone needs to enter this month's amount" all the same.
+      const posted = r.variable ? db.docs['expenses/r_' + s[1] + '_' + (r.every === 'week' ? ymd(d) : r.every === 'year' ? ymd(d).slice(0, 4) : ymd(d).slice(0, 7))] : null;
+      const filled = posted && !posted.deletedAt && posted.status !== 'needs_amount' && posted.amount > 0 ? posted.amount : 0;
+      const needsAmount = r.variable && !r.amount && !filled;
       const body = needsAmount ? `${g?.name || 'Your group'}: someone needs to enter this ${r.every === 'week' ? 'week' : r.every === 'year' ? 'year' : 'month'}’s amount.`
-        : `${cad(r.amount)} for ${g?.name || 'your group'}. ${r.paidBy ? nameFor(r.paidBy) + ' pays this one.' : ''}`.trim();
+        : `${cad(filled || r.amount)} for ${g?.name || 'your group'}. ${r.paidBy ? nameFor(r.paidBy) + ' pays this one.' : ''}`.trim();
       await notify(members, { title: `${r.title || 'A bill'} is due ${when}`, body, tag: 'bill-' + s[1] + '-' + ymd(d) });
     }
   }
@@ -2161,7 +2165,7 @@ const claims = require('./claims')({ DATA_DIR, docs: () => db.docs, users: () =>
 // AI assistant connector (Muse, Claude...): see mcp.js
 const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf, statementFor,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, signedIn, codeMiss: TRIES.codeMiss, codesBlocked: TRIES.codesBlocked, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
-  home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares,
+  home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares, remindsYou: id => subsOf(id).length > 0,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
   // a handed-over sign-in (s.ho) can't approve an assistant with one tap: the page asks for the name and password instead
