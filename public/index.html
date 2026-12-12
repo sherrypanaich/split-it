@@ -1289,7 +1289,7 @@ function computeSplit(amount, mode, input, seed){
   return splitEqual(amount, input?.ids||[], seed);
 }
 // ---- Names as people say them --------------------------------------------------------------------------------
-// A bank writes "NETFLIX.COM 866-579-7172 ON" or "JANE DOE -81005"; people say "Netflix" and "Jane Doe".
+// A bank writes "NETFLIX.COM 866-579-7172 ON" or "JANE DOE -40213"; people say "Netflix" and "Jane Doe".
 // nice() is for showing only: what is stored, matched and searched stays the bank's own text.
 // (The same block is in Budget it's budget.js, Drive it's drive.js and Home it's home.js. Change one, copy it to the others.)
 const NICE_UP = new Set(['TD', 'RBC', 'BMO', 'CIBC', 'LCBO', 'IKEA', 'ATM', 'KFC', 'UPS', 'CAA', 'TTC', 'ETR', 'CRA', 'HST', 'GST', 'NSF', 'IGA', 'BBQ', 'TV', 'USA', 'US', 'UK', 'DQ', 'BC', 'GO', 'PC', 'CN', 'CP', 'BP', 'DHL', 'EQ', 'CPP', 'EI', 'GM', 'BMW', 'VW', 'YMCA', 'TFSA', 'RRSP', 'FHSA', 'RESP', 'GIC', 'USD', 'CAD', 'II', 'III', 'A&W', 'H&M', 'M&M', 'HSBC', 'ING', 'MTO', 'OLG', 'UHAUL', 'AMC', 'CAA', 'EV', 'ID']);
@@ -1341,7 +1341,7 @@ function nice(raw) {
   if (/\w\s*\*\s*\S/.test(s)) s = s.split(/\s*\*\s*/)[0] || s;
   s = s.replace(/[*x]{2,}\s*\d+/gi, ' ').replace(/\*+\w*/g, ' ')                               // ****0093
     .replace(/\b(?:1[- ]?)?\d{3}[- .]\d{3}[- .]?\d{4}\b/g, ' ').replace(/\b8(?:00|33|44|55|66|77|88)\d{7}\b/g, ' ')   // phone numbers
-    .replace(/#\s*[A-Za-z]?\d+\b/g, ' ').replace(/\s-\s?\d{3,}\b/g, ' ').replace(/\s_[A-Z]\b/g, ' ')          // #1520, -81005, _F
+    .replace(/#\s*[A-Za-z]?\d+\b/g, ' ').replace(/\s-\s?\d{3,}\b/g, ' ').replace(/\s_[A-Z]\b/g, ' ')          // #1520, -40213, _F
     .replace(/\bWWW\./i, '').replace(/\.(COM|CA|NET|ORG|IO|CO)(\/\S*)?(?=(?:ON|QC|BC|AB)?\b)/i, ' ')
     .replace(/\s+/g, ' ').trim();
   const prov = new RegExp('\\s(?:' + NICE_PROV + ')$'), hadProv = prov.test(s);
@@ -2650,7 +2650,8 @@ async function useFriendLinkFromUrl(){
 const NEWS = { v:'2.11.0', lines:[
   ['Two columns on a laptop', 'On a small laptop Home shows balances and groups beside what you are owed, and a group shows its expenses beside everything else.'],
   ['Lists you can read', 'Activity, Friends and Groups keep a readable width instead of stretching across the screen.'],
-  ['Taking over a bill', 'A bill split by exact amounts moves to whoever takes it over when someone leaves.'] ] };
+  ['Taking over a bill', 'A bill split by exact amounts moves to whoever takes it over when someone leaves.'],
+  ['Also new since v2.10.0', 'A housemate who moved out isn’t charged, statements name everyone, and your assistant hears every answer in full.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2972,7 +2973,7 @@ function viewFriend(fid){
 // Every bit of money between you and each friend, one line per entry and person. Out: you paid for them, or you
 // paid them. In: they paid you, or they paid for you. v is + when it moved toward them owing you; bal is where you
 // two stood with each other right after it (just the two of you, before any group's fewest-transfers shortcut).
-const REC_SAID = { lent: (n) => `You paid for ${n}`, paid: (n) => `You paid ${n}`, got: (n) => `${n} paid you`, owe: (n) => `${n} paid for you` };
+const REC_SAID = { lent: (n) => `You paid for ${n}`, paid: (n) => `You paid ${n}`, got: (n) => `${n} paid you`, owe: (n) => `${n} paid for you`, back: (n) => `Money back you got, ${n}’s part`, theyback: (n) => `Money back ${n} got, your part` };
 function moneyRecord(){
   const out = [];
   for(const e of counts(myEntries())){
@@ -2982,8 +2983,10 @@ function moneyRecord(){
       else if(e.to===myUid && e.from && e.from!==myUid) out.push({e, id:e.from, v:-e.amount, how:'got'});
       continue; }
     const sp = e.split||{};
-    if(e.paidBy===myUid){ for(const [id,c] of Object.entries(sp)) if(id!==myUid && c>0) out.push({e, id, v:c, how:'lent'}); }
-    else if(e.paidBy && (sp[myUid]||0) > 0) out.push({e, id:e.paidBy, v:-sp[myUid], how:'owe'});
+    // Money back (a refund, stored as a negative expense) lowers what the other person owes: it used to be skipped,
+    // so the record said "then Mo owes you $37.50" after $20.02 came back and Mo really owed $32.49.
+    if(e.paidBy===myUid){ for(const [id,c] of Object.entries(sp)) if(id!==myUid && c) out.push({e, id, v:c, how:c>0?'lent':'back'}); }
+    else if(e.paidBy && (sp[myUid]||0)) out.push({e, id:e.paidBy, v:-sp[myUid], how:sp[myUid]>0?'owe':'theyback'});
   }
   out.sort((a,b) => (a.e.date||'').localeCompare(b.e.date||'') || (a.e.createdAt||0)-(b.e.createdAt||0));
   const run = {}; for(const x of out){ run[x.id] = (run[x.id]||0) + x.v; x.bal = run[x.id]; }
