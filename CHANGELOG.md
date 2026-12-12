@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.11.0 · December 10, 2026
+## v2.11.0 · December 11, 2026
 
 **Two columns on your laptop.**
 
