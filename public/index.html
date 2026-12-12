@@ -1099,6 +1099,16 @@ html:not(#_) .btn.danger{background:transparent;color:var(--alert-ink);border-co
 @media (max-width:359px){html:not(#_) .stm-sum b.long,html:not(#_) .stm-sum b.xlong{font-size:.78rem}html:not(#_) .stm-sum>div{display:grid;align-content:space-between}}
 /* With a mouse, a button answers when the pointer is over it. Touch screens are left alone. */
 @media (hover:hover){html:not(#_) .btn:not(.primary):not(.danger):not(:disabled):hover{background:var(--surface-200)}html:not(#_) .btn.primary:not(:disabled):hover{filter:brightness(1.08)}html:not(#_) .btn.danger:not(:disabled):hover{background:var(--alert-soft)}html:not(#_) .icon-btn:hover{filter:brightness(1.15)}}
+/* 880 to 1099px (a 14-inch laptop at 200% is 960 wide): the narrow rail stays and the page is two phone-wide columns, so an amount sits beside its name */
+@media (min-width:880px) and (max-width:1099.98px){
+  html:not(#_) .wrap{max-width:none}
+  html:not(#_) .dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+  html:not(#_) .dash .col-side>.sec-h:first-child{margin-top:8px}
+  html:not(#_) .dash.page{margin-top:6px}
+  html:not(#_) .dash .col-side .gcards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* a page that is one list (Activity, Friends, Groups) keeps a readable width on a laptop instead of stretching edge to edge */
+@media (min-width:880px){html:not(#_) .wrap:not(:has(.dash))>*{max-width:680px}}
 </style>
 <script>/* feels like an app: no pinch zoom on iPhone (Safari ignores user-scalable=no) */document.addEventListener("gesturestart",function(e){e.preventDefault()},{passive:false});</script>
 </head>
@@ -2637,11 +2647,11 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.10.2', lines:[
-  ['Moving out, done right', 'A housemate who has left is no longer charged for a bill split by exact amounts. The bill pauses and says why.'],
-  ['Statements leave nothing out', 'The month statement counts dinners with friends who aren’t on the app, and names everyone.'],
-  ['Shared stays shared', 'A charge you sent to To split stays split after your friend joins the app.'],
-  ['Your assistant hears it all', 'Claude and other assistants now get the full sentence with every answer, not only the numbers, so they know what to ask you first.'] ] };
+const NEWS = { v:'2.11.0', lines:[
+  ['Two columns on a laptop', 'On a small laptop Home shows balances and groups beside what you are owed, and a group shows its expenses beside everything else.'],
+  ['Lists you can read', 'Activity, Friends and Groups keep a readable width instead of stretching across the screen.'],
+  ['Taking over a bill', 'A bill split by exact amounts moves to whoever takes it over when someone leaves.'],
+  ['Also new since v2.10.0', 'A housemate who moved out isn’t charged, statements name everyone, and your assistant hears every answer in full.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2947,7 +2957,7 @@ function viewFriend(fid){
     ${v<0 && S.people[fid]?.etransfer?`<div class="ctxbar" style="margin-top:10px"><span class="mut">e‑Transfer</span><b class="ell">${esc(S.people[fid].etransfer)}</b><button class="link" data-et="${esc(S.people[fid].etransfer)}">Copy</button></div>`:''}`;
   h += waitingNote(e => e.to===fid || e.from===fid);
   { const rec = moneyRecord().filter(x => x.id===fid);
-    if(rec.length){ const lent = rec.filter(x=>x.how==='lent'||x.how==='paid').reduce((t,x)=>t+x.v,0), back = rec.filter(x=>x.how==='got'||x.how==='owe').reduce((t,x)=>t-x.v,0);
+    if(rec.length){ const lent = rec.filter(x=>x.v>0).reduce((t,x)=>t+x.v,0), back = rec.filter(x=>x.v<0).reduce((t,x)=>t-x.v,0);   // by sign, like Home's totals, so money-back rows count too
       const lastPay = rec.find(x => x.how==='got' || x.how==='paid');
       h += `<div class="sec-h"><h2>Your record with ${esc(firstName(fid))}</h2></div><div class="stm-sum rec-sum f-rec"><div><small>Out to ${esc(firstName(fid))}</small><b>${money(lent)}</b></div><div><small>Back in</small><b>${money(back)}</b></div><div><small>${v>0?'Still owed to you':v<0?'You still owe':'Now'}</small><b>${v?money(Math.abs(v)):'Square'}</b></div></div>
         <p class="note" style="margin-top:0">${lastPay ? `Last payment: ${lastPay.how==='got' ? esc(firstName(fid))+' paid you' : 'you paid '+esc(firstName(fid))} ${money(Math.abs(lastPay.v))} on ${esc(shortDay(lastPay.e.date))}.` : 'No payments between you two yet.'} ${plural(rec.length,'entry','entries')} in all.</p>`; } }
@@ -3312,6 +3322,10 @@ async function takeOver(rid, heir){
     else if(heir){ splitMode = 'shares'; inp.shares = Object.fromEntries(inp.ids.map(x=>[x, x===heir?2:1])); delete inp.ids; }   // they already had a share: now they have two
   }
   for(const k of ['shares','pct']) if(inp[k] && who in inp[k]){ const v = inp[k][who]; delete inp[k][who]; if(heir) inp[k][heir] = (inp[k][heir]||0) + v; }
+  // exact amounts: the person taking over gets the amount of the one who left; with nobody named, the rest share it (cents to the first ones)
+  if(inp.exact && who in inp.exact){ const v = inp.exact[who] || 0; delete inp.exact[who];
+    if(heir) inp.exact[heir] = (inp.exact[heir]||0) + v;
+    else { const rest = Object.keys(inp.exact).filter(x=>inp.exact[x]>0); if(rest.length){ const each = Math.floor(v/rest.length); let extra = v - each*rest.length; for(const x of rest){ inp.exact[x] += each + (extra>0?1:0); if(extra>0) extra--; } } } }
   if(!Object.keys(computeSplit(100000, splitMode, inp, 'x')).length){ toast('Pick someone to take it over'); return; }
   const upd = { splitMode, splitInput:inp, takeover:null, paused:!!r.takeover.wasPaused, editedBy:myUid, ...(r.paidBy===who ? {paidBy:heir} : {}) };
   if(r.paidBy===who && !heir) return;
