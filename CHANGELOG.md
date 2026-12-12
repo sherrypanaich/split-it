@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.10.1 · December 10, 2026
+## v2.10.1 · December 11, 2026
 
 **Money that follows the house.** Fixes for housemates who move out, statements that leave nothing out, and To split charges that stay split.
 
