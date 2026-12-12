@@ -1,6 +1,6 @@
 # What's new in Split it
 
-## v2.10.2 · December 10, 2026
+## v2.10.2 · December 11, 2026
 
 **Your assistant hears the whole answer.**
 
