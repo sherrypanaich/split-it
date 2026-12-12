@@ -1179,10 +1179,17 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         }
       }
       const r = t.run(uid, args, { caller }), text = typeof r === 'string' ? r : r.text;
-      return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: r.data } : {}) };
+      return { content: [{ type: 'text', text }], ...(r && r.data ? { structuredContent: withSummary(text, r.data) } : {}) };
     }
     catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; }
     finally { viewer = null; }
+  }
+  // Some assistants (Claude among them) read only structuredContent when a tool sends it, and never see the sentence.
+  // The sentence carries what the numbers don't ("confirm with the person", who a name is, what to do next), so it goes
+  // first in the data too, as summary. Apps that read the numbers (Budget it, Home it) are unaffected.
+  function withSummary(text, data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || 'summary' in data) return data;
+    return { summary: text, ...data };
   }
   async function rpc(uid, msg, caller) {
     const { id, method } = msg || {}, params = msg && msg.params && typeof msg.params === 'object' ? msg.params : {};

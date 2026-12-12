@@ -1,5 +1,12 @@
 # What's new in Split it
 
+## v2.10.2 · December 11, 2026
+
+**Your assistant hears the whole answer.**
+
+### Fixed
+- **Answers with numbers carry their sentence too.** Some assistants, Claude among them, read only the numbers of an answer when it has numbers, and never saw the sentence that came with them: who a name is, what to confirm with you first, what to do next. `what_needs_me`, `get_balances`, `list_bills`, `recent_expenses` and the rest now put their sentence first in the numbers as well. Budget it and Home it read the numbers as before.
+
 ## v2.10.1 · December 11, 2026
 
 **Money that follows the house.** Fixes for housemates who move out, statements that leave nothing out, and To split charges that stay split.
