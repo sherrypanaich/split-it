@@ -2637,10 +2637,10 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.10.0', lines:[
-  ['A group’s month', 'A group’s page says what everyone spent this month and your share of it, right on its card.'],
-  ['Chores in full', 'A chore keeps its whole name. When it is due sits on the second line, with whose turn it is.'],
-  ['First steps', 'On the first day Home shows three steps to start with instead of empty boxes.'] ] };
+const NEWS = { v:'2.10.1', lines:[
+  ['Moving out, done right', 'A housemate who has left is no longer charged for a bill split by exact amounts. The bill pauses and says why.'],
+  ['Statements leave nothing out', 'The month statement counts dinners with friends who aren’t on the app, and names everyone.'],
+  ['Shared stays shared', 'A charge you sent to To split stays split after your friend joins the app.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2962,7 +2962,7 @@ function viewFriend(fid){
 // Every bit of money between you and each friend, one line per entry and person. Out: you paid for them, or you
 // paid them. In: they paid you, or they paid for you. v is + when it moved toward them owing you; bal is where you
 // two stood with each other right after it (just the two of you, before any group's fewest-transfers shortcut).
-const REC_SAID = { lent: (n) => `You paid for ${n}`, paid: (n) => `You paid ${n}`, got: (n) => `${n} paid you`, owe: (n) => `${n} paid for you` };
+const REC_SAID = { lent: (n) => `You paid for ${n}`, paid: (n) => `You paid ${n}`, got: (n) => `${n} paid you`, owe: (n) => `${n} paid for you`, back: (n) => `Money back you got, ${n}’s part`, theyback: (n) => `Money back ${n} got, your part` };
 function moneyRecord(){
   const out = [];
   for(const e of counts(myEntries())){
@@ -2972,8 +2972,10 @@ function moneyRecord(){
       else if(e.to===myUid && e.from && e.from!==myUid) out.push({e, id:e.from, v:-e.amount, how:'got'});
       continue; }
     const sp = e.split||{};
-    if(e.paidBy===myUid){ for(const [id,c] of Object.entries(sp)) if(id!==myUid && c>0) out.push({e, id, v:c, how:'lent'}); }
-    else if(e.paidBy && (sp[myUid]||0) > 0) out.push({e, id:e.paidBy, v:-sp[myUid], how:'owe'});
+    // Money back (a refund, stored as a negative expense) lowers what the other person owes: it used to be skipped,
+    // so the record said "then Mo owes you $37.50" after $20.02 came back and Mo really owed $32.49.
+    if(e.paidBy===myUid){ for(const [id,c] of Object.entries(sp)) if(id!==myUid && c) out.push({e, id, v:c, how:c>0?'lent':'back'}); }
+    else if(e.paidBy && (sp[myUid]||0)) out.push({e, id:e.paidBy, v:-sp[myUid], how:sp[myUid]>0?'owe':'theyback'});
   }
   out.sort((a,b) => (a.e.date||'').localeCompare(b.e.date||'') || (a.e.createdAt||0)-(b.e.createdAt||0));
   const run = {}; for(const x of out){ run[x.id] = (run[x.id]||0) + x.v; x.bal = run[x.id]; }

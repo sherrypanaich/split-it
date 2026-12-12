@@ -1,5 +1,26 @@
 # What's new in Split it
 
+## v2.10.1 · December 11, 2026
+
+**Money that follows the house.** Fixes for housemates who move out, statements that leave nothing out, and To split charges that stay split.
+
+### Fixed
+- **A housemate who moved out isn't charged rent any more.** A bill split by exact amounts kept charging the person who left, and so did a bill whose hand-over was still open when a second housemate left. Such a bill now pauses, says why, and tells the group.
+- **The month statement counts one-on-ones with friends who aren't on the app.** It said "Nothing was spent that month" after a dinner with a friend who isn't on the app, though the page counted it. These now go under Outside groups and in who owes whom.
+- **The statement on the 1st names everyone.** A housemate or friend who isn't on the app came out as "Someone".
+- **A To split charge stays split when the friend joins.** After a friend joined and took over the history, the charge came back as waiting, and Budget it counted the whole amount as yours again.
+- **An assistant can record a payment from someone who moved out.** The settle-up plan said "Cy pays you $30.00", but recording it answered that there is no one called Cy. New expenses for someone who left are still refused.
+- **A bill amount goes on the right date.** Filling in a bill's amount for "2026-1" filled October's. Now the month or day has to match in full, and when two dates match, the assistant is asked which.
+- **The money record for one friend is that friend's only.** Asked for Mo, an assistant also got Simone's lines, and both went into the money out and back in. A friend is now found by full name, first name or the start of it, the same as everywhere else.
+- **Who owes whom says when a payment is waiting to be confirmed.** Right after sending $50, an assistant still answered "You owe Sherry $150.00" with no word of it, as if nothing was sent. Each person's line now says what you sent that they haven't confirmed yet, or what they say they sent you. The balance itself still changes once it is confirmed, as in the app.
+- **Budget it knows a house bill was just posted.** On the 1st, once the rent was posted, the next due day moved to next month, and Budget it dropped your share from safe to spend before you had paid the housemate back. The bill list now also says when each bill was last posted and your share of it, not only for bills whose amount changes.
+- **The statement of someone who moved out counts only what they are in.** After leaving, a housemate's statement said "the house spent $2,610.00 across 3 expenses", the rent they no longer pay included, while the app showed them $120.00 across 1. It now counts the entries they can see, the same as the app.
+- **Someone who moved out can tell an assistant they paid.** "I sent Mo $30 for the house" was answered with "You’re not in a group called House", though the app lets them record it. The payment is recorded in the group they left, and Mo is asked to confirm it.
+- **Taking back a payment says who paid whom.** After "Cy paid me $50" was undone, the assistant said it removed "the payment of $50.00 to Sherry", to Sherry herself. It now says "from Cy to you".
+- **Money back counts in the money record.** A refund on something you shared was left out, so after $20.02 came back on a $100 grocery run for four, the record still said "then Mo owes you $37.50" when Mo owed $32.49. Money back now shows as its own line ("Money back you got, Mo's part") and lowers what they owe, in the app and for your assistant.
+- **"Due today" for a hydro bill you already typed in says its amount.** Hydro posted at midnight and filled in at 7:30 still got "Hydro is due today: House: someone needs to enter this month’s amount" at 9. It now says "$112.40 for House" once the amount is in.
+- **Budget it doesn't remind you of the same bill again.** The bill list now says whether Split it's bill reminders reach your phone, so Budget it can leave out its own evening "due tomorrow" for a bill you pay here.
+
 ## v2.10.0 · December 8, 2026
 
 **More on each screen, less to scroll.** A group's month sits on its card, chores and the money record read in two clean lines, and the first day starts with three steps.
