@@ -829,6 +829,71 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         write1(uid, [{ op: 'update', path: 'expenses/' + e._id, data: { confirmed: true } }], 'Nothing was confirmed.');
         return `Confirmed: ${nameOf(e.from)} paid you ${cad(e.amount)}.${owedBetween(uid, e.from, uid)}`;
       } },
+    // ---------- X6: an e-Transfer seen in the bank (Budget it) marks the payment received here ----------
+    { name: 'payment_arrived', title: 'Money arrived in the bank',
+      get description() { return `For Budget it (or an assistant) when money from a person arrives in the signed-in person's bank, like an Interac e-Transfer. from is the sender as the bank shows it ("INTERAC E-TRANSFER FROM JO SMITH" is fine: bank words are ignored, and a first name is enough when it is unique). With check: true nothing changes and the answer says what would happen: match "waiting" (they recorded a payment of that amount that waits for a confirm), "owes" (nothing recorded, but they owe the signed-in person, so it would be recorded as a payment received) or "none". With check: false it confirms or records it. ref is the bank transaction's id: the same ref is never used twice. Amount in ${HOME}. Ask the user before calling with check: false.` + USER_TEXT; },
+      inputSchema: { type: 'object', additionalProperties: false, required: ['from', 'amount'], properties: {
+        from: { type: 'string', description: 'Who sent it, as the bank shows it' }, amount: { type: 'number', description: `Amount that arrived, in ${HOME}` },
+        date: { type: 'string', description: 'The day it arrived, YYYY-MM-DD (defaults to today)' }, ref: { type: 'string', description: 'The bank transaction’s id, so it is used once' },
+        check: { type: 'boolean', description: 'true: only say what would happen. false (default): do it.' } } },
+      outputSchema: { type: 'object', required: ['match'], properties: { summary: { type: 'string' }, match: { type: 'string', enum: ['waiting', 'owes', 'none'] }, done: { type: ['string', 'null'] },
+        person: { type: ['string', 'null'] }, amount: money, owes: money, group: { type: ['string', 'null'] }, already: { type: 'boolean' }, candidates: { type: 'array', items: { type: 'string' } } } },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      run(uid, a) {
+        const amount = centsOf(a.amount), check = a.check === true, ref = a.ref == null ? '' : String(a.ref).trim().slice(0, 200);
+        let date = today();
+        if (a.date != null && a.date !== '') { if (!realDate(a.date)) throw new Error('date must be a real day that looks like 2026-12-13.'); if (a.date < date) date = a.date; }
+        const out = (o, text) => ({ text, data: { match: 'none', done: null, person: null, amount: dollars(amount), owes: 0, group: null, already: false, candidates: [], ...o } });
+        // a ref used before: answered the same way, never twice
+        if (ref) {
+          const used = Object.entries(docs()).find(([k, e]) => e && !e.deletedAt && e.bankRef === ref && e.kind === 'payment' && e.to === uid && (k.startsWith('expenses/') || k.startsWith(privRoot(uid) + 'entries/')));
+          if (used) { const e = used[1]; return out({ match: e.confirmed === false ? 'waiting' : 'owes', done: 'already', already: true, person: nameOf(e.from), group: e.groupId ? groupName(e.groupId) : null },
+            `Already done: ${nameOf(e.from)}’s ${cad(e.amount)} from that bank line is in Split it. Nothing was changed.`); }
+        }
+        // who it could be: anyone in a group with them (moved out too), and their own contacts
+        const pool = new Set();
+        for (const [k, m] of Object.entries(docs())) { const sg = segs(k); if (sg[0] === 'groups' && sg.length === 4 && sg[2] === 'members' && m && sg[3] !== uid && docs()[`groups/${sg[1]}/members/${uid}`]) pool.add(sg[3]); }
+        for (const f of privFriends(uid)) if (f.kind === 'contact') pool.add(f.id);
+        for (const e of waitingForMe(uid)) pool.add(e.from);
+        pool.delete(uid);
+        const BANK = new Set(['interac', 'e', 'transfer', 'etransfer', 'etfr', 'emt', 'from', 'sent', 'send', 'by', 'auto', 'autodeposit', 'deposit', 'deposited', 'payment', 'received', 'receive', 'money', 'request', 'fulfilled', 'mr', 'mrs', 'ms', 'miss', 'dr', 'inc', 'ltd', 'the']);
+        const words = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !BANK.has(w));
+        const sender = words(a.from);
+        if (!sender.length) throw new Error('from has no name in it. Give the sender’s name as the bank shows it.');
+        const named = [...pool].map(id => ({ id, names: [nameOf(id), h.users().users[id]?.name].filter(Boolean).map(words).filter(w => w.length) }));
+        const score = p => Math.max(0, ...p.names.map(n => n.join(' ') === sender.join(' ') ? 4 : n.every(w => sender.includes(w)) ? 3 : sender.includes(n[0]) && (n.length === 1 || sender.length === 1) ? 2 : sender.includes(n[0]) ? 1 : 0));
+        const scored = named.map(p => ({ ...p, s: score(p) })).filter(p => p.s > 0).sort((x, y) => y.s - x.s);
+        let hits = scored.filter(p => p.s === (scored[0] ? scored[0].s : 0));
+        const waiting = waitingForMe(uid).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+        const per = perPerson(uid);
+        // two people fit the name: the one with a payment of this amount waiting, or the only one who owes, wins
+        if (hits.length > 1) { const w = hits.filter(p => waiting.some(e => e.from === p.id && e.amount === amount)); if (w.length === 1) hits = w; else { const o = hits.filter(p => (per[p.id] || 0) > 0); if (o.length === 1) hits = o; } }
+        if (hits.length !== 1) return out({ candidates: hits.map(p => nameOf(p.id)) }, hits.length
+          ? `More than one person fits ${q(a.from)}: ${hits.map(p => nameOf(p.id)).join(', ')}. Nothing was changed; record it in Split it.`
+          : `Nobody in Split it fits ${q(a.from)}. Nothing was changed.`);
+        const who = hits[0].id, owes = Math.max(0, per[who] || 0);
+        const w = waiting.find(e => e.from === who && e.amount === amount);
+        if (w) {
+          const g = w.groupId ? groupName(w.groupId) : null;
+          if (check) return out({ match: 'waiting', person: nameOf(who), owes: dollars(owes), group: g }, `${nameOf(who)} recorded paying you ${cad(amount)}${g ? ' for ' + q(g) : ''} and it waits for your confirm. This bank line can confirm it.`);
+          write1(uid, [{ op: 'update', path: 'expenses/' + w._id, data: { confirmed: true, ...(ref ? { bankRef: ref } : {}) } }], 'Nothing was confirmed.');
+          return out({ match: 'waiting', done: 'confirmed', person: nameOf(who), owes: dollars(Math.max(0, owes - amount)), group: g }, `Confirmed: ${nameOf(who)} paid you ${cad(amount)}${g ? ' for ' + q(g) : ''}.${owedBetween(uid, who, uid)}`);
+        }
+        if (owes <= 0) return out({ person: nameOf(who) }, `${nameOf(who)} doesn’t owe you anything in Split it and has no payment waiting, so this money is something else. Nothing was changed.`);
+        // where they owe: the group with the most, else one-on-one (a contact's is private)
+        let gid = null, most = 0;
+        for (const g of Object.entries(docs()).filter(([k, g]) => segs(k)[0] === 'groups' && segs(k).length === 2 && g && docs()[`${k}/members/${uid}`] && docs()[`${k}/members/${who}`]).map(([k]) => segs(k)[1])) {
+          const l = h.sharedEntries().filter(e => e.groupId === g), plan = docs()['groups/' + g]?.simplify === false ? h.pairwiseOf(l) : h.simplified(h.netOf(l));
+          const v = plan.filter(p => p.from === who && p.to === uid).reduce((t, p) => t + p.amount, 0);
+          if (v > most) { most = v; gid = g; }
+        }
+        const g = gid ? groupName(gid) : null, over = amount > owes ? ` That is ${cad(amount - owes)} more than they owe, so you will owe them that.` : '';
+        if (check) return out({ match: 'owes', person: nameOf(who), owes: dollars(owes), group: g }, `${nameOf(who)} owes you ${cad(owes)}${g ? ', most of it in ' + q(g) : ''}. This would be recorded as ${nameOf(who)} paying you ${cad(amount)}.${over}`);
+        const priv = !gid && isContact(uid, who), id = 'p' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
+        const data = { kind: 'payment', from: who, to: uid, amount, date, createdAt: Date.now(), addedBy: uid, confirmed: true, people: [who, uid], ...(priv ? { friendId: who } : { groupId: gid }), via: 'bank', ...(ref ? { bankRef: ref } : {}) };
+        save(uid, id, data, priv);
+        return out({ match: 'owes', done: 'recorded', person: nameOf(who), owes: dollars(Math.max(0, owes - amount)), group: g }, `Recorded: ${nameOf(who)} paid you ${cad(amount)}${g ? ' for ' + q(g) : ''}.${owedBetween(uid, who, uid)}`);
+      } },
     { name: 'fill_bill_amount', title: 'Type in a bill amount',
       get description() { return `Types in the amount for a bill that changes each time (like hydro) once the bill arrives, so it's added to everyone's balance, split the way the bill is set up. Amount in ${HOME}. Confirm with the user before calling.` + USER_TEXT; },
       inputSchema: { type: 'object', additionalProperties: false, required: ['bill', 'amount'], properties: {
@@ -879,6 +944,20 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const data = { chores: list.map(c => ({ title: String(c.title || 'Chore'), group: groupName(c.groupId), due: c.due || null, everyDays: c.every || 7, yourTurn: choreWho(c) === uid, who: choreWho(c) === uid ? 'you' : nameOf(choreWho(c)) })) };
         if (!list.length) return { text: 'No chores are set up.', data };
         return { text: list.map(c => `${q(c.title)}: ${choreWho(c) === uid ? 'your turn' : nameOf(choreWho(c)) + '’s turn'}, due ${c.due || 'any time'}, ${EVERY_WORD[c.every] || 'every ' + (c.every || 7) + ' days'}, taking turns: ${(c.order || []).map(id => label(id, uid)).join(', ')} [${gName(c.groupId)}]`).join('\n'), data };
+      } },
+    { name: 'my_points', title: 'My points and streaks',
+      description: 'The signed-in person’s points and streaks in Split it: points this week and in all, weeks in a row with every chore done on its day, and months in a row with nothing owed on the 5th. Points come from chores done (more when done on their day), bill amounts typed in within 3 days, and settling up within a week. Plain counts, nothing judged. hidden is true when the person turned their Split it points off: then leave them out. Read only.',
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true },
+      outputSchema: { type: 'object', required: ['app', 'hidden', 'week', 'total', 'streaks'], properties: {
+        summary: { type: 'string' }, app: { type: 'string' }, hidden: { type: 'boolean' },
+        week: { type: 'object', properties: { start: { type: 'string' }, points: { type: 'integer' } } },
+        month: { type: 'object', properties: { start: { type: 'string' }, points: { type: 'integer' } } }, total: { type: 'integer' },
+        streaks: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, name: { type: 'string' }, count: { type: 'integer' }, unit: { type: 'string' } } } },
+        recent: { type: 'array' } } },
+      run(uid) {
+        if (!h.points) throw new Error('This Split it doesn’t count points.');
+        const p = h.points(uid), text = p.hidden ? 'Split it points are turned off for this person. Leave them out.' : p.summary;
+        return { text, data: { ...p, summary: text } };
       } },
     { name: 'chore_done', title: 'Mark a chore done',
       description: 'Marks a chore done and passes the turn to the next person, like the Done button in the app. Confirm with the user before calling.' + USER_TEXT,

@@ -893,6 +893,9 @@ html:not(#_) .hero.v2 .halves small{font-size:.8rem;color:var(--ink-500,var(--mu
 html:not(#_) .hero.v2 .halves b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
 html:not(#_) .hero.v2 .halves b.pos{color:var(--cool-ink)}html:not(#_) .hero.v2 .halves b.neg{color:var(--alert-ink)}
 html:not(#_) .tiles.one{grid-template-columns:1fr!important}
+html:not(#_) .tiles.two{grid-template-columns:1fr 1fr!important}
+html:not(#_) .ptsline{display:block;width:100%;margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-100);color:inherit;font:400 14px/20px var(--font-sans);text-align:left;cursor:pointer}
+html:not(#_) .ptsline b{font-weight:700}
 html:not(#_) .row .date{flex:none;width:48px;height:48px;border-radius:16px;background:var(--surface-200);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 html:not(#_) .row .date b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.15rem;color:var(--ink)}
 html:not(#_) .row .date i{font-style:normal;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:3px}
@@ -1862,6 +1865,7 @@ function bind(){
   on('[data-nudge]','onclick',el=>nudge(JSON.parse(el.dataset.nudge)));
   on('[data-et]','onclick',el=>copy(el.dataset.et, 'e‑Transfer address copied'));
   on('#mySpend','onclick',()=>openMySpending());
+  on('#ptsOpen','onclick',()=>openPoints());
   on('#stmOpen','onclick',()=>openStatement(prevYm(ymOf(new Date()))));
   on('#stmLater','onclick',()=>{ try{ localStorage.setItem('hs.stmSeen', prevYm(ymOf(new Date()))); }catch(e){} render(); });
   on('#showOlder','onclick',()=>{ S.older = true; render(); });
@@ -2021,6 +2025,7 @@ function openProfile(){
     <p class="note">People who owe you get a button to copy this, so paying you takes seconds. Everyone using this page can see it.</p>
     ${LAPTOP?'<label class="f">Signing in</label><div id="acctBox"><span class="mut">Loading…</span></div>':''}
     <h3 class="setg">Split it</h3>
+    ${LAPTOP?`<label class="toggle"><input type="checkbox" id="ptsOn" ${p.points===false?'':'checked'}><span><b>Points and streaks</b><small>A small line on Home: points for chores, bills typed in on time and settling up within a week. Home it adds them to its total. Only you see yours.</small></span></label>`:''}
     <button class="btn block" id="setStm">Month statements</button><p class="note">Every month, what was spent, your share and where you stand. The Money record on Activity lists every dollar out and back in.</p>
     ${LAPTOP&&isOwner?'<button class="btn block" id="adminBtn" style="margin-top:8px">People, backups and health</button><p class="note">Only you see this, as the owner.</p>':''}
     ${LAPTOP?`<h3 class="setg">Your other apps and assistants</h3>`:''}
@@ -2041,7 +2046,7 @@ function openProfile(){
     drawPushBox(sh.querySelector('#pushBox')); drawAccount(sh.querySelector('#acctBox')); drawAssistants(sh.querySelector('#aiBox'));
     sh.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { const t = b.dataset.themePick; try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
       applyTheme(t); sh.querySelectorAll('[data-theme-pick]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked}))){ closeSheet(); toast('Saved'); } };
+    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked, ...(sh.querySelector('#ptsOn') ? {points: sh.querySelector('#ptsOn').checked} : {})}))){ closeSheet(); toast('Saved'); loadPoints(true); } };
   });
 }
 
@@ -2344,6 +2349,7 @@ async function choreDone(id){
   if(await write(()=>db.doc('chores/'+id).update({turn:((c.turn||0)+1) % n, due:nextDate(base, c.every||7), lastBy:myUid, lastAt:Date.now()}))){
     const nx = (c.order||[])[((c.turn||0)+1) % n]; buzz(15);
     toast(`Nice! ${!nx || n===1 ? 'Done' : nx===myUid ? 'Your turn next' : firstName(nx)+'’s turn next'}`);
+    setTimeout(() => loadPoints(true), 400);
   }
 }
 function choreRow(c, showGroup){
@@ -2695,6 +2701,7 @@ function viewHome(){
   const mine0 = myShareIn(cur), prev0 = myShareIn(prevYm(cur)).total, spark0 = lastMonths(6).map(ym=>myShareIn(ym).total);   // last month beside this one; the line only once there are three months to draw
   h += `<div class="tiles one">
     <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${prev0 ? `<span class="tprev"><small>${monthLabel(prevYm(cur),true)}</small><i>${money(prev0)}</i></span>` : ''}${spark0.filter(Boolean).length >= 3 ? sparkline(spark0) : ''}</button></div>`;
+  h += pointsLine();
   h += installCard();
   h += favChips();
   h += budgetLines();
@@ -2851,6 +2858,32 @@ function budgetCard(gid){
   return `<div class="sec-h"><h2>Budgets, ${monthName(ymOf(new Date()))}</h2>${canWrite?`<button class="link" id="budgetsBtn" data-gid="${esc(gid)}">Edit</button>`:''}</div><div class="card">${rows.map(budgetRow).join('')}</div>`;
 }
 // Home: only budgets that are getting close, so it stays quiet.
+/* ================= points and streaks (counted on the laptop, points.js) ================= */
+S.points = null; let pointsAt = 0;
+async function loadPoints(force){
+  if(!LAPTOP || !myUid || (!force && Date.now() - pointsAt < 30000)) return;
+  pointsAt = Date.now();
+  try{ const r = await fetch('/api/points'); if(!r.ok) return; const j = await r.json(); const was = JSON.stringify(S.points); S.points = j; if(JSON.stringify(j) !== was) schedule(); }catch(e){}
+}
+if(LAPTOP){ document.addEventListener('visibilitychange', () => { if(!document.hidden) loadPoints(); }); setInterval(() => { if(!document.hidden) loadPoints(); }, 60000); }
+const streakWords = st => st.unit==='week' ? plural(st.count, 'week') : st.unit==='month' ? plural(st.count, 'month') : plural(st.count, 'day');
+function pointsLine(){
+  const p = S.points; loadPoints();
+  if(!p || p.hidden || S.people[myUid]?.points === false || (!p.total && !p.streaks.some(x=>x.count))) return '';
+  const best = p.streaks.filter(x=>x.count >= 2).sort((a,b)=>b.count-a.count)[0];
+  return `<button class="ptsline" id="ptsOpen" type="button"><span class="dots"><span><b>${p.week.points}</b> ${p.week.points===1?'point':'points'} this week</span>${best?`<span>${esc(streakWords(best))} ${best.key==='chores_on_time'?'of chores on time':'settled by the 5th'}</span>`:''}<span>${p.total} in all ›</span></span></button>`;
+}
+function openPoints(){
+  const p = S.points; if(!p) return;
+  const how = [['A chore done', '10, or 15 on its day'], ['A bill amount typed in within 3 days', '10'], ['Settling up within a week of owing', '20']];
+  openSheet(head('Points and streaks') + `
+    <div class="tiles two"><div class="tile"><small>This week</small><b>${p.week.points}</b></div><div class="tile"><small>${esc(monthLabel(today().slice(0,7),true))}</small><b>${p.month?.points||0}</b></div></div>
+    <label class="f">Streaks</label><div class="card">${p.streaks.map(st=>`<div class="row"><div class="body"><div class="t">${esc(st.name)}</div></div><div class="r"><b>${esc(streakWords(st))}</b></div></div>`).join('')}</div>
+    ${p.recent?.length?`<label class="f">Lately</label><div class="card">${p.recent.map(x=>`<div class="row"><div class="body"><div class="t">${esc(x.title ? x.title : x.what[0].toUpperCase()+x.what.slice(1))}</div><div class="m">${esc(dayLabelY(x.day))}${x.title?' · '+esc(x.what):''}</div></div><div class="r"><b>+${x.points}</b></div></div>`).join('')}</div>`:''}
+    <label class="f">How points come</label><div class="card">${how.map(([a,b])=>`<div class="row"><div class="body"><div class="t">${a}</div></div><div class="r"><b>${b}</b></div></div>`).join('')}</div>
+    <p class="note">${p.total} points in all. Counted from what is already in Split it; nothing is judged. Turn them off in Settings.</p>
+    <div class="foot"><button class="btn primary" data-close>Done</button></div>`);
+}
 function budgetLines(){
   const rows = myGroups().flatMap(g => budgetRows(g.id).filter(b => b.pct >= 80).map(b => ({...b, g})));
   if(!rows.length) return '';

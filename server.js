@@ -21,6 +21,7 @@ const readline = require('readline');
 const zlib = require('zlib');
 const net = require('net');
 const push = require('./push');
+const POINTS = require('./points');
 // Phone notifications only go to public https addresses (push.js). PUSH_ALLOW names others to allow, split by commas.
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
@@ -668,6 +669,7 @@ function stampEntry(uid, path, before, after) {
 
 // Names on a document are never taken from the phone: a new one is added by whoever saves it, an older one keeps
 // who added it, and "edited by" and "last done by" name the person saving.
+const CHORE_LOG = 120;
 function authorsFixed(uid, p, before, after) {
   const s = segs(p), out = { ...after };
   const comment = s[0] === 'expenses' && s[2] === 'comments';
@@ -678,6 +680,13 @@ function authorsFixed(uid, p, before, after) {
   }
   if ('editedBy' in out && out.editedBy !== (before?.editedBy ?? undefined)) out.editedBy = uid;
   if (s[0] === 'chores' && 'lastBy' in out && out.lastBy !== (before?.lastBy ?? undefined)) out.lastBy = uid;
+  // Each Done goes in the chore's log, written here so no phone can add a line for someone else (points.js counts it).
+  // A phone never writes the log itself; a chore put back after Undo keeps the log it had.
+  if (s[0] === 'chores' && s.length === 2) {
+    const kept = Array.isArray(before?.log) ? before.log : before == null && Array.isArray(out.log) ? out.log.filter(l => l && typeof l.by === 'string' && typeof l.day === 'string').slice(-CHORE_LOG) : null;
+    if (kept) out.log = kept; else delete out.log;
+    if (before && out.lastAt && out.lastAt !== before.lastAt) out.log = [...(kept || []), { by: uid, at: Date.now(), day: localDay(), due: before.due || null }].slice(-CHORE_LOG);
+  }
   return out;
 }
 
@@ -1933,6 +1942,9 @@ async function handle(req, res) {
   }
 
   // ---------- phone notifications ----------
+  // ---------- points and streaks (points.js) ----------
+  if (p === '/api/points' && req.method === 'GET') return send(res, 200, POINTS.pointsFor(db.docs, uid));
+
   if (p === '/api/push/key') return send(res, 200, { key: pushKeys.publicKey });
   if (p === '/api/push/who') return send(res, 200, { uids: Object.keys(pushes.subs).filter(id => pushes.subs[id].length) });
   if (p === '/api/push/subscribe' && req.method === 'POST') {
@@ -2165,7 +2177,7 @@ const claims = require('./claims')({ DATA_DIR, docs: () => db.docs, users: () =>
 // AI assistant connector (Muse, Claude...): see mcp.js
 const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf, statementFor,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, signedIn, codeMiss: TRIES.codeMiss, codesBlocked: TRIES.codesBlocked, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
-  home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares, remindsYou: id => subsOf(id).length > 0,
+  home: HOME, points: (uid, now) => POINTS.pointsFor(db.docs, uid, now), localDay, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares, remindsYou: id => subsOf(id).length > 0,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
   // a handed-over sign-in (s.ho) can't approve an assistant with one tap: the page asks for the name and password instead
