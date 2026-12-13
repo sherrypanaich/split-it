@@ -893,7 +893,18 @@ html:not(#_) .hero.v2 .halves small{font-size:.8rem;color:var(--ink-500,var(--mu
 html:not(#_) .hero.v2 .halves b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
 html:not(#_) .hero.v2 .halves b.pos{color:var(--cool-ink)}html:not(#_) .hero.v2 .halves b.neg{color:var(--alert-ink)}
 html:not(#_) .tiles.one{grid-template-columns:1fr!important}
-html:not(#_) .tiles.two{grid-template-columns:1fr 1fr!important}
+html:not(#_) .tiles.two{grid-template-columns:1fr 1fr!important;margin-top:0}
+html:not(#_) .tiles.two .tile b{font-size:1.5rem}
+/* S8: on a phone, each Activity row is two lines: what and how much, then when, where and who */
+@media (max-width:759px){
+  html:not(#_) .actl .row{padding-top:9px;padding-bottom:9px;min-height:0;align-items:center}
+  html:not(#_) .actl .row .body{min-width:0}
+  html:not(#_) .actl .row .t,html:not(#_) .actl .row .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html:not(#_) .actl .row .t{display:block}
+  html:not(#_) .actl .row .ic{width:34px;height:34px;flex:none}
+  html:not(#_) .actl .row .ic svg{width:18px;height:18px}
+  html:not(#_) .actl .row .r small{white-space:nowrap}
+}
 .billbars{display:flex;align-items:flex-end;gap:6px;height:88px;margin-top:6px;overflow-x:auto}.billbars span{flex:1 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}.billbars i{display:block;width:100%;max-width:28px;border-radius:6px 6px 2px 2px;background:var(--s4,#7aa)}.billbars small{font-size:.7rem;color:var(--muted);white-space:nowrap}
 .awayin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.awayin .in{flex:1 1 130px;min-width:0;width:auto}
 html:not(#_) .ptsline{display:block;width:100%;margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-100);color:inherit;font:400 14px/20px var(--font-sans);text-align:left;cursor:pointer}
@@ -3017,7 +3028,7 @@ function pointsLine(){
 }
 function openPoints(){
   const p = S.points; if(!p) return;
-  const how = [['A chore done', '10, or 15 on its day'], ['A bill amount typed in within 3 days', '10'], ['Settling up within a week of owing', '20']];
+  const how = [['A chore done', '10'], ['Done by its day', '+5'], ['A bill amount typed in within 3 days', '10'], ['Settling up within a week of owing', '20']];
   openSheet(head('Points and streaks') + `
     <div class="tiles two"><div class="tile"><small>This week</small><b>${p.week.points}</b></div><div class="tile"><small>${esc(monthLabel(today().slice(0,7),true))}</small><b>${p.month?.points||0}</b></div></div>
     <label class="f">Streaks</label><div class="card">${p.streaks.map(st=>`<div class="row"><div class="body"><div class="t">${esc(st.name)}</div></div><div class="r"><b>${esc(streakWords(st))}</b></div></div>`).join('')}</div>
@@ -3097,7 +3108,7 @@ function entryList(list, title, grouped){
   if(!items.length) return h + `<div class="empty">${q?'No matches.':'Nothing here yet.'}</div>`;
   const groups = {}; items.forEach(e => { const m=(e.date||'').slice(0,7); (groups[m]=groups[m]||[]).push(e); });
   const months = Object.entries(groups), fold = !q && !S.older && months.length > 2;
-  for(const [m, its] of fold ? months.slice(0,2) : months) h += `<div class="month"><span>${monthLabel(m)}</span></div><div class="card">${its.map(e=>rowFor(e, !grouped)).join('')}</div>`;
+  for(const [m, its] of fold ? months.slice(0,2) : months) h += `<div class="month"><span>${monthLabel(m)}</span></div><div class="card actl">${its.map(e=>rowFor(e, !grouped)).join('')}</div>`;
   if(fold){ const rest = months.slice(2).reduce((n,[,its])=>n+its.length,0);
     h += `<button class="btn" id="showOlder" style="width:100%;margin-top:12px">Show older (${rest} more)</button>`; }
   return h;
@@ -3222,8 +3233,8 @@ function rowFor(e, showCtx){
   const priv = e._priv ? ' data-priv="1"' : '';
   if(e.kind==='payment'){
     return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${icon('coin')}</span>
-      <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?' · '+esc(e.note):''}${e.confirmed===false?' · not confirmed yet':''}</div></div>
-      <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':''}</div></button>`;
+      <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?' · '+esc(e.note):''}</div></div>
+      <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':e.confirmed===false?'<small class="mut">not confirmed yet</small>':''}</div></button>`;
   }
   if(e.status==='needs_amount') return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
       <div class="body"><div class="t">${esc(e.title)}</div><div class="m">${dayLabel(e.date)}${ctx}</div></div><span class="pill soon">Needs amount</span></button>`;
@@ -3233,7 +3244,7 @@ function rowFor(e, showCtx){
     yours = e.amount<0 ? (v>0?`<small class="pos">you get ${money(v)} back</small>`:v<0?`<small class="neg">you owe ${money(-v)}</small>`:`<small class="mut">${share?'just you':'not involved'}</small>`)
       : v>0?`<small class="pos">you lent ${money(v)}</small>`:v<0?`<small class="neg">you owe ${money(-v)}</small>`:`<small class="mut">${share?'just you':'not involved'}</small>`; }
   return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
-    <div class="body"><div class="t">${esc(e.title)}${e.recurringId?` <span class="mut" aria-label="monthly bill">${icon('repeat','tiny')}</span>`:''}${e.comments?` <span class="mut cmt${unreadOn(e)?' new':''}">${icon('bubble','tiny')}${e.comments}</span>`:''}</div><div class="m">${dayLabel(e.date)}${ctx} · ${e.paidBy===myUid?'You':esc(firstName(e.paidBy))} ${e.amount<0?'got it':'paid'}</div></div>
+    <div class="body"><div class="t">${esc(e.title)}${e.recurringId?` <span class="mut" aria-label="monthly bill">${icon('repeat','tiny')}</span>`:''}${e.comments?` <span class="mut cmt${unreadOn(e)?' new':''}">${icon('bubble','tiny')}${e.comments}</span>`:''}</div><div class="m">${dayLabel(e.date)} · ${e.paidBy===myUid?'You':esc(firstName(e.paidBy))} ${e.amount<0?'got it':'paid'}${ctx}</div></div>
     <div class="r"><b>${e.amount<0?'+'+money(-e.amount)+' in':money(e.amount)}</b>${yours}</div></button>`;
 }
 // "54", "$54" or "54.20" finds the $54.20 thing. Whole dollars match any cents.
@@ -3270,7 +3281,7 @@ function viewActivity(){
   const months = Object.entries(groups), fold = !q && !S.older && months.length > 3;
   for(const [m, its] of fold ? months.slice(0,3) : months){
     const spend = its.filter(e=>e.kind!=='payment' && e.status!=='needs_amount'), tot = spend.reduce((s,e)=>s+e.amount,0), mine = spend.reduce((s,e)=>s+((e.split||{})[myUid]||0),0);
-    h += `<div class="month"><span>${monthLabel(m)}</span>${tot?`<span class="tot">${money(tot)}<small>you ${money(mine)}</small></span>`:''}</div><div class="card">${its.map(e=>rowFor(e,true)).join('')}</div>`;
+    h += `<div class="month"><span>${monthLabel(m)}</span>${tot?`<span class="tot">${money(tot)}<small>you ${money(mine)}</small></span>`:''}</div><div class="card actl">${its.map(e=>rowFor(e,true)).join('')}</div>`;
   }
   if(fold){ const rest = months.slice(3).reduce((n,[,its])=>n+its.length,0);
     h += `<button class="btn" id="showOlder" style="width:100%;margin-top:12px">Show older (${rest} more)</button>`; }
