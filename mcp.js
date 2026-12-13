@@ -586,6 +586,15 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     return { ref, state: 'split', group: e.groupId ? docs()['groups/' + e.groupId]?.name || null : null, friend: friend || null, totalCents: e.amount, yourShareCents: (e.split || {})[uid] || 0, currency: HOME };
   }
 
+  // ---------- cards inside the assistant (MCP Apps, X8) ----------
+  // A tool with _meta.ui.resourceUri is drawn by assistants that support MCP Apps with this page; others read the text.
+  const SETTLE_UI = 'ui://split-it/settle-up.html', UI_MIME = 'text/html;profile=mcp-app';
+  const uiFiles = { [SETTLE_UI]: { file: path.join(__dirname, 'ui', 'settle-up.html'), name: 'Settle up', description: 'Who pays whom in a group, with buttons to record or confirm each payment.' } };
+  const resourceList = () => Object.entries(uiFiles).map(([uri, f]) => ({ uri, name: f.name, description: f.description, mimeType: UI_MIME }));
+  const resourceRead = uri => { const f = uiFiles[uri]; if (!f) return null;
+    // no outside addresses: the card loads nothing and talks only to the assistant it is drawn in
+    return { contents: [{ uri, mimeType: UI_MIME, text: fs.readFileSync(f.file, 'utf8'), _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: true } } }] }; };
+
   // ---------- tools ----------
   const tools = [
     { name: 'get_balances', title: 'Who owes whom',
@@ -1082,14 +1091,18 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       description: 'Works out the payments that would settle a Split it group: who should pay whom, and how much. It only suggests; nothing is recorded. Use record_payment after someone has actually paid.' + USER_TEXT,
       inputSchema: { type: 'object', additionalProperties: false, required: ['group'], properties: { group: { type: 'string', description: 'Group name' } } },
       annotations: { readOnlyHint: true },
+      _meta: { ui: { resourceUri: SETTLE_UI } },   // assistants that show MCP Apps draw it as a card with buttons (X8)
       run(uid, a) {
         const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err);
         const list = h.sharedEntries().filter(e => e.groupId === r.g.id);
         const plan = r.g.simplify === false ? h.pairwiseOf(list) : h.simplified(h.netOf(list));
-        if (!plan.length) return `${q(r.g.name)} is all square. Nobody owes anything.`;
         const waiting = list.filter(e => e.kind === 'payment' && e.confirmed === false);
-        return `To settle ${q(r.g.name)}:\n- ${plan.map(p => `${label(p.from, uid) === 'you' ? 'You pay' : nameOf(p.from) + ' pays'} ${label(p.to, uid)} ${cad(p.amount)}`).join('\n- ')}`
-          + (waiting.length ? `\n${waiting.length} payment${waiting.length === 1 ? ' is' : 's are'} recorded but not confirmed yet, so ${waiting.length === 1 ? 'it isn’t' : 'they aren’t'} counted above.` : '');
+        const data = { currency: HOME, group: String(r.g.name || '').slice(0, 200), waitingCount: waiting.length,
+          plan: plan.map(p => ({ from: nameOf(p.from), to: nameOf(p.to), youPay: p.from === uid, paysYou: p.to === uid, amount: dollars(p.amount), amountCents: p.amount })),
+          waiting: waiting.filter(e => e.to === uid || e.from === uid).map(e => ({ from: nameOf(e.from), to: nameOf(e.to), toYou: e.to === uid, amount: dollars(e.amount), amountCents: e.amount, date: e.date })) };
+        if (!plan.length) return { text: `${q(r.g.name)} is all square. Nobody owes anything.`, data };
+        return { data, text: `To settle ${q(r.g.name)}:\n- ${plan.map(p => `${label(p.from, uid) === 'you' ? 'You pay' : nameOf(p.from) + ' pays'} ${label(p.to, uid)} ${cad(p.amount)}`).join('\n- ')}`
+          + (waiting.length ? `\n${waiting.length} payment${waiting.length === 1 ? ' is' : 's are'} recorded but not confirmed yet, so ${waiting.length === 1 ? 'it isn’t' : 'they aren’t'} counted above.` : '') };
       } },
     { name: 'list_bills', title: 'Bills coming up',
       description: 'Lists the repeating bills (rent, hydro, internet, subscriptions) in the signed-in person’s Split it groups: amount, who pays, how often and when each is next due. Optionally only one group. The list also comes back as structured data, with the signed-in person’s own share of each bill.' + USER_TEXT,
@@ -1278,12 +1291,15 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (id === undefined) return null;   // a notification: nothing to send back
     if (method === 'initialize') return ok({
       protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[1],
-      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false }, extensions: { 'io.modelcontextprotocol/ui': {} } },
       serverInfo: serverInfo(), instructions: instructions()
     });
     if (method === 'ping') return ok({});
     if (method === 'tools/list') return ok({ tools: toolList() });
     if (method === 'tools/call') { const r = await callTool(uid, params, caller); return r ? ok(r) : fail(-32602, 'Unknown tool: ' + params.name); }
+    if (method === 'resources/list') return ok({ resources: resourceList() });
+    if (method === 'resources/templates/list') return ok({ resourceTemplates: [] });
+    if (method === 'resources/read') { const r = resourceRead(params.uri); return r ? ok(r) : fail(-32002, 'Resource not found: ' + params.uri); }
     if (method === 'prompts/list') return ok({ prompts: promptList() });
     if (method === 'prompts/get') { const p = promptGet(params.name); return p ? ok(p) : fail(-32602, 'Unknown prompt: ' + params.name); }
     return fail(-32601, 'Method not found: ' + method);
@@ -1318,9 +1334,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (hv !== v || hm !== method || (named != null && headerValue(hn) !== named)) return fail(400, -32020, 'The MCP-Protocol-Version, Mcp-Method and Mcp-Name headers must match the request body');
     if (keyInLink) return json(res, 401, { error: 'invalid_token', error_description: 'Send the key in the Authorization header, not in the link.' }, { 'WWW-Authenticate': `Bearer resource_metadata="${base(req)}/.well-known/oauth-protected-resource"` });
     if (id === undefined) return json(res, 202);   // a notification
-    if (method === 'server/discover') return ok({ resultType: 'complete', supportedVersions: [MODERN].concat(VERSIONS), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, instructions: instructions(), ttlMs: 3600e3, cacheScope: 'public' });
+    if (method === 'server/discover') return ok({ resultType: 'complete', supportedVersions: [MODERN].concat(VERSIONS), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false }, extensions: { 'io.modelcontextprotocol/ui': {} } }, instructions: instructions(), ttlMs: 3600e3, cacheScope: 'public' });
     if (method === 'tools/list') return ok({ resultType: 'complete', tools: toolList(), ttlMs: 300e3, cacheScope: 'private' });
     if (method === 'prompts/list') return ok({ resultType: 'complete', prompts: promptList(), ttlMs: 3600e3, cacheScope: 'public' });
+    if (method === 'resources/list') return ok({ resultType: 'complete', resources: resourceList(), ttlMs: 3600e3, cacheScope: 'public' });
+    if (method === 'resources/read') { const r = resourceRead(params.uri); return r ? ok({ resultType: 'complete', ...r }) : fail(200, -32002, 'Resource not found: ' + params.uri); }
     if (method === 'prompts/get') { const p = promptGet(params.name); return p ? ok({ resultType: 'complete', ...p }) : fail(200, -32602, 'Unknown prompt: ' + params.name); }
     if (method === 'tools/call') {
       const t = tools.find(x => x.name === params.name);
