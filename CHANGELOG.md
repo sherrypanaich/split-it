@@ -1,5 +1,30 @@
 # What's new in Split it
 
+## v2.12.0 · December 2026
+
+**Fair when someone is away, and the house in one place.**
+
+### New
+- **Away days and moving in.** On a person in a group, add the days they are away, or the day they moved in. While someone is away, a chore that falls on their turn goes to the next person who is home.
+- **Bills shared by days at home.** A monthly bill split equally can share by the days each person was there: in the bill's own month, or the month before for a bill that comes after the use, like hydro. Change someone's away days and this month's and last month's bills follow.
+- **House details.** Wi‑Fi name and password with a code to scan, the landlord and their number, when the lease ends, garbage day and the deposit, on the group page. Someone who moved out no longer sees them.
+- **Repeating payments.** "Rent share, $650 on the 1st" records itself each month and waits for the person who gets it to confirm. Money lent can have a plan: "$600, $100 a month, three to go", and it stops once it is paid back.
+- **Points and streaks.** A small line on Home: 10 points for a chore (15 when done by its day), 10 for typing in a bill's amount within 3 days, 20 for settling up within a week. Streaks count weeks with every chore done on its day and months with nothing owed on the 5th. Plain numbers, counted from what is already in Split it. Turn them off in Settings; a group can choose to show chore points to everyone in it. Home it adds them to its total.
+- **What it cost over time.** A bill whose amount changes shows each month as a bar, and this month against the same month last year. Stats also show what living in the group costs each person a month.
+- **A clear page after moving out.** Someone who left a group sees what is left between them and each housemate, with buttons to record or confirm it, instead of the full house view.
+- **Money in the bank confirms a payment.** When Budget it sees an e-Transfer from a housemate, one tap there confirms the payment they recorded here, or records it if they hadn't (`payment_arrived` for assistants).
+- **A settle-up card in Claude.** Ask Claude who pays whom in a group and it can show a small card with "I paid this", "They paid me" and "Got it" buttons, where Claude shows such cards.
+
+### Improved
+- **Who did how many chores.** Under the chores, a count of how many each person did this month.
+- **Shorter rows on the phone.** Each row in Activity and a group's expenses is two lines on a phone: what and how much, then when and who. About half again as many rows fit on a screen.
+
+### Fixed
+- **A monthly chore keeps its day.** One set for the 31st moved to the 28th after February and stayed there. It now goes back to the 31st (or the last day of a shorter month).
+
+### Removed
+- **The microphone in quick add.** Voice stays in Home it on the laptop.
+
 ## v2.11.0 · December 11, 2026
 
 **Two columns on your laptop.**

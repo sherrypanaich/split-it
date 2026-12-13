@@ -2669,11 +2669,11 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.11.0', lines:[
-  ['Two columns on a laptop', 'On a small laptop Home shows balances and groups beside what you are owed, and a group shows its expenses beside everything else.'],
-  ['Lists you can read', 'Activity, Friends and Groups keep a readable width instead of stretching across the screen.'],
-  ['Taking over a bill', 'A bill split by exact amounts moves to whoever takes it over when someone leaves.'],
-  ['Also new since v2.10.0', 'A housemate who moved out isn’t charged, statements name everyone, and your assistant hears every answer in full.'] ] };
+const NEWS = { v:'2.12.0', lines:[
+  ['Away days', 'Say when someone is away or moved in: chores skip their turn, and a bill can share by the days each person was home.'],
+  ['House details', 'Wi‑Fi with a code to scan, the landlord, lease end, garbage day and the deposit, on the group page.'],
+  ['Repeating payments', 'A rent share or money lent back each month records itself and waits for a confirm.'],
+  ['Points and streaks', 'Plain numbers for chores, bills typed in on time and settling up within a week. Turn them off in Settings.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';

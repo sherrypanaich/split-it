@@ -840,7 +840,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       } },
     // ---------- X6: an e-Transfer seen in the bank (Budget it) marks the payment received here ----------
     { name: 'payment_arrived', title: 'Money arrived in the bank',
-      get description() { return `For Budget it (or an assistant) when money from a person arrives in the signed-in person's bank, like an Interac e-Transfer. from is the sender as the bank shows it ("INTERAC E-TRANSFER FROM JO SMITH" is fine: bank words are ignored, and a first name is enough when it is unique). With check: true nothing changes and the answer says what would happen: match "waiting" (they recorded a payment of that amount that waits for a confirm), "owes" (nothing recorded, but they owe the signed-in person, so it would be recorded as a payment received) or "none". With check: false it confirms or records it. ref is the bank transaction's id: the same ref is never used twice. Amount in ${HOME}. Ask the user before calling with check: false.` + USER_TEXT; },
+      get description() { return `For Budget it (or an assistant) when money from a person arrives in the signed-in person's bank, like an Interac e-Transfer. from is the sender as the bank shows it ("INTERAC E-TRANSFER FROM JO SMITH" is fine: bank words are ignored, and a first name is enough when it is unique). With check: true nothing changes and the answer says what would happen: match "waiting" (they recorded a payment of that amount that waits for a confirm), "owes" (nothing recorded, but they owe the signed-in person, so it would be recorded as a payment received) or "none". With check: false it confirms or records it. ref is the bank transaction's id: the same ref is never used twice. Amount in ${HOME}. Confirm with the user before calling with check: false.` + USER_TEXT; },
       inputSchema: { type: 'object', additionalProperties: false, required: ['from', 'amount'], properties: {
         from: { type: 'string', description: 'Who sent it, as the bank shows it' }, amount: { type: 'number', description: `Amount that arrived, in ${HOME}` },
         date: { type: 'string', description: 'The day it arrived, YYYY-MM-DD (defaults to today)' }, ref: { type: 'string', description: 'The bank transaction’s id, so it is used once' },
@@ -852,7 +852,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const amount = centsOf(a.amount), check = a.check === true, ref = a.ref == null ? '' : String(a.ref).trim().slice(0, 200);
         let date = today();
         if (a.date != null && a.date !== '') { if (!realDate(a.date)) throw new Error('date must be a real day that looks like 2026-12-13.'); if (a.date < date) date = a.date; }
-        const out = (o, text) => ({ text, data: { match: 'none', done: null, person: null, amount: dollars(amount), owes: 0, group: null, already: false, candidates: [], ...o } });
+        const out = (o, text) => ({ text, data: { match: 'none', done: check ? null : 'none', person: null, amount: dollars(amount), owes: 0, group: null, already: false, candidates: [], ...o } });
         // a ref used before: answered the same way, never twice
         if (ref) {
           const used = Object.entries(docs()).find(([k, e]) => e && !e.deletedAt && e.bankRef === ref && e.kind === 'payment' && e.to === uid && (k.startsWith('expenses/') || k.startsWith(privRoot(uid) + 'entries/')));
@@ -955,7 +955,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         return { text: list.map(c => `${q(c.title)}: ${choreWho(c) === uid ? 'your turn' : nameOf(choreWho(c)) + '’s turn'}, due ${c.due || 'any time'}, ${EVERY_WORD[c.every] || 'every ' + (c.every || 7) + ' days'}, taking turns: ${(c.order || []).map(id => label(id, uid)).join(', ')} [${gName(c.groupId)}]`).join('\n'), data };
       } },
     { name: 'my_points', title: 'My points and streaks',
-      description: 'The signed-in person’s points and streaks in Split it: points this week and in all, weeks in a row with every chore done on its day, and months in a row with nothing owed on the 5th. Points come from chores done (more when done on their day), bill amounts typed in within 3 days, and settling up within a week. Plain counts, nothing judged. hidden is true when the person turned their Split it points off: then leave them out. Read only.',
+      description: 'The signed-in person’s points and streaks in Split it: points this week and in all, weeks in a row with every chore done on its day, and months in a row with nothing owed on the 5th. Points come from chores done (more when done on their day), bill amounts typed in within 3 days, and settling up within a week. Plain counts, nothing judged. hidden is true when the person turned their Split it points off: then leave them out. Read only.' + USER_TEXT,
       inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true },
       outputSchema: { type: 'object', required: ['app', 'hidden', 'week', 'total', 'streaks'], properties: {
         summary: { type: 'string' }, app: { type: 'string' }, hidden: { type: 'boolean' },
