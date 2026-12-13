@@ -549,8 +549,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const chores = () => Object.entries(docs()).filter(([k, c]) => segs(k)[0] === 'chores' && segs(k).length === 2 && c).map(([k, c]) => ({ id: segs(k)[1], ...c }));
   const choreWho = c => (c.order || [])[(c.turn || 0) % Math.max(1, (c.order || []).length)];
   const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return dayOf(x); };
-  const addMonth = d => { const x = new Date(d + 'T12:00:00'), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + 1); const last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(day, last)); return dayOf(x); };
-  const nextDate = (d, every) => every === 30 ? addMonth(d) : addDays(d, every);
+  const addMonth = (d, anchor) => { const x = new Date(d + 'T12:00:00'), day = anchor || x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + 1); const last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(day, last)); return dayOf(x); };
+  const nextDate = (d, every, anchor) => every === 30 ? addMonth(d, anchor) : addDays(d, every);
   const EVERY_WORD = { 7: 'every week', 14: 'every 2 weeks', 30: 'every month' };
   const write1 = (uid, ops, what) => {
     if (!h.writeOps) throw new Error('This server can’t save that.');
@@ -969,7 +969,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         let gs = groupsOf(uid).filter(g => !g.archived);
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); gs = [r.g]; }
         const ids = new Set(gs.map(g => g.id)), f = findOne(chores().filter(c => ids.has(c.groupId)), a.chore, 'chore'); if (f.err) throw new Error(f.err);
-        const c = f.x, n = (c.order || []).length || 1, base = c.due && c.due >= today() ? c.due : today(), turn = ((c.turn || 0) + 1) % n, due = nextDate(base, c.every || 7);
+        const c = f.x, n = (c.order || []).length || 1, base = c.due && c.due >= today() ? c.due : today(), turn = ((c.turn || 0) + 1) % n, due = nextDate(base, c.every || 7, c.day);
         write1(uid, [{ op: 'update', path: 'chores/' + c.id, data: { turn, due, lastBy: uid, lastAt: Date.now() } }], 'Nothing was changed.');
         const nx = (c.order || [])[turn];
         return `Done: ${q(c.title)}. ${!nx || n === 1 ? '' : nx === uid ? 'Your turn again next, ' : nameOf(nx) + '’s turn next, '}due ${due}.`;
@@ -995,7 +995,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const dupKey = ['chore-add', uid, ctx.caller || '', r.g.id, title.toLowerCase()].join('|'), dup = already(dupKey);
         if (dup) return `Already added: the chore ${q(dup.e.title)} in ${q(r.g.name)}. It was not added again.`;
         const id = 'c' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
-        write1(uid, [{ op: 'set', path: 'chores/' + id, data: { groupId: r.g.id, title, every, order, due, turn: 0, createdAt: Date.now(), addedBy: uid } }], 'Nothing was added.');
+        write1(uid, [{ op: 'set', path: 'chores/' + id, data: { groupId: r.g.id, title, every, order, due, ...(every === 30 ? { day: +due.slice(8, 10) } : {}), turn: 0, createdAt: Date.now(), addedBy: uid } }], 'Nothing was added.');
         remember(dupKey, id, 'chores/' + id);
         return `Added the chore ${q(title)} in ${q(r.g.name)}, ${EVERY_WORD[every]}, first due ${due}. Turns: ${order.map(id => label(id, uid)).join(', ')}.`;
       } },
