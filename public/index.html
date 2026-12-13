@@ -546,7 +546,6 @@ button.tile:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--pop)}
 .health .stat{padding:10px 12px}.health .stat .v{font-size:1.05rem}.health .stat .k{font-size:.74rem}
 .sel{border:2px solid var(--edge);border-radius:12px;padding:6px 10px;background:var(--surface);font-weight:600;font-size:.86rem;max-width:11em}
 .tools.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.mic.on{background:var(--owe);color:#fff;animation:blink 1s infinite}
 .many .row .pick{margin-right:8px}
 .ocrbar{height:8px;border:2px solid var(--edge);border-radius:999px;overflow:hidden;margin:10px 0 0;background:var(--surface2)}.ocrbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
 
@@ -1918,7 +1917,6 @@ function bind(){
     qi.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); goAi(); } };
     app.querySelector('#quickGo').onclick = goAi;
     const cam = app.querySelector('#quickCam'); if(cam) cam.onclick = () => document.getElementById('receipt').click();
-    const mic = app.querySelector('#quickMic'); if(mic) mic.onclick = () => listenQuick(mic, qi);
     const hart = app.querySelector('.hero .hart');
     if(hart){ qi.addEventListener('focus', () => hart.classList.add('lean')); qi.addEventListener('blur', () => hart.classList.remove('lean')); }
   }
@@ -2683,7 +2681,6 @@ function viewHome(){
   if(canWrite){
     h += `<div class="quick"><label for="quickIn" class="sr">Quick add</label>
       <input id="quickIn" placeholder="lunch with Aman 24.50" autocomplete="off" enterkeyhint="go">
-      ${speechOk?`<button class="qbtn mic" id="quickMic" aria-label="Say it instead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}
       <button class="qbtn" id="quickCam" aria-label="Scan a receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
       <button class="qbtn go" id="quickGo" aria-label="Fill it in">${SPARK}</button></div>
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
@@ -4805,20 +4802,6 @@ async function ocrReceipt(file){
     if(ctx) openExpense({ctx, prefill}); else pickContext(c2 => openExpense({ctx:c2, prefill}), 'Who’s this receipt with?');
   } catch(e){ console.error(e); if(!st.stop){ closeSheet(); toast(window.Tesseract ? 'Couldn’t read that photo. Try a flatter, brighter shot' : 'Receipt reading needs internet the first time'); } }
   finally{ try{ worker && worker.terminate(); }catch(e){} }
-}
-/* ================= say it: quick add by voice (the phone's own speech recognition) ================= */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const speechOk = !!SR;
-function listenQuick(btn, input){
-  if(!SR) return;
-  const r = new SR(); r.lang = 'en-CA'; r.interimResults = true; r.maxAlternatives = 1;
-  const hint = app.querySelector('#qhintT');
-  btn.classList.add('on'); if(hint) hint.textContent = 'Listening… say it like “groceries fifty four twenty”.';
-  let final = '';
-  r.onresult = e => { let t = ''; for(const res of e.results){ t += res[0].transcript; if(res.isFinal) final = t; } input.value = t; };
-  r.onerror = () => { btn.classList.remove('on'); if(hint) hint.textContent = 'Couldn’t hear that. Try again, or type it.'; };
-  r.onend = () => { btn.classList.remove('on'); if(hint) hint.textContent = QHINT; const v = (final || input.value).trim(); if(v){ input.value = v; quickAdd(v); } };
-  try{ r.start(); buzz(8); }catch(e){ btn.classList.remove('on'); }
 }
 /* ================= running it: the owner's admin page (laptop only) ================= */
 // Things the owner must hear about even without opening that page: a full disk, a damaged file put back from a copy, a failed backup.
