@@ -263,7 +263,7 @@ To send bill reminders at a different hour, set `REMIND_HOUR=8` in `split-it.env
 
 Type an expense like a text on the Home screen, for example "groceries 54.20", "pizza with Aman 30 yesterday", "Aman owes me 20 for uber", "hydro 120 except Priya" or "netflix 16.99 monthly". It's read on the phone itself, with no AI and no cost, and fills in the form for you to check before saving.
 
-You can also **say it**: the microphone button uses the phone's own speech recognition. And **Paste a list** turns several lines into several expenses at once.
+**Paste a list** turns several lines into several expenses at once. There is no microphone: voice lives only in Home it, on the laptop.
 
 **Receipts:** the camera button reads the receipt on the phone itself (Tesseract, which comes with Split it, about 11 MB the first time a phone uses it; nothing is downloaded from anywhere else), no AI and no account. It finds the store, total, date and items for you to check.
 

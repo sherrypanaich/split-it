@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Split it: settle up</title>
+<style>
+:root{color-scheme:light dark;--bg:var(--color-background-primary,light-dark(#fffdf8,#1b1a17));--ink:var(--color-text-primary,light-dark(#1d1b16,#f4f1ea));--mut:var(--color-text-secondary,light-dark(#6b665c,#b5afa3));--line:var(--color-border-primary,light-dark(#e6dfd2,#3a372f));--acc:#f5a623;--onacc:#1d1b16;--pos:light-dark(#0f5e8a,#7cc4f0);--neg:light-dark(#b0123a,#ff8a9a)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/20px var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif)}
+.w{padding:14px 16px}h1{font-size:15px;line-height:20px;margin:0 0 2px;font-weight:700}.sub{color:var(--mut);margin:0 0 10px;font-size:13px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.who{flex:1;min-width:0}.who b{font-size:16px}.who small{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.you{color:var(--neg)}.them{color:var(--pos)}
+button{font:600 13px/18px inherit;font-family:inherit;border-radius:999px;padding:8px 14px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--onacc)}button:disabled{opacity:.5;cursor:default}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.msg{margin:10px 0 0;color:var(--mut);font-size:13px}.even{padding:8px 0;font-weight:600}
+</style></head><body><div class="w" id="app"><p class="sub">Loading…</p></div>
+<script>
+'use strict';
+// Split it's settle-up card for assistants that show MCP Apps (Claude among them). It draws the plan that settle_up_plan
+// sent, and its buttons call Split it's own tools through the assistant: record_payment and confirm_payment. Nothing here
+// has its own way to the laptop; every change goes through the same checks as the app.
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const money = (c, cur) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: cur || 'CAD' }).format((c || 0) / 100);
+let n = 0, data = null, group = null, busy = false;
+const waiting = {};
+function send(method, params) {
+  return new Promise((ok, no) => { const id = ++n; waiting[id] = { ok, no }; parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*'); setTimeout(() => { if (waiting[id]) { delete waiting[id]; no(new Error('No answer')); } }, 30000); });
+}
+const note = (method, params) => parent.postMessage({ jsonrpc: '2.0', method, params: params || {} }, '*');
+const answer = (id, result) => parent.postMessage({ jsonrpc: '2.0', id, result: result || {} }, '*');
+addEventListener('message', e => {
+  if (e.source !== parent) return;
+  const m = e.data; if (!m || m.jsonrpc !== '2.0') return;
+  if (m.id != null && !m.method && waiting[m.id]) { const w = waiting[m.id]; delete waiting[m.id]; m.error ? w.no(new Error(m.error.message || 'Error')) : w.ok(m.result); return; }
+  if (m.method === 'ui/notifications/tool-input') { group = (m.params && m.params.arguments && m.params.arguments.group) || group; return; }
+  if (m.method === 'ui/notifications/tool-result') { draw(m.params && m.params.structuredContent, m.params && m.params.isError ? textOf(m.params) : ''); return; }
+  if (m.method === 'ui/resource-teardown' || m.method === 'ping') { answer(m.id); return; }
+  if (m.method === 'ui/notifications/host-context-changed') { theme(m.params); return; }
+});
+const textOf = r => ((r && r.content) || []).map(c => c.text || '').join(' ');
+function theme(ctx) {
+  if (!ctx) return;
+  if (ctx.theme) document.documentElement.style.colorScheme = ctx.theme;
+  const v = ctx.styles && ctx.styles.variables; if (v) for (const [k, x] of Object.entries(v)) if (/^--[a-z0-9-]+$/.test(k) && typeof x === 'string') document.documentElement.style.setProperty(k, x);
+}
+function draw(d, err) {
+  if (d) { data = d; group = d.group || group; }
+  if (!data) { app.innerHTML = `<p class="sub">${esc(err || 'Nothing to show.')}</p>`; size(); return; }
+  const cur = data.currency || 'CAD';
+  const rows = (data.plan || []).map((p, i) => {
+    const txt = p.youPay ? `You pay ${esc(p.to)}` : p.paysYou ? `${esc(p.from)} pays you` : `${esc(p.from)} pays ${esc(p.to)}`;
+    const btn = p.youPay ? `<button class="main" data-i="${i}" data-act="paid">I paid this</button>` : p.paysYou ? `<button data-i="${i}" data-act="got">They paid me</button>` : '';
+    return `<div class="row"><div class="who"><b class="${p.youPay ? 'you' : p.paysYou ? 'them' : ''}">${money(p.amountCents, cur)}</b><small>${txt}</small></div>${btn}</div>`;
+  }).join('');
+  // payments someone says they sent you: one tap once the money is in
+  const toYou = (data.waiting || []).map((w, i) => ({ ...w, i })).filter(w => w.toYou);
+  const waits = toYou.map(w => `<div class="row"><div class="who"><b class="them">${money(w.amountCents, cur)}</b><small>${esc(w.from)} says they sent it${w.date ? ', ' + esc(w.date) : ''}</small></div><button class="main" data-w="${w.i}">Got it</button></div>`).join('');
+  const others = (data.waitingCount || 0) - toYou.length;
+  app.innerHTML = `<h1>Settle up ${esc(data.group || '')}</h1><p class="sub">${(data.plan || []).length ? `${data.plan.length} ${data.plan.length === 1 ? 'payment clears' : 'payments clear'} the group.` : ''}</p>
+    ${rows || '<p class="even">Everyone is square.</p>'}${waits ? `<h1 style="margin-top:12px">Waiting for your confirm</h1>${waits}` : ''}${err ? `<p class="msg">${esc(err)}</p>` : ''}${others > 0 ? `<p class="msg">${others} more recorded ${others === 1 ? 'payment waits' : 'payments wait'} for a confirm, so ${others === 1 ? 'it isn’t' : 'they aren’t'} counted yet.</p>` : ''}`;
+  app.querySelectorAll('button[data-w]').forEach(b => b.onclick = () => { const w = data.waiting[+b.dataset.w]; act(b, { from: w.from, amountCents: w.amountCents }, 'confirm'); });
+  app.querySelectorAll('button[data-act]').forEach(b => b.onclick = () => act(b, data.plan[+b.dataset.i], b.dataset.act));
+  size();
+}
+async function act(b, p, kind) {
+  if (busy) return; busy = true; app.querySelectorAll('button').forEach(x => x.disabled = true); b.textContent = 'Saving…';
+  const amount = p.amountCents / 100;
+  const call = kind === 'confirm' ? { name: 'confirm_payment', arguments: { from: p.from, amount } }
+    : kind === 'paid' ? { name: 'record_payment', arguments: { to: p.to, amount, group: data.group } }
+    : { name: 'record_payment', arguments: { from: p.from, to: 'me', amount, group: data.group } };
+  let msg = '';
+  try { const r = await send('tools/call', call); msg = textOf(r); }
+  catch (e) { msg = 'That didn’t go through: ' + e.message; }
+  try { const r = await send('tools/call', { name: 'settle_up_plan', arguments: { group: data.group } }); if (r && r.structuredContent) data = r.structuredContent; } catch (e) {}
+  busy = false; draw(null, msg);
+}
+let last = 0;
+function size() { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== last) { last = h; note('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height: h }); } }
+new ResizeObserver(size).observe(document.body);
+(async () => {
+  try { const r = await send('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'Split it settle-up', version: '1' }, appCapabilities: { availableDisplayModes: ['inline'] } }); theme(r && r.hostContext); } catch (e) {}
+  note('ui/notifications/initialized');
+})();
+</script></body></html>

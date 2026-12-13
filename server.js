@@ -21,11 +21,12 @@ const readline = require('readline');
 const zlib = require('zlib');
 const net = require('net');
 const push = require('./push');
+const POINTS = require('./points');
 // Phone notifications only go to public https addresses (push.js). PUSH_ALLOW names others to allow, split by commas.
 const PUSH_ALLOW = (process.env.PUSH_ALLOW || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch { return ''; } }).filter(Boolean);
 const { sessionKey, sessionGet, sessionDrop, migrateSessions, slideSession } = require('./accounts');
 
-const VERSION = '2.11.0';
+const VERSION = '2.12.0';
 const STARTED = Date.now();
 
 // Optional settings file next to this one: KEY=value per line (see split-it.env.example).
@@ -479,7 +480,7 @@ function groupOfDoc(p, doc) {
   const s = segs(p);
   if (s[0] === 'groups') return s[1];
   if (s[0] === 'expenses') return (s.length > 2 ? db.docs['expenses/' + s[1]] : doc)?.groupId || null;
-  if (s[0] === 'recurring' || s[0] === 'chores') return doc?.groupId || null;
+  if (s[0] === 'recurring' || s[0] === 'chores' || s[0] === 'repeats') return doc?.groupId || null;
   return null;
 }
 // What someone moved out of a group may still write there: a payment they are in (recording one, or confirming one paid to them)
@@ -490,7 +491,7 @@ const leaverMay = (uid, p, doc) => { const s = segs(p);
 function knownPath(p) {
   const s = segs(p);
   switch (s[0]) {
-    case 'people': case 'recurring': case 'chores': return s.length <= 2;
+    case 'people': case 'recurring': case 'chores': case 'repeats': return s.length <= 2;
     case 'house': case 'members': return s.length <= 2;   // the old single-house version, read once to upgrade
     case 'groups': return s.length <= 2 || (s[2] === 'members' && s.length <= 4);
     case 'expenses': return s.length <= 2 || (s[2] === 'comments' && s.length <= 4);
@@ -513,11 +514,22 @@ function canRead(uid, p, doc) {
     const e = doc === undefined ? db.docs[p] : doc;
     return e == null || inEntry(uid, e);
   }
+  if (s[0] === 'repeats') {   // repeating payments (S7): always in a group, seen by the people still in it
+    const d = doc === undefined ? db.docs[p] : doc;
+    return d == null || (!!d.groupId && activeMemberOf(uid, d.groupId));
+  }
   if (s[0] === 'recurring' || s[0] === 'chores') {
     const d = doc === undefined ? db.docs[p] : doc;
     return d == null || !d.groupId || activeMemberOf(uid, d.groupId);
   }
   return true;
+}
+// What someone sees of a document they may read. The house details (Wi-Fi password, landlord, deposit) are for the
+// people still in the group: someone who moved out still sees the group, without them.
+function shownTo(uid, p, d) {
+  const s = segs(p);
+  if (d && s[0] === 'groups' && s.length === 2 && d.house && !activeMemberOf(uid, s[1])) { const { house, ...rest } = d; return rest; }
+  return d;
 }
 // A write must be allowed for the document as it is now and as it will be after.
 function canWrite(uid, p, after) {
@@ -668,6 +680,7 @@ function stampEntry(uid, path, before, after) {
 
 // Names on a document are never taken from the phone: a new one is added by whoever saves it, an older one keeps
 // who added it, and "edited by" and "last done by" name the person saving.
+const CHORE_LOG = 120;
 function authorsFixed(uid, p, before, after) {
   const s = segs(p), out = { ...after };
   const comment = s[0] === 'expenses' && s[2] === 'comments';
@@ -678,6 +691,13 @@ function authorsFixed(uid, p, before, after) {
   }
   if ('editedBy' in out && out.editedBy !== (before?.editedBy ?? undefined)) out.editedBy = uid;
   if (s[0] === 'chores' && 'lastBy' in out && out.lastBy !== (before?.lastBy ?? undefined)) out.lastBy = uid;
+  // Each Done goes in the chore's log, written here so no phone can add a line for someone else (points.js counts it).
+  // A phone never writes the log itself; a chore put back after Undo keeps the log it had.
+  if (s[0] === 'chores' && s.length === 2) {
+    const kept = Array.isArray(before?.log) ? before.log : before == null && Array.isArray(out.log) ? out.log.filter(l => l && typeof l.by === 'string' && typeof l.day === 'string').slice(-CHORE_LOG) : null;
+    if (kept) out.log = kept; else delete out.log;
+    if (before && out.lastAt && out.lastAt !== before.lastAt) out.log = [...(kept || []), { by: uid, at: Date.now(), day: localDay(), due: before.due || null }].slice(-CHORE_LOG);
+  }
   return out;
 }
 
@@ -706,7 +726,7 @@ function writeOps(uid, ops) {   // -> { status, body }
     else if (o.op === 'update') after = { ...before, ...data };
     else if (entry) { if (!canWrite(uid, o.path)) return no(403, 'not allowed'); if (before == null || before.deletedAt) continue; after = { ...before, deletedAt: now, deletedBy: uid }; }
     if (!canWrite(uid, o.path, after)) return no(403, 'not allowed');
-    const wrong = entryProblem(uid, o.path, stored, after, alsoNew) || billProblem(o.path, stored, after);
+    const wrong = entryProblem(uid, o.path, stored, after, alsoNew) || billProblem(o.path, stored, after) || repeatProblem(uid, o.path, stored, after);
     if (wrong) return no(422, wrong);
     const rule = groupProblem(uid, o.path, before, after);
     if (rule) return no(403, rule);
@@ -742,8 +762,11 @@ function writeOps(uid, ops) {   // -> { status, body }
   }
   broadcast(paths, null, before);
   try { leaversIn(uid, plan, before); } catch (e) { console.error(e); }   // someone left while still in a bill: pause it and ask who takes over
+  // someone said they're away (or when they moved in): chores skip them, and bills shared by days at home follow (S2, S3)
+  try { const gs = new Set(plan.filter(x => { const s = segs(x.path); return (s[0] === 'groups' && s.length === 4) || s[0] === 'chores'; }).map(x => segs(x.path)[0] === 'groups' ? segs(x.path)[1] : (x.after || before[x.path] || {}).groupId).filter(Boolean));
+    for (const g of gs) { skipAwayChores(g, uid); if (plan.some(x => segs(x.path)[0] === 'groups' && segs(x.path)[1] === g)) respreadByDays(g, uid); } } catch (e) { console.error(e); }
   tellPeople(uid, plan, before).catch(e => console.error(e));
-  if (paths.some(p => segs(p)[0] === 'recurring')) setImmediate(() => { try { postDueBills(); } catch (e) { console.error(e); } });   // a new bill due today shows up now
+  if (paths.some(p => ['recurring', 'repeats'].includes(segs(p)[0]))) setImmediate(() => { try { postDueBills(); } catch (e) { console.error(e); } });   // a new bill due today shows up now
   const versions = {}; for (const p of paths) if (db.docs[p]?.v != null && segs(p)[0] === 'expenses') versions[p] = db.docs[p].v;
   return { status: 200, body: { ok: true, versions } };
 }
@@ -772,7 +795,7 @@ function broadcast(paths, extra, before = {}) {
     // taken off an expense (or it moved to a group they're not in): to them it's gone
     const gone = paths.filter(p => !visible.includes(p) && before[p] != null && db.docs[p] != null && canRead(uid, p, before[p]));
     if (!visible.length && !gone.length && !extra) continue;
-    const docs = {}; for (const p of visible) docs[p] = db.docs[p] ?? null; for (const p of gone) docs[p] = null;
+    const docs = {}; for (const p of visible) docs[p] = shownTo(uid, p, db.docs[p] ?? null); for (const p of gone) docs[p] = null;
     res.write(`event: change\ndata: ${JSON.stringify({ paths: [...visible, ...gone], docs, ...(extra || {}) })}\n\n`);
   }
 }
@@ -1355,20 +1378,88 @@ function billDate(r, key) {
   if (r.every === 'year') { const ym = `${key}-${pad2(r.month || 1)}`; return `${ym}-${pad2(Math.min(r.day || 1, daysIn(ym)))}`; }
   return `${key}-${pad2(Math.min(r.day || 1, daysIn(key)))}`;
 }
+// ---------- away days and moving in (S2 bills by days at home, S3 chores skip someone away) ----------
+// A member record can say { away: [{ from, to }], movedIn: 'YYYY-MM-DD' }. Anyone still in the group may set them.
+const memberRec = (gid, id) => db.docs[`groups/${gid}/members/${id}`] || null;
+function awayOn(gid, id, day) {
+  const m = memberRec(gid, id);
+  return !!m && Array.isArray(m.away) && m.away.some(a => a && typeof a.from === 'string' && a.from <= day && day <= (typeof a.to === 'string' && a.to ? a.to : a.from));
+}
+function homeDays(gid, ids, ym) {
+  const out = {}, n = daysIn(ym);
+  for (const id of ids) { const m = memberRec(gid, id) || {}; let c = 0;
+    for (let d = 1; d <= n; d++) { const day = `${ym}-${pad2(d)}`; if ((typeof m.movedIn === 'string' && day < m.movedIn) || awayOn(gid, id, day)) continue; c++; }
+    out[id] = c; }
+  return out;
+}
+const prevYmS = ym => { let [y, m] = ym.split('-').map(Number); m--; if (!m) { m = 12; y--; } return y + '-' + pad2(m); };
+// A monthly bill split equally, with byDays 'this' (the bill's own month) or 'last' (the month before, for a bill that
+// comes after the use, like hydro): -> { input, info } with shares by days at home, or null when everyone was there all month.
+function byDaysFor(r, key) {
+  if (!r || !['this', 'last'].includes(r.byDays) || r.every === 'week' || r.every === 'year' || !/^\d{4}-\d\d$/.test(key || '')) return null;
+  const [mode, input] = billMode(r); if (mode !== 'equal') return null;
+  const ids = (input?.ids || []).filter(Boolean); if (!ids.length) return null;
+  const ym = r.byDays === 'last' ? prevYmS(key) : key, days = homeDays(r.groupId, ids, ym), full = daysIn(ym);
+  if (ids.every(id => days[id] === full)) return null;
+  const shares = {}; for (const id of ids) if (days[id] > 0) shares[id] = days[id];
+  if (!Object.keys(shares).length) return null;
+  return { input: { shares }, info: { month: ym, days, of: full, ids } };
+}
+// Away days changed after a bill went in: this month's and last month's bills shared by days at home follow.
+function respreadByDays(gid, uid) {
+  const from = prevYmS(localDay().slice(0, 7)) + '-01', changed = [];
+  for (const [k, e] of Object.entries(db.docs)) {
+    const s = segs(k);
+    if (s[0] !== 'expenses' || s.length !== 2 || !e || e.deletedAt || e.groupId !== gid || !e.recurringId || (e.date || '') < from) continue;
+    const r = db.docs['recurring/' + e.recurringId]; if (!r || !r.byDays) continue;
+    const key = (r.every === 'week' || r.every === 'year') ? null : e.date.slice(0, 7);
+    const bd = byDaysFor({ ...r, splitMode: 'equal', splitInput: { ids: e.byDays?.ids || billMode(r)[1]?.ids || [] } }, key);
+    const mode = bd ? 'shares' : 'equal', input = bd ? bd.input : { ids: e.byDays?.ids || billMode(r)[1]?.ids || [] };
+    if (e.splitMode === mode && sameJson(e.splitInput, input)) continue;
+    let after = { ...e, splitMode: mode, splitInput: input, byDays: bd ? bd.info : null };
+    if (e.status !== 'needs_amount' && e.amount) {
+      const split = computeSplit(e.amount, mode, input, s[1]);
+      if (Object.values(split).reduce((t, c) => t + c, 0) !== e.amount) continue;
+      after = { ...after, split, people: [...new Set([e.paidBy, ...Object.keys(split)])] };
+      if (entryProblem(uid || r.addedBy || e.paidBy, k, e, after)) continue;
+    }
+    db.docs[k] = stampEntry(uid || e.paidBy, k, e, after); changed.push(k);
+  }
+  if (changed.length) { saveDb(); broadcast(changed); }
+  return changed;
+}
+// Whoever's turn it is but is away on the day a chore is due is skipped: the next person who is home takes it.
+function skipAwayChores(gid, uid) {
+  const changed = [];
+  for (const [k, c] of Object.entries(db.docs)) {
+    const s = segs(k);
+    if (s[0] !== 'chores' || s.length !== 2 || !c || (gid && c.groupId !== gid) || !c.due || !Array.isArray(c.order) || c.order.length < 2) continue;
+    const n = c.order.length, at = (Number(c.turn) || 0) % n;
+    if (!awayOn(c.groupId, c.order[at], c.due)) continue;
+    let i = 1; while (i < n && awayOn(c.groupId, c.order[(at + i) % n], c.due)) i++;
+    if (i >= n) continue;   // everyone is away: it waits
+    db.docs[k] = { ...c, turn: (at + i) % n, skipped: { who: c.order[at], due: c.due, at: Date.now(), by: uid || null } };
+    changed.push(k);
+  }
+  if (changed.length) { saveDb(); broadcast(changed); }
+  return changed;
+}
 function postDueBills() {
   const today = localDay(), changed = [];
   for (const [k, r] of Object.entries(db.docs)) {
     const s = segs(k);
     if (s[0] !== 'recurring' || s.length !== 2 || !r || r.paused || !r.groupId || !r.paidBy) continue;
-    const rid = s[1], [mode, input] = billMode(r);
+    const rid = s[1], [mode0, input0] = billMode(r);
     let key = r.lastPosted ? billNextKey(r, r.lastPosted) : billFirstKey(r), last = null, n = 0;
     if (!key) continue;
     while (n < 6) {
       const date = billDate(r, key);
       if (date > today) break;
       const id = 'r_' + rid + '_' + key, p = 'expenses/' + id;
+      // shared by days at home: the month's shares follow who was there (away days and the day someone moved in)
+      const bd = byDaysFor(r, key), mode = bd ? 'shares' : mode0, input = bd ? bd.input : input0;
       const base = { kind: 'expense', groupId: r.groupId, title: r.title, paidBy: r.paidBy, category: r.category, date,
-        splitMode: mode, splitInput: input, createdAt: Date.now(), recurringId: rid };
+        splitMode: mode, splitInput: input, createdAt: Date.now(), recurringId: rid, ...(bd ? { byDays: bd.info } : {}) };
       if (db.docs[p] == null) {
         let doc;
         if (r.variable) doc = { ...base, amount: 0, split: {}, people: [r.paidBy], status: 'needs_amount' };
@@ -1393,7 +1484,52 @@ function postDueBills() {
     }
     if (last) { db.docs[k] = { ...db.docs[k], lastPosted: last }; changed.push(k); }
   }
+  postRepeats(today, changed);
   if (changed.length) { saveDb(); broadcast([...new Set(changed)]); }
+}
+// ---------- repeating payments (S7): "Rent share, $650 on the 1st", and money lent with a plan ----------
+// repeats/{id}: { groupId, from, to, amount, day, startMonth, total?, title?, note?, paused?, lastPosted?, addedBy }
+// Each month on its day a payment from -> to is recorded, waiting for the person who gets it to confirm (someone not
+// on the app can't confirm, so theirs counts right away). With total (a loan paid back), it stops once that much is in.
+function repeatProblem(uid, p, before, after) {
+  const s = segs(p);
+  if (s[0] !== 'repeats' || s.length !== 2 || after == null) return null;
+  const inGroup = id => typeof id === 'string' && db.docs[`groups/${after.groupId}/members/${id}`]?.active !== false && db.docs[`groups/${after.groupId}/members/${id}`] != null;
+  if (!after.groupId || !db.docs['groups/' + after.groupId]) return 'A repeating payment belongs to a group.';
+  if (!inGroup(after.from) || !inGroup(after.to)) return 'Both people in a repeating payment have to be in the group.';
+  if (after.from === after.to) return 'A payment goes from one person to another.';
+  if (!Number.isSafeInteger(after.amount) || after.amount <= 0 || after.amount > 1e8) return 'The amount has to be more than zero and at most $1,000,000.';
+  if (after.total != null && (!Number.isSafeInteger(after.total) || after.total < after.amount || after.total > 1e9)) return 'The total has to be at least one payment.';
+  if (!Number.isInteger(after.day) || after.day < 1 || after.day > 31) return 'The day has to be 1 to 31.';
+  if (typeof after.startMonth !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(after.startMonth)) return 'The first month has to look like 2026-12.';
+  if (before == null && after.addedBy != null && after.addedBy !== uid) return 'A repeating payment is set up by the person who adds it.';
+  return null;
+}
+const repeatPaid = rid => Object.entries(db.docs).filter(([k, e]) => k.startsWith('expenses/rp_' + rid + '_') && e && !e.deletedAt && e.kind === 'payment').reduce((t, [, e]) => t + e.amount, 0);
+function postRepeats(today, changed) {
+  for (const [k, r] of Object.entries(db.docs)) {
+    const s = segs(k);
+    if (s[0] !== 'repeats' || s.length !== 2 || !r || r.paused || r.done || repeatProblem(r.addedBy, k, null, { ...r, addedBy: undefined })) continue;
+    const rid = s[1];
+    let key = r.lastPosted ? nextYm(r.lastPosted) : r.startMonth, last = null, n = 0, paid = r.total ? repeatPaid(rid) : 0, done = false;
+    while (n < 6) {
+      const date = `${key}-${pad2(Math.min(r.day, daysIn(key)))}`;
+      if (date > today) break;
+      const p = 'expenses/rp_' + rid + '_' + key;
+      if (db.docs[p] == null) {
+        const amount = r.total ? Math.min(r.amount, r.total - paid) : r.amount;
+        if (amount <= 0) { done = true; break; }
+        const doc = { kind: 'payment', groupId: r.groupId, from: r.from, to: r.to, amount, date, createdAt: Date.now(), addedBy: r.addedBy, people: [r.from, r.to],
+          confirmed: userOf(r.to) ? false : true, repeatId: rid, ...(r.title ? { note: String(r.title).slice(0, 80) } : {}) };
+        if (entryProblem(r.addedBy, p, null, doc)) break;
+        db.docs[p] = stampEntry(r.addedBy, p, null, doc); changed.push(p); paid += amount;
+        notify([r.to].filter(id => userOf(id) && id !== r.addedBy), { title: `${nameFor(r.from)} paid you ${cad(amount)}?`, body: `${r.title || 'The repeating payment'} for ${key}. Confirm it in Split it once the money is in.`, tag: 'repeat-' + rid }).catch(e => console.error(e));
+      }
+      last = key; key = nextYm(key); n++;
+      if (r.total && paid >= r.total) { done = true; break; }
+    }
+    if (last || done) { db.docs[k] = { ...db.docs[k], ...(last ? { lastPosted: last } : {}), ...(done ? { done: true } : {}) }; changed.push(k); }
+  }
 }
 // A bill whose next expense would break the money rules waits, with the reason, and the group is told
 function pauseBadBill(k, r, why) {
@@ -1481,6 +1617,7 @@ function billDueOn(r, d) {
 let lastBillRun = null;
 async function billReminders() {
   try { postDueBills(); lastBillRun = Date.now(); } catch (e) { console.error(e); }
+  try { skipAwayChores(null, null); } catch (e) { console.error(e); }
   const now = new Date(), today = ymd(now);
   if (now.getHours() < REMIND_HOUR || pushes.remindedOn === today) return;
   pushes.remindedOn = today; savePushes();
@@ -1675,7 +1812,7 @@ function myData(uid) {
     if (s[0] === 'people') return s[1] === uid;
     if (s[0] === 'groups') return memberOf(uid, s[1]);
     if (s[0] === 'expenses') return s.length === 2 ? inEntry(uid, d) && (!d.groupId || (d.people || []).includes(uid) || d.addedBy === uid) : d?.by === uid;
-    if (s[0] === 'recurring' || s[0] === 'chores') return !!d?.groupId && memberOf(uid, d.groupId);
+    if (s[0] === 'recurring' || s[0] === 'chores' || s[0] === 'repeats') return !!d?.groupId && memberOf(uid, d.groupId);
     return false; };
   for (const [k, d] of Object.entries(db.docs)) if (d != null && mine(k, d)) docs[k] = d;
   return { app: 'Split it', version: VERSION, exportedAt: new Date().toISOString(),
@@ -1735,7 +1872,7 @@ function icsFor(uid) {
     let due = c.due, turn = c.turn || 0;
     for (let n = 0; n < 8; n++) { const who = c.order[turn % c.order.length];
       if (due >= today) out += ev(`${s[1]}-${due}`, due, `${c.title}: ${who === uid ? 'your turn' : nameFor(who)}`, gname(c.groupId));
-      due = c.every === 30 ? (() => { const d = new Date(due + 'T12:00:00'); const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(day, daysIn(ymd(d).slice(0, 7)))); return ymd(d); })() : addDays(due, c.every || 7);
+      due = c.every === 30 ? (() => { const d = new Date(due + 'T12:00:00'); const day = c.day || d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(day, daysIn(ymd(d).slice(0, 7)))); return ymd(d); })() : addDays(due, c.every || 7);
       turn++; }
   }
   return out + 'END:VCALENDAR\r\n';
@@ -1933,6 +2070,9 @@ async function handle(req, res) {
   }
 
   // ---------- phone notifications ----------
+  // ---------- points and streaks (points.js) ----------
+  if (p === '/api/points' && req.method === 'GET') return send(res, 200, POINTS.pointsFor(db.docs, uid));
+
   if (p === '/api/push/key') return send(res, 200, { key: pushKeys.publicKey });
   if (p === '/api/push/who') return send(res, 200, { uids: Object.keys(pushes.subs).filter(id => pushes.subs[id].length) });
   if (p === '/api/push/subscribe' && req.method === 'POST') {
@@ -2117,7 +2257,7 @@ async function handle(req, res) {
     const dp = url.searchParams.get('path');
     if (!validPath(dp) || segs(dp).length % 2) return send(res, 400, { error: 'bad path' });
     if (!canRead(uid, dp)) return send(res, 403, { error: 'not allowed' });
-    return send(res, 200, { data: db.docs[dp] ?? null });
+    return send(res, 200, { data: shownTo(uid, dp, db.docs[dp] ?? null) });
   }
   if (p === '/api/col') {
     const cp = url.searchParams.get('path');
@@ -2126,7 +2266,7 @@ async function handle(req, res) {
     if (cs[0] === 'data' && !canRead(uid, cp + '/x')) return send(res, 403, { error: 'not allowed' });
     const prefix = cp + '/', docs = [];
     for (const [k, v] of Object.entries(db.docs))
-      if (k.startsWith(prefix) && !k.slice(prefix.length).includes('/') && canRead(uid, k)) docs.push({ id: k.slice(prefix.length), data: v });
+      if (k.startsWith(prefix) && !k.slice(prefix.length).includes('/') && canRead(uid, k)) docs.push({ id: k.slice(prefix.length), data: shownTo(uid, k, v) });
     return send(res, 200, { docs });
   }
   // One change, or several that belong together (a move-out, "confirm all"): either all of them are saved or none.
@@ -2165,7 +2305,7 @@ const claims = require('./claims')({ DATA_DIR, docs: () => db.docs, users: () =>
 // AI assistant connector (Muse, Claude...): see mcp.js
 const mcp = require('./mcp')({ DATA_DIR, db: () => db, users: () => users, saveDb, broadcast, tellPeople, writeOps, allDebts, sharedEntries, netOf, statementFor,
   nameFor, cad, segs, secure, findUser, tooManyTries, checkLogin, noteMiss, slowDown, signedIn, codeMiss: TRIES.codeMiss, codesBlocked: TRIES.codesBlocked, clientIp, computeSplit, billDate, billNextKey, billFirstKey, billMode, simplified, pairwiseOf, version: VERSION,
-  home: HOME, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares, remindsYou: id => subsOf(id).length > 0,
+  home: HOME, points: (uid, now) => POINTS.pointsFor(db.docs, uid, now), localDay, rateTo, refreshRates, ratesView, entryProblem, canWrite, splitShares, remindsYou: id => subsOf(id).length > 0,
   needsCode: uid => accounts.needsCode(uid), checkCode: (uid, code) => accounts.checkCode(uid, code),
   // who is signed in to the app in this browser, for one-tap "Allow" on the connect page
   // a handed-over sign-in (s.ho) can't approve an assistant with one tap: the page asks for the name and password instead

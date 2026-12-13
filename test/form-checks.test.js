@@ -169,7 +169,7 @@ test('the app’s own checks: a split that adds up, who pays whom, no payment re
     let toCara = (await entries()).filter(e => e.kind === 'payment' && e.to === C).sort((x, y) => x.amount - y.amount);
     assert.deepStrictEqual(toCara.map(e => [e.amount, e.confirmed]), [[1000, false], [2000, true]], 'the new one counts; the old one is still waiting for someone who is gone');
     // the old one can be counted by hand from its own page
-    await o.locator('#app [data-exp]', { hasText: 'not confirmed yet' }).filter({ hasText: /Former member/ }).first().click(); await o.waitForSelector('#cnt');
+    await o.locator('#app [data-exp]', { hasText: 'not confirmed' }).filter({ hasText: /Former member/ }).first().click(); await o.waitForSelector('#cnt');
     assert.match(await o.innerText('.sheet'), /aren’t on Split it any more/);
     await o.click('#cnt'); await o.waitForSelector('#cnt', { state: 'detached' });
     toCara = (await entries()).filter(e => e.kind === 'payment' && e.to === C);

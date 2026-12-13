@@ -546,7 +546,6 @@ button.tile:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--pop)}
 .health .stat{padding:10px 12px}.health .stat .v{font-size:1.05rem}.health .stat .k{font-size:.74rem}
 .sel{border:2px solid var(--edge);border-radius:12px;padding:6px 10px;background:var(--surface);font-weight:600;font-size:.86rem;max-width:11em}
 .tools.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.mic.on{background:var(--owe);color:#fff;animation:blink 1s infinite}
 .many .row .pick{margin-right:8px}
 .ocrbar{height:8px;border:2px solid var(--edge);border-radius:999px;overflow:hidden;margin:10px 0 0;background:var(--surface2)}.ocrbar i{display:block;height:100%;background:var(--accent);transition:width .3s}
 
@@ -894,6 +893,25 @@ html:not(#_) .hero.v2 .halves small{font-size:.8rem;color:var(--ink-500,var(--mu
 html:not(#_) .hero.v2 .halves b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.35rem;letter-spacing:-.02em;color:var(--ink)}
 html:not(#_) .hero.v2 .halves b.pos{color:var(--cool-ink)}html:not(#_) .hero.v2 .halves b.neg{color:var(--alert-ink)}
 html:not(#_) .tiles.one{grid-template-columns:1fr!important}
+html:not(#_) .tiles.two{grid-template-columns:1fr 1fr!important;margin-top:0}
+html:not(#_) .tiles.two .tile b{font-size:1.5rem}
+/* S8: on a phone, each Activity row is two lines: what and how much, then when, where and who */
+@media (max-width:759px){
+  html:not(#_) .actl .row{padding-top:9px;padding-bottom:9px;min-height:0;align-items:center}
+  html:not(#_) .actl .row .body{min-width:0}
+  html:not(#_) .actl .row .t,html:not(#_) .actl .row .m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html:not(#_) .actl .row .t{display:block}
+  html:not(#_) .actl .row .ic{width:34px;height:34px;flex:none}
+  html:not(#_) .actl .row .ic svg{width:18px;height:18px}
+  html:not(#_) .actl .row .r small{white-space:nowrap}
+}
+@media (max-width:360px){
+  html:not(#_) .actl .row .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+.billbars{display:flex;align-items:flex-end;gap:6px;height:88px;margin-top:6px;overflow-x:auto}.billbars span{flex:1 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}.billbars i{display:block;width:100%;max-width:28px;border-radius:6px 6px 2px 2px;background:var(--s4,#7aa)}.billbars small{font-size:.7rem;color:var(--muted);white-space:nowrap}
+.awayin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.awayin .in{flex:1 1 130px;min-width:0;width:auto}
+html:not(#_) .ptsline{display:block;width:100%;margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-100);color:inherit;font:400 14px/20px var(--font-sans);text-align:left;cursor:pointer}
+html:not(#_) .ptsline b{font-weight:700}
 html:not(#_) .row .date{flex:none;width:48px;height:48px;border-radius:16px;background:var(--surface-200);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 html:not(#_) .row .date b{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:1.15rem;color:var(--ink)}
 html:not(#_) .row .date i{font-style:normal;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-top:3px}
@@ -1251,7 +1269,7 @@ const signed = c => (c>0?'+':c<0?'−':'')+money(Math.abs(c));
 let db = null, sample = null, downloads = null, user = null, myUid = null, isOwner = false, canWrite = true, canImages = false;
 // People and groups are kept in objects with no built-ins, so an id like "constructor" is never mistaken for a person.
 const bare = o => Object.assign(Object.create(null), o);
-const S = { people:bare({}), groups:bare({}), gmem:bare({}), expensesRaw:[], recurringRaw:[], privFriends:[], privEntries:[], prof:bare({}), favs:[], chores:[], toSplit:[],
+const S = { people:bare({}), groups:bare({}), gmem:bare({}), expensesRaw:[], recurringRaw:[], repeats:[], privFriends:[], privEntries:[], prof:bare({}), favs:[], chores:[], toSplit:[],
   got:{people:false, groups:false, expenses:false, recurring:false, priv:false},
   tab:'home', page:null, filter:'all', q:'', who:'', cat:'', older:false, sheetUnsub:null, legacy:null };
 S.av = (() => { try{ return localStorage.getItem('hs.av') === 'record' ? 'record' : 'entries'; }catch(e){ return 'entries'; } })();
@@ -1863,6 +1881,7 @@ function bind(){
   on('[data-nudge]','onclick',el=>nudge(JSON.parse(el.dataset.nudge)));
   on('[data-et]','onclick',el=>copy(el.dataset.et, 'e‑Transfer address copied'));
   on('#mySpend','onclick',()=>openMySpending());
+  on('#ptsOpen','onclick',()=>openPoints());
   on('#stmOpen','onclick',()=>openStatement(prevYm(ymOf(new Date()))));
   on('#stmLater','onclick',()=>{ try{ localStorage.setItem('hs.stmSeen', prevYm(ymOf(new Date()))); }catch(e){} render(); });
   on('#showOlder','onclick',()=>{ S.older = true; render(); });
@@ -1888,6 +1907,9 @@ function bind(){
   on('#gAdd','onclick',el=>openExpense({ctx:{type:'group',id:el.dataset.gid}}));
   on('#gBill','onclick',el=>openExpense({ctx:{type:'group',id:el.dataset.gid}, asBill:true}));
   on('#gStats','onclick',el=>openStats(el.dataset.gid));
+  on('[data-house]','onclick',el=>openHouse(el.dataset.house));
+  on('[data-wifi]','onclick',el=>openWifi(el.dataset.wifi));
+  on('[data-rpay]','onclick',el=>openRepeatPay(el.dataset.gid, el.dataset.rpay || null));
   on('#gAct','onclick',el=>openGroupActivity(el.dataset.gid));
   on('#fAdd','onclick',el=>openExpense({ctx:{type:'friend',id:el.dataset.fid}}));
   on('#fSettle','onclick',el=>openFriendSettle(el.dataset.fid));
@@ -1918,7 +1940,6 @@ function bind(){
     qi.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); goAi(); } };
     app.querySelector('#quickGo').onclick = goAi;
     const cam = app.querySelector('#quickCam'); if(cam) cam.onclick = () => document.getElementById('receipt').click();
-    const mic = app.querySelector('#quickMic'); if(mic) mic.onclick = () => listenQuick(mic, qi);
     const hart = app.querySelector('.hero .hart');
     if(hart){ qi.addEventListener('focus', () => hart.classList.add('lean')); qi.addEventListener('blur', () => hart.classList.remove('lean')); }
   }
@@ -2023,6 +2044,7 @@ function openProfile(){
     <p class="note">People who owe you get a button to copy this, so paying you takes seconds. Everyone using this page can see it.</p>
     ${LAPTOP?'<label class="f">Signing in</label><div id="acctBox"><span class="mut">Loading…</span></div>':''}
     <h3 class="setg">Split it</h3>
+    ${LAPTOP?`<label class="toggle"><input type="checkbox" id="ptsOn" ${p.points===false?'':'checked'}><span><b>Points and streaks</b><small>A small line on Home: points for chores, bills typed in on time and settling up within a week. Home it adds them to its total. Only you see yours.</small></span></label>`:''}
     <button class="btn block" id="setStm">Month statements</button><p class="note">Every month, what was spent, your share and where you stand. The Money record on Activity lists every dollar out and back in.</p>
     ${LAPTOP&&isOwner?'<button class="btn block" id="adminBtn" style="margin-top:8px">People, backups and health</button><p class="note">Only you see this, as the owner.</p>':''}
     ${LAPTOP?`<h3 class="setg">Your other apps and assistants</h3>`:''}
@@ -2043,7 +2065,7 @@ function openProfile(){
     drawPushBox(sh.querySelector('#pushBox')); drawAccount(sh.querySelector('#acctBox')); drawAssistants(sh.querySelector('#aiBox'));
     sh.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { const t = b.dataset.themePick; try{ localStorage.setItem(THEME_KEY, t); }catch(e){}
       applyTheme(t); sh.querySelectorAll('[data-theme-pick]').forEach(x=>x.setAttribute('aria-pressed', x===b)); });
-    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked}))){ closeSheet(); toast('Saved'); } };
+    sh.querySelector('#sv').onclick = async () => { if(await write(()=>db.doc('people/'+myUid).update({nickname:sh.querySelector('#nk').value.trim().slice(0,24)||null, color, char:null, etransfer:sh.querySelector('#et').value.trim().slice(0,80)||null, autoRemind:sh.querySelector('#autoR').checked, ...(sh.querySelector('#ptsOn') ? {points: sh.querySelector('#ptsOn').checked} : {})}))){ closeSheet(); toast('Saved'); loadPoints(true); } };
   });
 }
 
@@ -2330,9 +2352,10 @@ function waitingNote(filter){
 
 /* ================= chores ================= */
 const addDays = (d, n) => { const x = new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return dateStr(x); };
-const addMonth = d => { const x = new Date(d+'T12:00:00'), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth()+1); x.setDate(Math.min(day, daysIn(ymOf(x)))); return dateStr(x); };
+// a monthly chore keeps its own day (day): one set for the 31st goes to the 28th in February and back to the 31st in March
+const addMonth = (d, anchor) => { const x = new Date(d+'T12:00:00'), day = anchor || x.getDate(); x.setDate(1); x.setMonth(x.getMonth()+1); x.setDate(Math.min(day, daysIn(ymOf(x)))); return dateStr(x); };
 const EVERY = [[7,'Every week'],[14,'Every 2 weeks'],[30,'Every month']];
-const nextDate = (d, every) => every===30 ? addMonth(d) : addDays(d, every);
+const nextDate = (d, every, anchor) => every===30 ? addMonth(d, anchor) : addDays(d, every);
 const choreWho = c => (c.order||[])[(c.turn||0) % Math.max(1,(c.order||[]).length)];
 const groupChores = gid => S.chores.filter(c => c.groupId===gid).sort((a,b)=>(a.due||'').localeCompare(b.due||''));
 const daysUntil = d => Math.round((new Date(d+'T12:00:00') - new Date(today()+'T12:00:00')) / 864e5);
@@ -2343,9 +2366,10 @@ function myChores(gid){
 async function choreDone(id){
   const c = S.chores.find(x=>x._id===id); if(!c) return;
   const n = (c.order||[]).length || 1, base = c.due && c.due >= today() ? c.due : today();
-  if(await write(()=>db.doc('chores/'+id).update({turn:((c.turn||0)+1) % n, due:nextDate(base, c.every||7), lastBy:myUid, lastAt:Date.now()}))){
+  if(await write(()=>db.doc('chores/'+id).update({turn:((c.turn||0)+1) % n, due:nextDate(base, c.every||7, c.day), lastBy:myUid, lastAt:Date.now()}))){
     const nx = (c.order||[])[((c.turn||0)+1) % n]; buzz(15);
     toast(`Nice! ${!nx || n===1 ? 'Done' : nx===myUid ? 'Your turn next' : firstName(nx)+'’s turn next'}`);
+    setTimeout(() => loadPoints(true), 400);
   }
 }
 function choreRow(c, showGroup){
@@ -2389,6 +2413,7 @@ function openChore(gid, id){
       const title = $('#chT').value.trim().slice(0,40); if(!title){ toast('Name the chore'); return; }
       if(!st.order.length){ toast('Pick at least one person'); return; }
       const data = { groupId:gid, title, every:st.every, order:st.order, due:$('#chD').value || today() };
+      data.day = st.every===30 ? +data.due.slice(8,10) : null;
       $('#chS').disabled = true;
       const ok = c ? await write(()=>db.doc('chores/'+id).update({...data, turn: Math.max(0, st.order.indexOf(turnId))}))
                    : await write(()=>db.doc('chores/'+newId('c')).set({...data, turn:0, createdAt:Date.now(), addedBy:myUid}));
@@ -2647,11 +2672,11 @@ async function useFriendLinkFromUrl(){
 
 /* ================= HOME ================= */
 /* What's new, shown once per version on the laptop app. Keep it to three lines people will care about. */
-const NEWS = { v:'2.11.0', lines:[
-  ['Two columns on a laptop', 'On a small laptop Home shows balances and groups beside what you are owed, and a group shows its expenses beside everything else.'],
-  ['Lists you can read', 'Activity, Friends and Groups keep a readable width instead of stretching across the screen.'],
-  ['Taking over a bill', 'A bill split by exact amounts moves to whoever takes it over when someone leaves.'],
-  ['Also new since v2.10.0', 'A housemate who moved out isn’t charged, statements name everyone, and your assistant hears every answer in full.'] ] };
+const NEWS = { v:'2.12.0', lines:[
+  ['Away days', 'Say when someone is away or moved in: chores skip their turn, and a bill can share by the days each person was home.'],
+  ['House details', 'Wi‑Fi with a code to scan, the landlord, lease end, garbage day and the deposit, on the group page.'],
+  ['Repeating payments', 'A rent share or money lent back each month records itself and waits for a confirm.'],
+  ['Points and streaks', 'Plain numbers for chores, bills typed in on time and settling up within a week. Turn them off in Settings.'] ] };
 const newsSeen = () => { try{ return localStorage.getItem('hs.news'); }catch(e){ return NEWS.v; } };
 function newsCard(){
   if(!LAPTOP) return '';
@@ -2683,7 +2708,6 @@ function viewHome(){
   if(canWrite){
     h += `<div class="quick"><label for="quickIn" class="sr">Quick add</label>
       <input id="quickIn" placeholder="lunch with Aman 24.50" autocomplete="off" enterkeyhint="go">
-      ${speechOk?`<button class="qbtn mic" id="quickMic" aria-label="Say it instead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}
       <button class="qbtn" id="quickCam" aria-label="Scan a receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
       <button class="qbtn go" id="quickGo" aria-label="Fill it in">${SPARK}</button></div>
       <p class="qhint" id="qhint"><span id="qhintT">${QHINT}</span> <button class="link" id="qMany" style="padding:0;font-size:inherit">Paste a list</button></p>`;
@@ -2698,6 +2722,7 @@ function viewHome(){
   const mine0 = myShareIn(cur), prev0 = myShareIn(prevYm(cur)).total, spark0 = lastMonths(6).map(ym=>myShareIn(ym).total);   // last month beside this one; the line only once there are three months to draw
   h += `<div class="tiles one">
     <button class="tile" id="mySpend"><small>${monthLabel(cur,true)} spend ›</small><b${tileFit(mine0.total)} data-count="${mine0.total}" data-ck="spend" data-good="-1" data-fmt="tile">${tileMoney(mine0.total)}</b>${prev0 ? `<span class="tprev"><small>${monthLabel(prevYm(cur),true)}</small><i>${money(prev0)}</i></span>` : ''}${spark0.filter(Boolean).length >= 3 ? sparkline(spark0) : ''}</button></div>`;
+  h += pointsLine();
   h += installCard();
   h += favChips();
   h += budgetLines();
@@ -2783,6 +2808,8 @@ function viewGroups(){
   return h;
 }
 function viewGroup(gid){
+  const meRec = groupMembers(gid).find(m=>m.id===myUid);
+  if(meRec && meRec.active===false && S.groups[gid]?.createdBy !== myUid) return viewLeftGroup(gid, meRec);
   const g = S.groups[gid], plan = groupPlan(gid), v = netOf(groupEntries(gid))[myUid]||0;
   const bg = colorOf(myUid), fg = inkOn(bg);
   // this month in the group at a glance: what everyone spent, and your part of it
@@ -2790,7 +2817,7 @@ function viewGroup(gid){
   let h = pageBar('groups', 'groups', `${gIcon(g,'ttl')} ${esc(g.name)}`, `<button class="icon-btn" id="gSettings" data-gid="${esc(gid)}" aria-label="Group settings">${GEAR}</button>`);
   h += `<div class="dash page"><div class="col-main">`;
   const mems = activeIn(gid);
-  h += `<div class="stackrow" style="margin:0 0 12px">${mems.map(m=>`<span class="chip" style="cursor:default">${av(m.id,'sm',gid)}<span class="ell" style="max-width:8em">${esc(m.id===myUid?'You':firstName(m.id))}</span></span>`).join('')}</div>`;
+  h += `<div class="stackrow" style="margin:0 0 12px">${mems.map(m=>`<span class="chip" style="cursor:default">${av(m.id,'sm',gid)}<span class="ell" style="max-width:8em">${esc(m.id===myUid?'You':firstName(m.id))}</span>${awayNow(gid, m.id, today())?'<small class="mut">away</small>':''}</span>`).join('')}</div>`;
   h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}${guideOf(myUid)!==null?' has-art':''}"><div class="htext"><p class="lbl">${v>0?'You’re owed':v<0?'You owe':'In this group'}</p><p class="num" data-count="${v}" data-ck="g:${esc(gid)}" data-fmt="big" data-zero="All square" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p>
     ${gm.total ? `<div class="halves"><div><small>${monthLabel(gym,true)} spent, everyone</small><b>${tileMoney(gm.total)}</b></div><div><small>Your share</small><b>${tileMoney(gm.mine)}</b></div></div>` : ''}</div>${guideOf(myUid)!==null?lulu(moodFor(v),'hart'):''}</section>`;
   if(canWrite) h += `<div class="gacts"><button class="btn primary" id="gAdd" data-gid="${esc(gid)}">Add expense</button><button class="btn" id="gStats" data-gid="${esc(gid)}">Stats</button><button class="btn" id="gAct" data-gid="${esc(gid)}">Activity</button><button class="btn mob-only" id="gJump">Expenses</button></div>`;
@@ -2830,11 +2857,144 @@ function viewGroup(gid){
           <div class="r"><b>${r.variable&&!r.amount?'—':money(r.amount)}</b><small class="mut">${r.variable&&!r.amount?'amount needed':share?`your share ${money(share)}`:''}</small></div></button>`; }).join('')}</div>`
       : `<p class="note" style="margin-top:0">Rent, hydro or internet? Add them once and they post themselves.</p>`;
     h += `<div class="sec-h"><h2>Chores</h2>${canWrite?`<button class="link" id="gChore" data-gid="${esc(gid)}">Add chore</button>`:''}</div>`;
-    h += ch.length ? `<div class="card">${ch.map(c=>choreRow(c)).join('')}</div>` : `<p class="note" style="margin-top:0">Trash, dishes, bathroom? Add a chore and it rotates between you${LAPTOP?', with a reminder when it’s someone’s turn':''}.</p>`;
+    h += ch.length ? `<div class="card">${ch.map(c=>choreRow(c)).join('')}</div>${choreCountLine(gid)}` : `<p class="note" style="margin-top:0">Trash, dishes, bathroom? Add a chore and it rotates between you${LAPTOP?', with a reminder when it’s someone’s turn':''}.</p>`;
   }
+  h += repeatPaysCard(gid);
+  h += houseCard(gid);
   h += budgetCard(gid);
   h += `</div><div class="col-side" id="gexp">` + entryList(groupEntries(gid), 'Expenses', true) + `</div></div>`;
   return h;
+}
+/* ================= someone who moved out: what is left between them and the house (S5) ================= */
+function viewLeftGroup(gid, me){
+  const g = S.groups[gid] || {name:'Group'}, list = groupEntries(gid), v = netOf(list)[myUid]||0;
+  const pairs = pairwiseOf(list).filter(p => p.from===myUid || p.to===myUid).sort((a,b)=>b.amount-a.amount);
+  const when = me.leftAt ? new Date(me.leftAt).toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'}) : '';
+  let h = pageBar('groups', 'groups', `${gIcon(g,'ttl')} ${esc(g.name)}`);
+  h += `<div class="dash page"><div class="col-main">`;
+  h += `<section class="hero v2 sm ${v>0?'up':v<0?'down':'even'}"><div class="htext"><p class="lbl">${v>0?'The house owes you':v<0?'You owe the house':'Between you and the house'}</p><p class="num" style="${fitNum(v)}">${v===0?'All square':bigMoney(v)}</p>
+    <p class="hline">You moved out${when?' on '+esc(when):''}. ${v===0?'Nothing is left to settle.':'This is what is left between you.'}</p></div></section>`;
+  h += `<div class="sec-h"><h2>What is left</h2></div>`;
+  h += pairs.length ? `<div class="card">${pairs.map(p => { const pend = pendingPaid({type:'group', id:gid}, p.from, p.to), waiting = pend >= p.amount;
+      const data = esc(JSON.stringify({...p, amount:p.amount-(waiting?0:pend), gid}));
+      return `<div class="settle mine"><div class="line">${av(p.from,'',gid)}<span class="arrow">→</span>${av(p.to,'',gid)}<div class="who"><div class="amt">${money(p.amount)}</div><div class="desc">${p.from===myUid?`You pay ${esc(nameOf(p.to))}`:`${esc(nameOf(p.from))} pays you`}${pend?` <span class="mut">· ${waiting?'waiting for a confirm':money(pend)+' waiting for a confirm'}</span>`:''}</div></div></div>
+        ${canWrite && !waiting ? `<div class="acts"><button class="btn sm primary" data-pay='${data}'>${p.from===myUid?'I paid this':'I got this'}</button><button class="btn sm" data-paypart='${data}'>Only part</button>${p.from===myUid?etBtn(p.to):''}</div>`:''}</div>`; }).join('')}</div>
+      <p class="note">Each line is between you and one housemate, so it stays right whatever the house does after you left.</p>`
+    : `<div class="empty"><strong>All square ${icon('sparkle','tiny')}</strong>Nothing is left between you and ${esc(g.name)}.</div>`;
+  h += waitingNote(e => e.groupId===gid);
+  h += `</div><div class="col-side" id="gexp">` + entryList(list, 'What you were part of', true) + `</div></div>`;
+  return h;
+}
+/* ================= chores: who did how many this month (S3), and chore points when the group shows them (X9) ================= */
+const chorePts = l => 10 + (!l.due || l.day <= l.due ? 5 : 0);
+function choreCountLine(gid){
+  const ym = today().slice(0,7), per = {}, pts = {};
+  for(const c of groupChores(gid)) for(const l of (c.log||[])) if(l && l.by && (l.day||'').startsWith(ym)){ per[l.by] = (per[l.by]||0) + 1; pts[l.by] = (pts[l.by]||0) + chorePts(l); }
+  const ids = activeIn(gid).map(m=>m.id).filter(id => per[id] || groupChores(gid).some(c => (c.order||[]).includes(id)));
+  if(!ids.length || !Object.keys(per).length) return '';
+  const show = S.groups[gid]?.showPoints === true;
+  ids.sort((a,b)=>(per[b]||0)-(per[a]||0));
+  return `<p class="note chorecount"><span class="dots"><span>${esc(monthLabel(ym,true))} done</span>${ids.map(id=>`<span>${esc(youOr(id))} ${per[id]||0}${show && pts[id] ? ` <small class="mut">(${pts[id]} pts)</small>` : ''}</span>`).join('')}</span></p>`;
+}
+/* ================= repeating payments (S7): a rent share each month, or money lent paid back with a plan ================= */
+const repeatPaidSoFar = r => alive(S.expensesRaw).filter(e => e.kind==='payment' && e.repeatId===r._id).reduce((t,e)=>t+e.amount, 0);
+function repeatWords(r){
+  const base = `${esc(youOr(r.from))} ${verb(r.from,'pay')} ${esc(youOrLower(r.to))} ${money(r.amount)} on the ${ordinal(r.day)}`;
+  if(!r.total) return base + ' of each month';
+  const paid = repeatPaidSoFar(r), left = Math.max(0, r.total - paid), n = Math.ceil(left / r.amount);
+  return `${money(r.total)}, ${money(r.amount)} a month, ${left ? `${plural(n,'payment')} to go (${money(left)} left)` : 'all paid back'}`;
+}
+function repeatPaysCard(gid){
+  const list = (S.repeats||[]).filter(r => r.groupId===gid);
+  if(!list.length) return canWrite && activeIn(gid).length > 1 ? `<p class="note" style="margin-top:14px">Same payment every month? <button class="link" data-rpay="" data-gid="${esc(gid)}" style="padding:0">Repeat a payment</button>, like a rent share or money lent back a bit at a time.</p>` : '';
+  return `<div class="sec-h"><h2>Repeating payments</h2>${canWrite?`<button class="link" data-rpay="" data-gid="${esc(gid)}">Add</button>`:''}</div><div class="card">${list.map(r => `<button class="row" data-rpay="${esc(r._id)}" data-gid="${esc(gid)}"><span class="ic">${icon('repeat')}</span><div class="body"><div class="t">${esc(r.title || (r.total ? 'Money lent' : 'Repeating payment'))}${r.paused?' <span class="pill">Paused</span>':r.done?' <span class="pill">Done</span>':''}</div><div class="m">${repeatWords(r)}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
+}
+function openRepeatPay(gid, id){
+  const r = id ? (S.repeats||[]).find(x=>x._id===id) : null, mem = activeIn(gid);
+  if(!canWrite || (!r && mem.length < 2)) return;
+  const st = { from: r?.from || myUid, to: r?.to || mem.find(m=>m.id!==myUid)?.id, loan: !!r?.total };
+  const ym = today().slice(0,7), nextYmS = today().slice(8) > '01' ? nextYm(ym) : ym;
+  openSheet(head(r ? 'Repeating payment' : 'Repeat a payment') + `
+    <label class="f" for="rpT">What it’s for</label><input class="in" id="rpT" maxlength="40" value="${esc(r?.title||'')}" placeholder="Rent share, money lent for the laptop…">
+    <label class="f">Who pays</label><div class="chips" id="rpF"></div>
+    <label class="f">Who gets it</label><div class="chips" id="rpTo"></div>
+    <label class="f" for="rpA">Each month</label><div class="amount-wrap"><span>${CUR_SIGN}</span><input id="rpA" inputmode="decimal" placeholder="0.00" value="${r?(r.amount/100).toFixed(2):''}"></div>
+    <label class="f" for="rpD">On the</label><select class="in" id="rpD">${Array.from({length:31},(_,i)=>i+1).map(d=>`<option value="${d}"${(r?.day||1)===d?' selected':''}>${ordinal(d)}${d>28?' (or the last day)':''}</option>`).join('')}</select>
+    <label class="f" for="rpS">Starting</label><input class="in" id="rpS" type="month" value="${esc(r?.startMonth||nextYmS)}">
+    <label class="toggle"><input type="checkbox" id="rpL" ${st.loan?'checked':''}><span><b>It pays back a loan</b><small>Stops once the whole amount is paid back, and shows how many payments are left.</small></span></label>
+    <div id="rpLbox"${st.loan?'':' hidden'}><label class="f" for="rpTot">Lent in all</label><div class="amount-wrap"><span>${CUR_SIGN}</span><input id="rpTot" inputmode="decimal" placeholder="0.00" value="${r?.total?(r.total/100).toFixed(2):''}"></div></div>
+    <p class="note" id="rpN">${r ? repeatWords(r)+'.' : ''} Each month on that day it is recorded and waits for the person who gets it to confirm the money arrived.</p>
+    <div class="foot">${r?`<button class="btn danger" id="rpDel">Delete</button><button class="btn" id="rpP">${r.paused?'Resume':'Pause'}</button>`:'<button class="btn" data-close>Cancel</button>'}<button class="btn primary" id="rpSv">Save</button></div>`, sh => {
+    const $ = q => sh.querySelector(q);
+    const chips = (el, key) => { $(el).innerHTML = mem.map(m=>`<button class="chip" data-pk="${esc(m.id)}" aria-pressed="${st[key]===m.id}">${av(m.id,'sm',gid)}${esc(youOr(m.id))}</button>`).join('');
+      $(el).querySelectorAll('[data-pk]').forEach(b => b.onclick = () => { st[key] = b.dataset.pk; if(st.from===st.to) st[key==='from'?'to':'from'] = mem.find(m=>m.id!==st[key])?.id; chips('#rpF','from'); chips('#rpTo','to'); }); };
+    chips('#rpF','from'); chips('#rpTo','to');
+    $('#rpL').onchange = () => { $('#rpLbox').hidden = !$('#rpL').checked; };
+    if($('#rpP')) $('#rpP').onclick = async () => { if(await write(()=>db.doc('repeats/'+id).update({paused:!r.paused}))){ closeSheet(); toast(r.paused?'Resumed':'Paused'); } };
+    if($('#rpDel')) $('#rpDel').onclick = async () => { const b = $('#rpDel'); if(b.dataset.armed!=='1'){ b.dataset.armed='1'; b.textContent='Sure?'; return; }
+      const {_id, ...data} = r; if(await write(()=>db.doc('repeats/'+id).delete())){ closeSheet(); toast('Deleted. Payments already recorded stay', {label:'Undo', fn:()=>write(()=>db.doc('repeats/'+id).set(data))}); } };
+    $('#rpSv').onclick = async () => {
+      const amount = toCents($('#rpA').value), total = $('#rpL').checked ? toCents($('#rpTot').value) : null, startMonth = $('#rpS').value;
+      if(!(amount > 0)){ toast('Type the amount each month'); return; }
+      if($('#rpL').checked && !(total >= amount)){ toast('The amount lent has to be at least one payment'); return; }
+      if(!/^\d{4}-\d\d$/.test(startMonth||'')){ toast('Pick the first month'); return; }
+      if(!st.from || !st.to || st.from===st.to){ toast('Pick who pays and who gets it'); return; }
+      const data = { groupId:gid, title:$('#rpT').value.trim().slice(0,40)||null, from:st.from, to:st.to, amount, day:+$('#rpD').value, startMonth, total };
+      $('#rpSv').disabled = true;
+      const ok = r ? await write(()=>db.doc('repeats/'+id).update({...data, done: total && repeatPaidSoFar(r) >= total ? true : null}))
+                   : await write(()=>db.doc('repeats/'+newId('rp')).set({...data, createdAt:Date.now(), addedBy:myUid}));
+      if(ok){ closeSheet(); toast(r ? 'Saved' : `Set. ${youOr(st.from)} ${verb(st.from,'pay')} ${youOrLower(st.to)} ${money(amount)} on the ${ordinal(+$('#rpD').value)}`); } else $('#rpSv').disabled = false;
+    };
+  });
+}
+/* ================= house page (S6): Wi-Fi, landlord, lease, garbage day, deposit ================= */
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const wifiCode = w => `WIFI:T:${w.open?'nopass':'WPA'};S:${String(w.name||'').replace(/([\\;,:"])/g,'\\$1')};${w.open?'':'P:'+String(w.pass||'').replace(/([\\;,:"])/g,'\\$1')+';'};`;
+function houseCard(gid){
+  const hs = S.groups[gid]?.house || {}, has = hs.wifi?.name || hs.landlord?.name || hs.landlord?.phone || hs.leaseEnd || hs.garbage || hs.deposit?.amount;
+  if(!has) return canWrite ? `<div class="sec-h"><h2>House</h2><button class="link" data-house="${esc(gid)}">Add details</button></div><p class="note" style="margin-top:0">Wi‑Fi password, landlord, lease end, garbage day and the deposit, in one place for everyone here.</p>` : '';
+  const rows = [];
+  if(hs.wifi?.name) rows.push(`<button class="row" data-wifi="${esc(gid)}"><span class="ic">${icon('wifi')}</span><div class="body"><div class="t">Wi‑Fi: ${esc(hs.wifi.name)}</div><div class="m">${hs.wifi.open?'No password':'Tap for the password and a code to scan'}</div></div><span class="chev">›</span></button>`);
+  if(hs.landlord?.name || hs.landlord?.phone) rows.push(`<div class="row"><span class="ic">${icon('people')}</span><div class="body"><div class="t">${esc(hs.landlord.name||'Landlord')}</div><div class="m">Landlord${hs.landlord.phone?' · '+esc(hs.landlord.phone):''}</div></div>${hs.landlord.phone?`<a class="btn sm" href="tel:${esc(String(hs.landlord.phone).replace(/[^\d+]/g,''))}">Call</a>`:''}</div>`);
+  if(hs.leaseEnd){ const n = daysUntil(hs.leaseEnd); rows.push(`<div class="row"><span class="ic">${icon('clock')}</span><div class="body"><div class="t">Lease ends ${esc(new Date(hs.leaseEnd+'T12:00').toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'}))}</div><div class="m">${n<0?'Ended':n===0?'Today':n<=90?`In ${plural(n,'day')}`:`In about ${plural(Math.round(n/30),'month')}`}</div></div></div>`); }
+  if(hs.garbage) rows.push(`<div class="row"><span class="ic">${icon('household')}</span><div class="body"><div class="t">Garbage day: ${esc(hs.garbage)}</div><div class="m">${hs.garbage===DAYS[(new Date().getDay()+6)%7]?'Today':hs.garbage===DAYS[new Date().getDay()%7]?'Tomorrow':'Every week'}${hs.garbageNote?' · '+esc(hs.garbageNote):''}</div></div></div>`);
+  if(hs.deposit?.amount) rows.push(`<div class="row"><span class="ic">${icon('coin')}</span><div class="body"><div class="t">Deposit ${money(hs.deposit.amount)}</div><div class="m">${hs.deposit.heldBy?'Held by '+esc(hs.deposit.heldBy):'Held by the landlord'}</div></div></div>`);
+  return `<div class="sec-h"><h2>House</h2>${canWrite?`<button class="link" data-house="${esc(gid)}">Edit</button>`:''}</div><div class="card">${rows.join('')}</div>`;
+}
+function openWifi(gid){
+  const w = S.groups[gid]?.house?.wifi; if(!w) return;
+  openSheet(head('Wi‑Fi') + `<p class="detail-amt" style="font-size:1.4rem">${esc(w.name)}</p>
+    ${w.open?'<p class="note">No password.</p>':`<div class="cbox"><label for="wfP" class="sr">Password</label><input class="in" id="wfP" readonly value="${esc(w.pass||'')}"><button class="btn" id="wfC">Copy</button></div>`}
+    <div id="wfQ" class="qr" style="max-width:220px;margin:14px auto 0"></div><p class="note" style="text-align:center">Point a phone’s camera at the code to join.</p>
+    <div class="foot"><button class="btn primary" data-close>Done</button></div>`, sh => {
+    qrInto(sh.querySelector('#wfQ'), wifiCode(w));
+    const c = sh.querySelector('#wfC'); if(c) c.onclick = () => copy(w.pass||'', 'Password copied');
+  });
+}
+function openHouse(gid){
+  const hs = S.groups[gid]?.house || {};
+  openSheet(head('House details') + `
+    <label class="f" for="hwN">Wi‑Fi name</label><input class="in" id="hwN" maxlength="64" value="${esc(hs.wifi?.name||'')}" autocomplete="off">
+    <label class="f" for="hwP">Wi‑Fi password</label><input class="in" id="hwP" maxlength="64" value="${esc(hs.wifi?.pass||'')}" autocomplete="off" placeholder="Leave empty for an open network">
+    <label class="f" for="hlN">Landlord</label><input class="in" id="hlN" maxlength="60" value="${esc(hs.landlord?.name||'')}" placeholder="Name">
+    <label class="f" for="hlP">Landlord’s phone</label><input class="in" id="hlP" maxlength="30" value="${esc(hs.landlord?.phone||'')}" inputmode="tel" autocomplete="off">
+    <label class="f" for="hLe">Lease ends</label><input class="in" id="hLe" type="date" value="${esc(hs.leaseEnd||'')}">
+    <label class="f" for="hGd">Garbage day</label><select class="in" id="hGd"><option value="">Not set</option>${DAYS.map(d=>`<option${hs.garbage===d?' selected':''}>${d}</option>`).join('')}</select>
+    <label class="f" for="hGn">Garbage note</label><input class="in" id="hGn" maxlength="80" value="${esc(hs.garbageNote||'')}" placeholder="Recycling every other week">
+    <label class="f" for="hDa">Deposit</label><div class="amount-wrap"><span>${CUR_SIGN}</span><input id="hDa" inputmode="decimal" placeholder="0.00" value="${hs.deposit?.amount?(hs.deposit.amount/100).toFixed(2):''}"></div>
+    <label class="f" for="hDh">Who holds it</label><input class="in" id="hDh" maxlength="60" value="${esc(hs.deposit?.heldBy||'')}" placeholder="The landlord">
+    <p class="note">Everyone still in ${esc(S.groups[gid]?.name||'the group')} sees these. People who moved out don’t.</p>
+    <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="hSv">Save</button></div>`, sh => {
+    const $ = q => sh.querySelector(q);
+    $('#hSv').onclick = async () => {
+      const t = q => $(q).value.trim(), dep = t('#hDa') ? toCents(t('#hDa')) : 0;
+      if(t('#hDa') && !(dep > 0)){ toast('Type the deposit as an amount, like 1300'); return; }
+      const house = { wifi: t('#hwN') ? { name:t('#hwN'), pass:t('#hwP')||null, open:!t('#hwP') } : null, landlord: t('#hlN')||t('#hlP') ? { name:t('#hlN')||null, phone:t('#hlP')||null } : null,
+        leaseEnd: t('#hLe')||null, garbage: t('#hGd')||null, garbageNote: t('#hGn')||null, deposit: dep ? { amount:dep, heldBy:t('#hDh')||null } : null };
+      $('#hSv').disabled = true;
+      if(await write(()=>db.doc('groups/'+gid).update({house}))){ closeSheet(); toast('Saved'); } else $('#hSv').disabled = false;
+    };
+  });
 }
 /* ================= wanted poster: the group's biggest debtor, shareable ================= */
 function biggestDebtor(gid, plan){
@@ -2854,6 +3014,32 @@ function budgetCard(gid){
   return `<div class="sec-h"><h2>Budgets, ${monthName(ymOf(new Date()))}</h2>${canWrite?`<button class="link" id="budgetsBtn" data-gid="${esc(gid)}">Edit</button>`:''}</div><div class="card">${rows.map(budgetRow).join('')}</div>`;
 }
 // Home: only budgets that are getting close, so it stays quiet.
+/* ================= points and streaks (counted on the laptop, points.js) ================= */
+S.points = null; let pointsAt = 0;
+async function loadPoints(force){
+  if(!LAPTOP || !myUid || (!force && Date.now() - pointsAt < 30000)) return;
+  pointsAt = Date.now();
+  try{ const r = await fetch('/api/points'); if(!r.ok) return; const j = await r.json(); const was = JSON.stringify(S.points); S.points = j; if(JSON.stringify(j) !== was) schedule(); }catch(e){}
+}
+if(LAPTOP){ document.addEventListener('visibilitychange', () => { if(!document.hidden) loadPoints(); }); setInterval(() => { if(!document.hidden) loadPoints(); }, 60000); }
+const streakWords = st => st.unit==='week' ? plural(st.count, 'week') : st.unit==='month' ? plural(st.count, 'month') : plural(st.count, 'day');
+function pointsLine(){
+  const p = S.points; loadPoints();
+  if(!p || p.hidden || S.people[myUid]?.points === false || (!p.total && !p.streaks.some(x=>x.count))) return '';
+  const best = p.streaks.filter(x=>x.count >= 2).sort((a,b)=>b.count-a.count)[0];
+  return `<button class="ptsline" id="ptsOpen" type="button"><span class="dots"><span><b>${p.week.points}</b> ${p.week.points===1?'point':'points'} this week</span>${best?`<span>${esc(streakWords(best))} ${best.key==='chores_on_time'?'of chores on time':'settled by the 5th'}</span>`:''}<span>${p.total} in all ›</span></span></button>`;
+}
+function openPoints(){
+  const p = S.points; if(!p) return;
+  const how = [['A chore done', '10'], ['Done by its day', '+5'], ['A bill amount typed in within 3 days', '10'], ['Settling up within a week of owing', '20']];
+  openSheet(head('Points and streaks') + `
+    <div class="tiles two"><div class="tile"><small>This week</small><b>${p.week.points}</b></div><div class="tile"><small>${esc(monthLabel(today().slice(0,7),true))}</small><b>${p.month?.points||0}</b></div></div>
+    <label class="f">Streaks</label><div class="card">${p.streaks.map(st=>`<div class="row"><div class="body"><div class="t">${esc(st.name)}</div></div><div class="r"><b>${esc(streakWords(st))}</b></div></div>`).join('')}</div>
+    ${p.recent?.length?`<label class="f">Lately</label><div class="card">${p.recent.map(x=>`<div class="row"><div class="body"><div class="t">${esc(x.title ? x.title : x.what[0].toUpperCase()+x.what.slice(1))}</div><div class="m">${esc(dayLabelY(x.day))}${x.title?' · '+esc(x.what):''}</div></div><div class="r"><b>+${x.points}</b></div></div>`).join('')}</div>`:''}
+    <label class="f">How points come</label><div class="card">${how.map(([a,b])=>`<div class="row"><div class="body"><div class="t">${a}</div></div><div class="r"><b>${b}</b></div></div>`).join('')}</div>
+    <p class="note">${p.total} points in all. Counted from what is already in Split it; nothing is judged. Turn them off in Settings.</p>
+    <div class="foot"><button class="btn primary" data-close>Done</button></div>`);
+}
 function budgetLines(){
   const rows = myGroups().flatMap(g => budgetRows(g.id).filter(b => b.pct >= 80).map(b => ({...b, g})));
   if(!rows.length) return '';
@@ -2867,7 +3053,7 @@ function calendarItems(gid, from, to){   // bills and chores due between two dat
     while(key && n++ < 60){ const d = billDate(r, key); if(d > to) break; if(d >= from) out.push({ date:d, kind:'bill', title:r.title, sub:`${r.variable?'Varies':money(r.amount)}${gid?'':', '+(S.groups[r.groupId]?.name||'')}. ${youOr(r.paidBy)} ${verb(r.paidBy,'pay')}.`, id:r._id, cat:r.category }); key = billNextKey(r, key); } }
   for(const c of S.chores){ if(!ids.has(c.groupId) || !c.due || !Array.isArray(c.order) || !c.order.length) continue;
     let due = c.due, turn = c.turn||0, n = 0;
-    while(n++ < 12 && due <= to){ const who = c.order[turn % c.order.length]; if(due >= from) out.push({ date:due, kind:'chore', title:c.title, sub:`${who===myUid?'Your turn':firstName(who)+'’s turn'}${gid?'':', '+(S.groups[c.groupId]?.name||'')}`, id:c._id, mine: who===myUid }); due = nextDate(due, c.every||7); turn++; } }
+    while(n++ < 12 && due <= to){ const who = c.order[turn % c.order.length]; if(due >= from) out.push({ date:due, kind:'chore', title:c.title, sub:`${who===myUid?'Your turn':firstName(who)+'’s turn'}${gid?'':', '+(S.groups[c.groupId]?.name||'')}`, id:c._id, mine: who===myUid }); due = nextDate(due, c.every||7, c.day); turn++; } }
   return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
 function icsText(gid){
@@ -2925,7 +3111,7 @@ function entryList(list, title, grouped){
   if(!items.length) return h + `<div class="empty">${q?'No matches.':'Nothing here yet.'}</div>`;
   const groups = {}; items.forEach(e => { const m=(e.date||'').slice(0,7); (groups[m]=groups[m]||[]).push(e); });
   const months = Object.entries(groups), fold = !q && !S.older && months.length > 2;
-  for(const [m, its] of fold ? months.slice(0,2) : months) h += `<div class="month"><span>${monthLabel(m)}</span></div><div class="card">${its.map(e=>rowFor(e, !grouped)).join('')}</div>`;
+  for(const [m, its] of fold ? months.slice(0,2) : months) h += `<div class="month"><span>${monthLabel(m)}</span></div><div class="card actl">${its.map(e=>rowFor(e, !grouped)).join('')}</div>`;
   if(fold){ const rest = months.slice(2).reduce((n,[,its])=>n+its.length,0);
     h += `<button class="btn" id="showOlder" style="width:100%;margin-top:12px">Show older (${rest} more)</button>`; }
   return h;
@@ -3050,8 +3236,8 @@ function rowFor(e, showCtx){
   const priv = e._priv ? ' data-priv="1"' : '';
   if(e.kind==='payment'){
     return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${icon('coin')}</span>
-      <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?' · '+esc(e.note):''}${e.confirmed===false?' · not confirmed yet':''}</div></div>
-      <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':''}</div></button>`;
+      <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?' · '+esc(e.note):''}</div></div>
+      <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':e.confirmed===false?'<small class="mut">not confirmed</small>':''}</div></button>`;
   }
   if(e.status==='needs_amount') return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
       <div class="body"><div class="t">${esc(e.title)}</div><div class="m">${dayLabel(e.date)}${ctx}</div></div><span class="pill soon">Needs amount</span></button>`;
@@ -3061,7 +3247,7 @@ function rowFor(e, showCtx){
     yours = e.amount<0 ? (v>0?`<small class="pos">you get ${money(v)} back</small>`:v<0?`<small class="neg">you owe ${money(-v)}</small>`:`<small class="mut">${share?'just you':'not involved'}</small>`)
       : v>0?`<small class="pos">you lent ${money(v)}</small>`:v<0?`<small class="neg">you owe ${money(-v)}</small>`:`<small class="mut">${share?'just you':'not involved'}</small>`; }
   return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
-    <div class="body"><div class="t">${esc(e.title)}${e.recurringId?` <span class="mut" aria-label="monthly bill">${icon('repeat','tiny')}</span>`:''}${e.comments?` <span class="mut cmt${unreadOn(e)?' new':''}">${icon('bubble','tiny')}${e.comments}</span>`:''}</div><div class="m">${dayLabel(e.date)}${ctx} · ${e.paidBy===myUid?'You':esc(firstName(e.paidBy))} ${e.amount<0?'got it':'paid'}</div></div>
+    <div class="body"><div class="t">${esc(e.title)}${e.recurringId?` <span class="mut" aria-label="monthly bill">${icon('repeat','tiny')}</span>`:''}${e.comments?` <span class="mut cmt${unreadOn(e)?' new':''}">${icon('bubble','tiny')}${e.comments}</span>`:''}</div><div class="m">${dayLabel(e.date)} · ${e.paidBy===myUid?'You':esc(firstName(e.paidBy))} ${e.amount<0?'got it':'paid'}${ctx}</div></div>
     <div class="r"><b>${e.amount<0?'+'+money(-e.amount)+' in':money(e.amount)}</b>${yours}</div></button>`;
 }
 // "54", "$54" or "54.20" finds the $54.20 thing. Whole dollars match any cents.
@@ -3098,7 +3284,7 @@ function viewActivity(){
   const months = Object.entries(groups), fold = !q && !S.older && months.length > 3;
   for(const [m, its] of fold ? months.slice(0,3) : months){
     const spend = its.filter(e=>e.kind!=='payment' && e.status!=='needs_amount'), tot = spend.reduce((s,e)=>s+e.amount,0), mine = spend.reduce((s,e)=>s+((e.split||{})[myUid]||0),0);
-    h += `<div class="month"><span>${monthLabel(m)}</span>${tot?`<span class="tot">${money(tot)}<small>you ${money(mine)}</small></span>`:''}</div><div class="card">${its.map(e=>rowFor(e,true)).join('')}</div>`;
+    h += `<div class="month"><span>${monthLabel(m)}</span>${tot?`<span class="tot">${money(tot)}<small>you ${money(mine)}</small></span>`:''}</div><div class="card actl">${its.map(e=>rowFor(e,true)).join('')}</div>`;
   }
   if(fold){ const rest = months.slice(3).reduce((n,[,its])=>n+its.length,0);
     h += `<button class="btn" id="showOlder" style="width:100%;margin-top:12px">Show older (${rest} more)</button>`; }
@@ -3147,6 +3333,7 @@ function openGroupEditor(gid){
       <div id="gfeeBox" ${(g.cur||HOME)===HOME?'hidden':''}><label class="f" for="gfee">Card fee %</label>
         <div class="amount-wrap" style="max-width:9em"><input id="gfee" inputmode="decimal" value="${esc(String(g.cardFee ?? 2.5))}" aria-describedby="gfeeN"><span>%</span></div>
         <p class="note" id="gfeeN">Cards charge about 2.5% on top of the bank rate, so whoever paid by card gets it back. Use 0 if you pay cash or have a card with no fee.</p></div>
+      <label class="toggle"><input type="checkbox" id="gPts" ${g.showPoints===true?'checked':''}><span><b>Show chore points to the group</b><small>Everyone here sees each other’s chore points beside how many chores they did this month. Off, only the count shows.</small></span></label>
       <label class="toggle"><input type="checkbox" id="arch" ${g.archived?'checked':''}><span><b>Archive this group</b><small>Hides it from Home. Balances still count.</small></span></label>
       ${downloads?`<button class="btn block" id="gx" style="margin-top:12px">Export to a spreadsheet</button><button class="btn block" id="gxm" style="margin-top:8px">Export this month only</button>`:''}
       <button class="btn block" id="gImport" style="margin-top:8px">Import from Splitwise (CSV)</button>
@@ -3189,7 +3376,7 @@ function openGroupEditor(gid){
           const byShares = sh.querySelector('[data-ds="shares"]').getAttribute('aria-pressed')==='true', shares = {};
           sh.querySelectorAll('[data-dsw]').forEach(i => { const v = Math.max(0, Math.round(+i.value||0)); if(v) shares[i.dataset.dsw] = v; });
           const budgets = {}; sh.querySelectorAll('[data-bud]').forEach(i => { const v = Math.round((parseFloat(i.value)||0)*100); if(v>0) budgets[i.dataset.bud] = v; });
-          b.update(db.doc('groups/'+id), {name, emoji:st.emoji, simplify: sh.querySelector('[data-simp="1"]').getAttribute('aria-pressed')==='true', archived: sh.querySelector('#arch').checked, cur: sh.querySelector('#gcur').value===HOME ? null : sh.querySelector('#gcur').value, cardFee: sh.querySelector('#gcur').value===HOME ? null : Math.round(fee*100)/100,
+          b.update(db.doc('groups/'+id), {name, emoji:st.emoji, simplify: sh.querySelector('[data-simp="1"]').getAttribute('aria-pressed')==='true', archived: sh.querySelector('#arch').checked, showPoints: sh.querySelector('#gPts').checked, cur: sh.querySelector('#gcur').value===HOME ? null : sh.querySelector('#gcur').value, cardFee: sh.querySelector('#gcur').value===HOME ? null : Math.round(fee*100)/100,
             defaultSplit: byShares && Object.keys(shares).length ? {mode:'shares', input:{shares}} : null, budgets: Object.keys(budgets).length ? budgets : null});
         }
         if(isNew) b.set(db.doc(`groups/${id}/members/${myUid}`), {kind:'account', active:true, joinedAt:now, addedBy:myUid});
@@ -3236,7 +3423,9 @@ function openMember(gid, id){
           <p class="note">${b?`Settle the ${money(Math.abs(b))} balance first.`:paysBills.length?`${isMe?'You pay':'They pay'} ${paysBills.map(r=>esc(r.title)).join(', ')}. Change who pays first.`:'History stays. They’re taken out of future bills.'}</p>
           ${b && moving.length ? `<div class="card">${moving.map(p => { const pend = pendingPaid({type:'group', id:gid}, p.from, p.to), w = pend >= p.amount; return `<div class="row"><div class="body"><div class="t">${esc(youOr(p.from))} ${verb(p.from,'pay')} ${esc(youOrLower(p.to))} <b>${money(p.amount)}</b></div>${w?`<small class="mut">Waiting for ${esc(youOrLower(p.to))} to confirm</small>`:pend?`<small class="mut">${money(pend)} of it is waiting for ${esc(youOrLower(p.to))} to confirm</small>`:''}</div>${w ? '' : `<button class="btn sm" data-mpay='${esc(JSON.stringify({...p, amount:p.amount-pend, gid}))}'>Record</button>`}</div>`; }).join('')}</div>` : ''}
           ${!b && paysBills.length && heirs.length ? `<label class="f">Who pays ${paysBills.length>1?'these bills':esc(paysBills[0].title)} now?</label><div class="chips">${heirs.map(u=>`<button class="chip" data-heir="${esc(u)}">${av(u,'sm',gid)}${esc(youOr(u))}</button>`).join('')}</div>` : ''}`}`:''}
+    ${canWrite && m.active!==false ? awayBlock(m) : ''}
     ${guest && canWrite?`<div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="sv">Save</button></div>`:''}`, sh => {
+    bindAway(sh, gid, id, m);
     sh.querySelectorAll('[data-col]').forEach(x => x.onclick = () => { color = Number(x.dataset.col); sh.querySelectorAll('[data-col]').forEach(y=>y.setAttribute('aria-pressed', y===x)); });
     const sv = sh.querySelector('#sv');
     if(sv) sv.onclick = async () => { const v = sh.querySelector('#pn').value.trim().slice(0,24); if(!v) return;
@@ -3254,6 +3443,30 @@ function openMember(gid, id){
     const bk = sh.querySelector('#back');
     if(bk) bk.onclick = async () => { if(await write(()=>db.doc(`groups/${gid}/members/${id}`).update({active:true}))){ closeSheet(); toast('Back in'); } };
   });
+}
+/* ================= away days and moving in (S2 bills by days at home, S3 chores skip whoever is away) ================= */
+const awayList = m => (Array.isArray(m?.away) ? m.away : []).filter(a => a && a.from).sort((a,b)=>a.from.localeCompare(b.from));
+const awayNow = (gid, id, day) => awayList(groupMembers(gid).find(x=>x.id===id)).some(a => a.from <= day && day <= (a.to||a.from));
+const rangeWords = a => { const f = d => new Date(d+'T12:00').toLocaleDateString('en-CA',{month:'short',day:'numeric'}); return !a.to || a.to===a.from ? f(a.from) : `${f(a.from)} to ${f(a.to)}`; };
+function awayBlock(m){
+  const list = awayList(m).filter(a => (a.to||a.from) >= addDays(today(), -62));
+  return `<label class="f">Away</label>
+    ${list.length?`<div class="card">${list.map(a=>`<div class="row"><div class="body"><div class="t">${esc(rangeWords(a))}</div><div class="m">${plural(daysUntil(a.to||a.from)-daysUntil(a.from)+1,'day')}</div></div><button class="btn sm" data-unaway="${esc(a.from+'|'+(a.to||''))}" aria-label="Remove ${esc(rangeWords(a))}">Remove</button></div>`).join('')}</div>`:''}
+    <div class="awayin"><label class="sr" for="awF">Away from</label><input class="in" id="awF" type="date" value="${esc(today())}"><span aria-hidden="true">to</span><label class="sr" for="awT">Back on</label><input class="in" id="awT" type="date" value="${esc(addDays(today(),6))}"><button class="btn" id="awAdd">Add</button></div>
+    <label class="f" for="mvIn">Moved in on</label><input class="in" id="mvIn" type="date" value="${esc(m.movedIn||'')}">
+    <p class="note">While someone is away, chores skip their turn, and bills set to share by days at home charge them only for the days they were here. A bill also counts from the day someone moved in.</p>`;
+}
+function bindAway(sh, gid, id, m){
+  const ref = db.doc(`groups/${gid}/members/${id}`), $ = q => sh.querySelector(q);
+  const save = async (data, msg) => { if(await write(()=>ref.update(data))){ toast(msg); closeSheet(); setTimeout(() => openMember(gid, id), 350); } };
+  if($('#awAdd')) $('#awAdd').onclick = () => { const from = $('#awF').value, to = $('#awT').value || from;
+    if(!from){ toast('Pick the first day away'); return; } if(to < from){ toast('The last day comes after the first'); return; }
+    if(daysUntil(to) - daysUntil(from) > 366){ toast('That’s more than a year. Move them out instead'); return; }
+    const keep = awayList(m).filter(a => (a.to||a.from) >= addDays(today(), -400)).slice(-30);
+    save({away:[...keep, {from, to}]}, `${youOr(id)} away ${rangeWords({from, to})}`); };
+  sh.querySelectorAll('[data-unaway]').forEach(b => b.onclick = () => { const [f, t] = b.dataset.unaway.split('|');
+    save({away: awayList(m).filter(a => !(a.from===f && (a.to||'')===t))}, 'Removed'); });
+  if($('#mvIn')) $('#mvIn').onchange = () => save({movedIn: $('#mvIn').value || null}, $('#mvIn').value ? 'Moved-in day saved' : 'Moved-in day cleared');
 }
 async function toggleSimplify(gid){ const g = S.groups[gid]; if(!g || !canWrite) return; const v = g.simplify === false;
   if(await write(()=>db.doc('groups/'+gid).update({simplify:v}))) toast(v?'Showing the fewest transfers':'Showing who owes whom directly'); }
@@ -4022,6 +4235,10 @@ function openBill(id){
     <p class="note" style="margin:6px 0 0">${esc(ctxTitle({type:'group',id:r.groupId}))}. ${billWhen(r)}. ${esc(youOr(r.paidBy))} ${verb(r.paidBy,'pay')} it, split ${rule}.${r.paused?' Paused.':` Next: ${d.date.toLocaleDateString('en-CA',{month:'long',day:'numeric'})}.`} Added ${posted} time${posted===1?'':'s'} so far.</p>
     ${r.variable?`<p class="banner" style="margin:12px 0 0">The amount changes, so on the due day it shows under Needs you for someone to fill in.</p>`:''}
     <div class="split">${people.map(([mid,c])=>`<div class="srow">${av(mid,'sm')}<span class="nm">${esc(youOr(mid))}</span><span class="share">${c==null?(r.splitMode==='shares'?r.splitInput.shares[mid]+' sh':r.splitMode==='pct'?(r.splitInput.pct?.[mid]||0)+'%':'equal'):money(c)}</span></div>`).join('')}</div>
+    ${billOverTime(r)}
+    ${canWrite && (!r.splitMode || r.splitMode==='equal') && r.every!=='week' && r.every!=='year' ? `<label class="f" for="bDays">Share by days at home</label><select class="in" id="bDays">
+      <option value=""${!r.byDays?' selected':''}>No, always equal</option><option value="this"${r.byDays==='this'?' selected':''}>Yes, days in the bill’s month</option><option value="last"${r.byDays==='last'?' selected':''}>Yes, days in the month before</option></select>
+      <p class="note">Someone away for part of the month, or who moved in partway, pays for the days they were here. “The month before” suits a bill that comes after the use, like hydro. Set away days on each person in the group.</p>` : ''}
     ${canWrite?`<p class="note">Edits apply from the next time it’s added. To change one month, edit that entry.</p>
     <div class="foot"><button class="btn" id="pz">${r.paused?'Resume':'Pause'}</button><button class="btn" id="ed">Edit</button><button class="btn danger" id="dl">Delete</button></div>`:''}`, sh => {
     if(!canWrite) return;
@@ -4030,11 +4247,44 @@ function openBill(id){
       const upd = r.paused ? { paused:false, lastPosted: [r.lastPosted||'', lastDueKey(r)||''].sort().pop() || null } : { paused:true };
       if(await write(()=>db.doc('recurring/'+id).update(upd))){ closeSheet(); toast(r.paused?'Resumed. Paused months aren’t charged':'Paused'); } };
     sh.querySelector('#ed').onclick = () => openExpense({bill:r});
+    const bd = sh.querySelector('#bDays'); if(bd) bd.onchange = async () => { if(await write(()=>db.doc('recurring/'+id).update({byDays: bd.value || null}))) toast(bd.value ? 'Shared by days at home from the next one' : 'Shared equally again'); };
     const dl = sh.querySelector('#dl');
     dl.onclick = async () => { if(dl.dataset.armed!=='1'){ dl.dataset.armed='1'; dl.textContent='Sure?'; return; }
       const {_id, ...data} = r;
       if(await write(()=>db.doc('recurring/'+id).delete())){ closeSheet(); toast('Bill deleted', {label:'Undo', fn:()=>write(()=>db.doc('recurring/'+id).set(data))}); } };
   });
+}
+/* ================= bills over time (S4) ================= */
+// What a bill cost each time, and this month against the same month last year, from the entries it posted.
+function billOverTime(r){
+  const posts = alive(S.expensesRaw).filter(e => e.recurringId===r._id && e.kind!=='payment' && e.amount && e.status!=='needs_amount').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const amounts = [...new Set(posts.map(e=>e.amount))];
+  if(posts.length < 2 || amounts.length < 2) return '';
+  const last = posts.slice(-12), max = Math.max(...last.map(e=>e.amount)), twice = new Set(last.map(e=>e.date.slice(5,7))).size < last.length;
+  const lab = e => r.every==='week' ? e.date.slice(5) : r.every==='year' ? e.date.slice(0,4) : monthLabel(e.date.slice(0,7), true) + (twice ? ' ’'+e.date.slice(2,4) : '');
+  const latest = posts[posts.length-1], ly = r.every==='month' || !r.every ? posts.find(e => e.date.slice(0,7) === (+latest.date.slice(0,4)-1)+latest.date.slice(4,7)) : null;
+  const avg = Math.round(last.reduce((t,e)=>t+e.amount,0)/last.length);
+  const cmp = ly ? `${monthLabel(latest.date.slice(0,7),true)} ${money(latest.amount)}, ${latest.amount>=ly.amount?'up':'down'} ${money(Math.abs(latest.amount-ly.amount))} from ${money(ly.amount)} a year before.` : `Latest ${money(latest.amount)}, against an average of ${money(avg)}.`;
+  return `<label class="f">Over time</label><div class="billbars" role="img" aria-label="${esc(last.map(e=>lab(e)+' '+money(e.amount)).join(', '))}">${last.map(e=>`<span><i style="height:${Math.max(6, Math.round(e.amount/max*64))}px"></i><small>${esc(lab(e))}</small></span>`).join('')}</div><p class="note">${cmp} Average ${money(avg)}.</p>`;
+}
+// Bills whose amount changes, each with this time against a year before (tap one for its bars)
+function billsOverTimeList(gid){
+  const rows = groupBills(gid).map(r => { const posts = alive(S.expensesRaw).filter(e => e.recurringId===r._id && e.kind!=='payment' && e.amount && e.status!=='needs_amount').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    if(posts.length < 2 || new Set(posts.map(e=>e.amount)).size < 2) return null;
+    const last = posts[posts.length-1], ly = posts.find(e => e.date.slice(0,7) === (+last.date.slice(0,4)-1)+last.date.slice(4,7)), prev = posts[posts.length-2];
+    const vs = ly || prev, d = last.amount - vs.amount;
+    return `<button class="row" data-bill="${esc(r._id)}"><span class="ic">${catIcon(r.category)}</span><div class="body"><div class="t">${esc(r.title)}</div><div class="m">${esc(monthLabel(last.date.slice(0,7),true))} ${money(last.amount)} · ${d>=0?'up':'down'} ${money(Math.abs(d))} from ${ly?'a year before':esc(monthLabel(prev.date.slice(0,7),true))}</div></div><span class="chev">›</span></button>`; }).filter(Boolean);
+  return rows.length ? `<label class="f">Bills over time</label><div class="card">${rows.join('')}</div>` : '';
+}
+// What living in a group costs each person a month: their share of everything but payments, the last three full months.
+function livingCost(gid){
+  const months = [1,2,3].map(i => { let m = today().slice(0,7); for(let j=0;j<i;j++) m = prevYm(m); return m; });
+  const list = counts(groupEntries(gid)).filter(e => e.kind!=='payment' && months.some(m => (e.date||'').startsWith(m)));
+  if(!list.length) return '';
+  const per = {}; for(const e of list) for(const [id,c] of Object.entries(e.split||{})) per[id] = (per[id]||0) + c;
+  const rows = activeIn(gid).filter(m => per[m.id]).map(m => ({id:m.id, v:Math.round(per[m.id]/3)})).sort((a,b)=>b.v-a.v);
+  if(!rows.length) return '';
+  return `<label class="f">What living here costs</label><div class="card">${rows.map(x=>`<div class="row">${av(x.id,'sm',gid)}<div class="body"><div class="t">${esc(youOr(x.id))}</div></div><div class="r"><b>${money(x.v)}</b><small class="mut">a month</small></div></div>`).join('')}</div><p class="note">Each person’s share of rent, bills and everything else, averaged over ${esc(monthLabel(months[2],true))} to ${esc(monthLabel(months[0],true))}. Payments between you aren’t counted.</p>`;
 }
 function fillAmount(id){
   const e = alive(S.expensesRaw).find(x=>x._id===id); if(!e) return;
@@ -4281,7 +4531,10 @@ function openStats(gid){
       return `<div class="row">${av(x,'',gid)}<div class="body"><div class="t ell">${esc(youOr(x))}</div><div class="bar"><i style="width:${paid[x]/pmax*100}%;background:${colorOf(x)}"></i></div><div class="bar" style="margin-top:4px"><i style="width:${used[x]/pmax*100}%;background:var(--muted);opacity:.35"></i></div></div>
       <div class="r"><b class="${amtClass(f)}">${signed(f)}</b><small class="mut">paid ${money(paid[x])}</small></div></div>`; }).join('')}</div>
     <p class="note">Top bar: what they paid at the till. Bottom bar: their share. A plus means they’ve been covering others.</p>
+    ${livingCost(gid)}
+    ${billsOverTimeList(gid)}
     <button class="btn block" id="sumBtn" style="margin-top:12px">Share a summary</button>`, sh => {
+    sh.querySelectorAll('[data-bill]').forEach(b => b.onclick = () => { closeSheet(); setTimeout(() => openBill(b.dataset.bill), 250); });
     sh.querySelector('#sumBtn').onclick = () => openSummary(gid);
     bindMonthCard(sh, card, series, ym => counts(groupEntries(gid)).filter(e=>(e.date||'').startsWith(ym)));
     bindTrack(sh, '.pace', paceRead(pace)); if(bal) bindTrack(sh, '.balc', bal.read); countUp(sh); });
@@ -4806,20 +5059,6 @@ async function ocrReceipt(file){
   } catch(e){ console.error(e); if(!st.stop){ closeSheet(); toast(window.Tesseract ? 'Couldn’t read that photo. Try a flatter, brighter shot' : 'Receipt reading needs internet the first time'); } }
   finally{ try{ worker && worker.terminate(); }catch(e){} }
 }
-/* ================= say it: quick add by voice (the phone's own speech recognition) ================= */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const speechOk = !!SR;
-function listenQuick(btn, input){
-  if(!SR) return;
-  const r = new SR(); r.lang = 'en-CA'; r.interimResults = true; r.maxAlternatives = 1;
-  const hint = app.querySelector('#qhintT');
-  btn.classList.add('on'); if(hint) hint.textContent = 'Listening… say it like “groceries fifty four twenty”.';
-  let final = '';
-  r.onresult = e => { let t = ''; for(const res of e.results){ t += res[0].transcript; if(res.isFinal) final = t; } input.value = t; };
-  r.onerror = () => { btn.classList.remove('on'); if(hint) hint.textContent = 'Couldn’t hear that. Try again, or type it.'; };
-  r.onend = () => { btn.classList.remove('on'); if(hint) hint.textContent = QHINT; const v = (final || input.value).trim(); if(v){ input.value = v; quickAdd(v); } };
-  try{ r.start(); buzz(8); }catch(e){ btn.classList.remove('on'); }
-}
 /* ================= running it: the owner's admin page (laptop only) ================= */
 // Things the owner must hear about even without opening that page: a full disk, a damaged file put back from a copy, a failed backup.
 let ownerAlerts = [];
@@ -5208,6 +5447,7 @@ async function boot(timer){
       if(fresh.length){ const e = fresh[0]; setTimeout(() => guideSay(`${firstName(e.addedBy)} just added ${e.title}, ${money(e.amount)}.`, 'glance'), 500); } }
   }, () => { S.got.expenses = true; toast('Some expenses didn’t load. Reload to try again'); done(); });
   db.collection('chores').onSnapshot(s => { S.chores = s.docs.map(d=>({...d.data(), _id:d.id})); schedule(); }, () => {});
+  db.collection('repeats').onSnapshot(s => { S.repeats = s.docs.map(d=>({...d.data(), _id:d.id})); schedule(); }, () => {});
   db.collection('recurring').onSnapshot(s => { S.recurringRaw = s.docs.map(d => normBill(d.data(), d.id)); S.got.recurring = true; done(); }, () => { S.got.recurring = true; done(); });
   if(myUid){
     let gotF = false, gotE = false;

@@ -549,8 +549,8 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
   const chores = () => Object.entries(docs()).filter(([k, c]) => segs(k)[0] === 'chores' && segs(k).length === 2 && c).map(([k, c]) => ({ id: segs(k)[1], ...c }));
   const choreWho = c => (c.order || [])[(c.turn || 0) % Math.max(1, (c.order || []).length)];
   const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return dayOf(x); };
-  const addMonth = d => { const x = new Date(d + 'T12:00:00'), day = x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + 1); const last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(day, last)); return dayOf(x); };
-  const nextDate = (d, every) => every === 30 ? addMonth(d) : addDays(d, every);
+  const addMonth = (d, anchor) => { const x = new Date(d + 'T12:00:00'), day = anchor || x.getDate(); x.setDate(1); x.setMonth(x.getMonth() + 1); const last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(day, last)); return dayOf(x); };
+  const nextDate = (d, every, anchor) => every === 30 ? addMonth(d, anchor) : addDays(d, every);
   const EVERY_WORD = { 7: 'every week', 14: 'every 2 weeks', 30: 'every month' };
   const write1 = (uid, ops, what) => {
     if (!h.writeOps) throw new Error('This server can’t save that.');
@@ -585,6 +585,15 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     const friend = e.groupId ? null : nameOf(e.friendId || (e.people || []).find(p => p !== uid));
     return { ref, state: 'split', group: e.groupId ? docs()['groups/' + e.groupId]?.name || null : null, friend: friend || null, totalCents: e.amount, yourShareCents: (e.split || {})[uid] || 0, currency: HOME };
   }
+
+  // ---------- cards inside the assistant (MCP Apps, X8) ----------
+  // A tool with _meta.ui.resourceUri is drawn by assistants that support MCP Apps with this page; others read the text.
+  const SETTLE_UI = 'ui://split-it/settle-up.html', UI_MIME = 'text/html;profile=mcp-app';
+  const uiFiles = { [SETTLE_UI]: { file: path.join(__dirname, 'ui', 'settle-up.html'), name: 'Settle up', description: 'Who pays whom in a group, with buttons to record or confirm each payment.' } };
+  const resourceList = () => Object.entries(uiFiles).map(([uri, f]) => ({ uri, name: f.name, description: f.description, mimeType: UI_MIME }));
+  const resourceRead = uri => { const f = uiFiles[uri]; if (!f) return null;
+    // no outside addresses: the card loads nothing and talks only to the assistant it is drawn in
+    return { contents: [{ uri, mimeType: UI_MIME, text: fs.readFileSync(f.file, 'utf8'), _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: true } } }] }; };
 
   // ---------- tools ----------
   const tools = [
@@ -829,6 +838,71 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         write1(uid, [{ op: 'update', path: 'expenses/' + e._id, data: { confirmed: true } }], 'Nothing was confirmed.');
         return `Confirmed: ${nameOf(e.from)} paid you ${cad(e.amount)}.${owedBetween(uid, e.from, uid)}`;
       } },
+    // ---------- X6: an e-Transfer seen in the bank (Budget it) marks the payment received here ----------
+    { name: 'payment_arrived', title: 'Money arrived in the bank',
+      get description() { return `For Budget it (or an assistant) when money from a person arrives in the signed-in person's bank, like an Interac e-Transfer. from is the sender as the bank shows it ("INTERAC E-TRANSFER FROM JO SMITH" is fine: bank words are ignored, and a first name is enough when it is unique). With check: true nothing changes and the answer says what would happen: match "waiting" (they recorded a payment of that amount that waits for a confirm), "owes" (nothing recorded, but they owe the signed-in person, so it would be recorded as a payment received) or "none". With check: false it confirms or records it. ref is the bank transaction's id: the same ref is never used twice. Amount in ${HOME}. Confirm with the user before calling with check: false.` + USER_TEXT; },
+      inputSchema: { type: 'object', additionalProperties: false, required: ['from', 'amount'], properties: {
+        from: { type: 'string', description: 'Who sent it, as the bank shows it' }, amount: { type: 'number', description: `Amount that arrived, in ${HOME}` },
+        date: { type: 'string', description: 'The day it arrived, YYYY-MM-DD (defaults to today)' }, ref: { type: 'string', description: 'The bank transaction’s id, so it is used once' },
+        check: { type: 'boolean', description: 'true: only say what would happen. false (default): do it.' } } },
+      outputSchema: { type: 'object', required: ['match'], properties: { summary: { type: 'string' }, match: { type: 'string', enum: ['waiting', 'owes', 'none'] }, done: { type: ['string', 'null'] },
+        person: { type: ['string', 'null'] }, amount: money, owes: money, group: { type: ['string', 'null'] }, already: { type: 'boolean' }, candidates: { type: 'array', items: { type: 'string' } } } },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      run(uid, a) {
+        const amount = centsOf(a.amount), check = a.check === true, ref = a.ref == null ? '' : String(a.ref).trim().slice(0, 200);
+        let date = today();
+        if (a.date != null && a.date !== '') { if (!realDate(a.date)) throw new Error('date must be a real day that looks like 2026-12-13.'); if (a.date < date) date = a.date; }
+        const out = (o, text) => ({ text, data: { match: 'none', done: check ? null : 'none', person: null, amount: dollars(amount), owes: 0, group: null, already: false, candidates: [], ...o } });
+        // a ref used before: answered the same way, never twice
+        if (ref) {
+          const used = Object.entries(docs()).find(([k, e]) => e && !e.deletedAt && e.bankRef === ref && e.kind === 'payment' && e.to === uid && (k.startsWith('expenses/') || k.startsWith(privRoot(uid) + 'entries/')));
+          if (used) { const e = used[1]; return out({ match: e.confirmed === false ? 'waiting' : 'owes', done: 'already', already: true, person: nameOf(e.from), group: e.groupId ? groupName(e.groupId) : null },
+            `Already done: ${nameOf(e.from)}’s ${cad(e.amount)} from that bank line is in Split it. Nothing was changed.`); }
+        }
+        // who it could be: anyone in a group with them (moved out too), and their own contacts
+        const pool = new Set();
+        for (const [k, m] of Object.entries(docs())) { const sg = segs(k); if (sg[0] === 'groups' && sg.length === 4 && sg[2] === 'members' && m && sg[3] !== uid && docs()[`groups/${sg[1]}/members/${uid}`]) pool.add(sg[3]); }
+        for (const f of privFriends(uid)) if (f.kind === 'contact') pool.add(f.id);
+        for (const e of waitingForMe(uid)) pool.add(e.from);
+        pool.delete(uid);
+        const BANK = new Set(['interac', 'e', 'transfer', 'etransfer', 'etfr', 'emt', 'from', 'sent', 'send', 'by', 'auto', 'autodeposit', 'deposit', 'deposited', 'payment', 'received', 'receive', 'money', 'request', 'fulfilled', 'mr', 'mrs', 'ms', 'miss', 'dr', 'inc', 'ltd', 'the']);
+        const words = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !BANK.has(w));
+        const sender = words(a.from);
+        if (!sender.length) throw new Error('from has no name in it. Give the sender’s name as the bank shows it.');
+        const named = [...pool].map(id => ({ id, names: [nameOf(id), h.users().users[id]?.name].filter(Boolean).map(words).filter(w => w.length) }));
+        const score = p => Math.max(0, ...p.names.map(n => n.join(' ') === sender.join(' ') ? 4 : n.every(w => sender.includes(w)) ? 3 : sender.includes(n[0]) && (n.length === 1 || sender.length === 1) ? 2 : sender.includes(n[0]) ? 1 : 0));
+        const scored = named.map(p => ({ ...p, s: score(p) })).filter(p => p.s > 0).sort((x, y) => y.s - x.s);
+        let hits = scored.filter(p => p.s === (scored[0] ? scored[0].s : 0));
+        const waiting = waitingForMe(uid).sort((x, y) => (x.date || '').localeCompare(y.date || ''));
+        const per = perPerson(uid);
+        // two people fit the name: the one with a payment of this amount waiting, or the only one who owes, wins
+        if (hits.length > 1) { const w = hits.filter(p => waiting.some(e => e.from === p.id && e.amount === amount)); if (w.length === 1) hits = w; else { const o = hits.filter(p => (per[p.id] || 0) > 0); if (o.length === 1) hits = o; } }
+        if (hits.length !== 1) return out({ candidates: hits.map(p => nameOf(p.id)) }, hits.length
+          ? `More than one person fits ${q(a.from)}: ${hits.map(p => nameOf(p.id)).join(', ')}. Nothing was changed; record it in Split it.`
+          : `Nobody in Split it fits ${q(a.from)}. Nothing was changed.`);
+        const who = hits[0].id, owes = Math.max(0, per[who] || 0);
+        const w = waiting.find(e => e.from === who && e.amount === amount);
+        if (w) {
+          const g = w.groupId ? groupName(w.groupId) : null;
+          if (check) return out({ match: 'waiting', person: nameOf(who), owes: dollars(owes), group: g }, `${nameOf(who)} recorded paying you ${cad(amount)}${g ? ' for ' + q(g) : ''} and it waits for your confirm. This bank line can confirm it.`);
+          write1(uid, [{ op: 'update', path: 'expenses/' + w._id, data: { confirmed: true, ...(ref ? { bankRef: ref } : {}) } }], 'Nothing was confirmed.');
+          return out({ match: 'waiting', done: 'confirmed', person: nameOf(who), owes: dollars(Math.max(0, owes - amount)), group: g }, `Confirmed: ${nameOf(who)} paid you ${cad(amount)}${g ? ' for ' + q(g) : ''}.${owedBetween(uid, who, uid)}`);
+        }
+        if (owes <= 0) return out({ person: nameOf(who) }, `${nameOf(who)} doesn’t owe you anything in Split it and has no payment waiting, so this money is something else. Nothing was changed.`);
+        // where they owe: the group with the most, else one-on-one (a contact's is private)
+        let gid = null, most = 0;
+        for (const g of Object.entries(docs()).filter(([k, g]) => segs(k)[0] === 'groups' && segs(k).length === 2 && g && docs()[`${k}/members/${uid}`] && docs()[`${k}/members/${who}`]).map(([k]) => segs(k)[1])) {
+          const l = h.sharedEntries().filter(e => e.groupId === g), plan = docs()['groups/' + g]?.simplify === false ? h.pairwiseOf(l) : h.simplified(h.netOf(l));
+          const v = plan.filter(p => p.from === who && p.to === uid).reduce((t, p) => t + p.amount, 0);
+          if (v > most) { most = v; gid = g; }
+        }
+        const g = gid ? groupName(gid) : null, over = amount > owes ? ` That is ${cad(amount - owes)} more than they owe, so you will owe them that.` : '';
+        if (check) return out({ match: 'owes', person: nameOf(who), owes: dollars(owes), group: g }, `${nameOf(who)} owes you ${cad(owes)}${g ? ', most of it in ' + q(g) : ''}. This would be recorded as ${nameOf(who)} paying you ${cad(amount)}.${over}`);
+        const priv = !gid && isContact(uid, who), id = 'p' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
+        const data = { kind: 'payment', from: who, to: uid, amount, date, createdAt: Date.now(), addedBy: uid, confirmed: true, people: [who, uid], ...(priv ? { friendId: who } : { groupId: gid }), via: 'bank', ...(ref ? { bankRef: ref } : {}) };
+        save(uid, id, data, priv);
+        return out({ match: 'owes', done: 'recorded', person: nameOf(who), owes: dollars(Math.max(0, owes - amount)), group: g }, `Recorded: ${nameOf(who)} paid you ${cad(amount)}${g ? ' for ' + q(g) : ''}.${owedBetween(uid, who, uid)}`);
+      } },
     { name: 'fill_bill_amount', title: 'Type in a bill amount',
       get description() { return `Types in the amount for a bill that changes each time (like hydro) once the bill arrives, so it's added to everyone's balance, split the way the bill is set up. Amount in ${HOME}. Confirm with the user before calling.` + USER_TEXT; },
       inputSchema: { type: 'object', additionalProperties: false, required: ['bill', 'amount'], properties: {
@@ -880,6 +954,20 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         if (!list.length) return { text: 'No chores are set up.', data };
         return { text: list.map(c => `${q(c.title)}: ${choreWho(c) === uid ? 'your turn' : nameOf(choreWho(c)) + '’s turn'}, due ${c.due || 'any time'}, ${EVERY_WORD[c.every] || 'every ' + (c.every || 7) + ' days'}, taking turns: ${(c.order || []).map(id => label(id, uid)).join(', ')} [${gName(c.groupId)}]`).join('\n'), data };
       } },
+    { name: 'my_points', title: 'My points and streaks',
+      description: 'The signed-in person’s points and streaks in Split it: points this week and in all, weeks in a row with every chore done on its day, and months in a row with nothing owed on the 5th. Points come from chores done (more when done on their day), bill amounts typed in within 3 days, and settling up within a week. Plain counts, nothing judged. hidden is true when the person turned their Split it points off: then leave them out. Read only.' + USER_TEXT,
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false }, annotations: { readOnlyHint: true },
+      outputSchema: { type: 'object', required: ['app', 'hidden', 'week', 'total', 'streaks'], properties: {
+        summary: { type: 'string' }, app: { type: 'string' }, hidden: { type: 'boolean' },
+        week: { type: 'object', properties: { start: { type: 'string' }, points: { type: 'integer' } } },
+        month: { type: 'object', properties: { start: { type: 'string' }, points: { type: 'integer' } } }, total: { type: 'integer' },
+        streaks: { type: 'array', items: { type: 'object', properties: { key: { type: 'string' }, name: { type: 'string' }, count: { type: 'integer' }, unit: { type: 'string' } } } },
+        recent: { type: 'array' } } },
+      run(uid) {
+        if (!h.points) throw new Error('This Split it doesn’t count points.');
+        const p = h.points(uid), text = p.hidden ? 'Split it points are turned off for this person. Leave them out.' : p.summary;
+        return { text, data: { ...p, summary: text } };
+      } },
     { name: 'chore_done', title: 'Mark a chore done',
       description: 'Marks a chore done and passes the turn to the next person, like the Done button in the app. Confirm with the user before calling.' + USER_TEXT,
       inputSchema: { type: 'object', additionalProperties: false, required: ['chore'], properties: { chore: { type: 'string', description: 'The chore’s name' }, group: { type: 'string', description: 'Group name (optional)' } } },
@@ -890,7 +978,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         let gs = groupsOf(uid).filter(g => !g.archived);
         if (a.group) { const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err); gs = [r.g]; }
         const ids = new Set(gs.map(g => g.id)), f = findOne(chores().filter(c => ids.has(c.groupId)), a.chore, 'chore'); if (f.err) throw new Error(f.err);
-        const c = f.x, n = (c.order || []).length || 1, base = c.due && c.due >= today() ? c.due : today(), turn = ((c.turn || 0) + 1) % n, due = nextDate(base, c.every || 7);
+        const c = f.x, n = (c.order || []).length || 1, base = c.due && c.due >= today() ? c.due : today(), turn = ((c.turn || 0) + 1) % n, due = nextDate(base, c.every || 7, c.day);
         write1(uid, [{ op: 'update', path: 'chores/' + c.id, data: { turn, due, lastBy: uid, lastAt: Date.now() } }], 'Nothing was changed.');
         const nx = (c.order || [])[turn];
         return `Done: ${q(c.title)}. ${!nx || n === 1 ? '' : nx === uid ? 'Your turn again next, ' : nameOf(nx) + '’s turn next, '}due ${due}.`;
@@ -916,7 +1004,7 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
         const dupKey = ['chore-add', uid, ctx.caller || '', r.g.id, title.toLowerCase()].join('|'), dup = already(dupKey);
         if (dup) return `Already added: the chore ${q(dup.e.title)} in ${q(r.g.name)}. It was not added again.`;
         const id = 'c' + rand(6).replace(/[^A-Za-z0-9]/g, '') + Date.now().toString(36).slice(-3);
-        write1(uid, [{ op: 'set', path: 'chores/' + id, data: { groupId: r.g.id, title, every, order, due, turn: 0, createdAt: Date.now(), addedBy: uid } }], 'Nothing was added.');
+        write1(uid, [{ op: 'set', path: 'chores/' + id, data: { groupId: r.g.id, title, every, order, due, ...(every === 30 ? { day: +due.slice(8, 10) } : {}), turn: 0, createdAt: Date.now(), addedBy: uid } }], 'Nothing was added.');
         remember(dupKey, id, 'chores/' + id);
         return `Added the chore ${q(title)} in ${q(r.g.name)}, ${EVERY_WORD[every]}, first due ${due}. Turns: ${order.map(id => label(id, uid)).join(', ')}.`;
       } },
@@ -1003,14 +1091,18 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
       description: 'Works out the payments that would settle a Split it group: who should pay whom, and how much. It only suggests; nothing is recorded. Use record_payment after someone has actually paid.' + USER_TEXT,
       inputSchema: { type: 'object', additionalProperties: false, required: ['group'], properties: { group: { type: 'string', description: 'Group name' } } },
       annotations: { readOnlyHint: true },
+      _meta: { ui: { resourceUri: SETTLE_UI } },   // assistants that show MCP Apps draw it as a card with buttons (X8)
       run(uid, a) {
         const r = findGroup(uid, a.group); if (r.err) throw new Error(r.err);
         const list = h.sharedEntries().filter(e => e.groupId === r.g.id);
         const plan = r.g.simplify === false ? h.pairwiseOf(list) : h.simplified(h.netOf(list));
-        if (!plan.length) return `${q(r.g.name)} is all square. Nobody owes anything.`;
         const waiting = list.filter(e => e.kind === 'payment' && e.confirmed === false);
-        return `To settle ${q(r.g.name)}:\n- ${plan.map(p => `${label(p.from, uid) === 'you' ? 'You pay' : nameOf(p.from) + ' pays'} ${label(p.to, uid)} ${cad(p.amount)}`).join('\n- ')}`
-          + (waiting.length ? `\n${waiting.length} payment${waiting.length === 1 ? ' is' : 's are'} recorded but not confirmed yet, so ${waiting.length === 1 ? 'it isn’t' : 'they aren’t'} counted above.` : '');
+        const data = { currency: HOME, group: String(r.g.name || '').slice(0, 200), waitingCount: waiting.length,
+          plan: plan.map(p => ({ from: nameOf(p.from), to: nameOf(p.to), youPay: p.from === uid, paysYou: p.to === uid, amount: dollars(p.amount), amountCents: p.amount })),
+          waiting: waiting.filter(e => e.to === uid || e.from === uid).map(e => ({ from: nameOf(e.from), to: nameOf(e.to), toYou: e.to === uid, amount: dollars(e.amount), amountCents: e.amount, date: e.date })) };
+        if (!plan.length) return { text: `${q(r.g.name)} is all square. Nobody owes anything.`, data };
+        return { data, text: `To settle ${q(r.g.name)}:\n- ${plan.map(p => `${label(p.from, uid) === 'you' ? 'You pay' : nameOf(p.from) + ' pays'} ${label(p.to, uid)} ${cad(p.amount)}`).join('\n- ')}`
+          + (waiting.length ? `\n${waiting.length} payment${waiting.length === 1 ? ' is' : 's are'} recorded but not confirmed yet, so ${waiting.length === 1 ? 'it isn’t' : 'they aren’t'} counted above.` : '') };
       } },
     { name: 'list_bills', title: 'Bills coming up',
       description: 'Lists the repeating bills (rent, hydro, internet, subscriptions) in the signed-in person’s Split it groups: amount, who pays, how often and when each is next due. Optionally only one group. The list also comes back as structured data, with the signed-in person’s own share of each bill.' + USER_TEXT,
@@ -1199,12 +1291,15 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (id === undefined) return null;   // a notification: nothing to send back
     if (method === 'initialize') return ok({
       protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[1],
-      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
+      capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false }, extensions: { 'io.modelcontextprotocol/ui': {} } },
       serverInfo: serverInfo(), instructions: instructions()
     });
     if (method === 'ping') return ok({});
     if (method === 'tools/list') return ok({ tools: toolList() });
     if (method === 'tools/call') { const r = await callTool(uid, params, caller); return r ? ok(r) : fail(-32602, 'Unknown tool: ' + params.name); }
+    if (method === 'resources/list') return ok({ resources: resourceList() });
+    if (method === 'resources/templates/list') return ok({ resourceTemplates: [] });
+    if (method === 'resources/read') { const r = resourceRead(params.uri); return r ? ok(r) : fail(-32002, 'Resource not found: ' + params.uri); }
     if (method === 'prompts/list') return ok({ prompts: promptList() });
     if (method === 'prompts/get') { const p = promptGet(params.name); return p ? ok(p) : fail(-32602, 'Unknown prompt: ' + params.name); }
     return fail(-32601, 'Method not found: ' + method);
@@ -1239,9 +1334,11 @@ button{width:100%;margin-top:18px;font:inherit;font-weight:800;font-size:1rem;pa
     if (hv !== v || hm !== method || (named != null && headerValue(hn) !== named)) return fail(400, -32020, 'The MCP-Protocol-Version, Mcp-Method and Mcp-Name headers must match the request body');
     if (keyInLink) return json(res, 401, { error: 'invalid_token', error_description: 'Send the key in the Authorization header, not in the link.' }, { 'WWW-Authenticate': `Bearer resource_metadata="${base(req)}/.well-known/oauth-protected-resource"` });
     if (id === undefined) return json(res, 202);   // a notification
-    if (method === 'server/discover') return ok({ resultType: 'complete', supportedVersions: [MODERN].concat(VERSIONS), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } }, instructions: instructions(), ttlMs: 3600e3, cacheScope: 'public' });
+    if (method === 'server/discover') return ok({ resultType: 'complete', supportedVersions: [MODERN].concat(VERSIONS), capabilities: { tools: { listChanged: false }, prompts: { listChanged: false }, resources: { listChanged: false }, extensions: { 'io.modelcontextprotocol/ui': {} } }, instructions: instructions(), ttlMs: 3600e3, cacheScope: 'public' });
     if (method === 'tools/list') return ok({ resultType: 'complete', tools: toolList(), ttlMs: 300e3, cacheScope: 'private' });
     if (method === 'prompts/list') return ok({ resultType: 'complete', prompts: promptList(), ttlMs: 3600e3, cacheScope: 'public' });
+    if (method === 'resources/list') return ok({ resultType: 'complete', resources: resourceList(), ttlMs: 3600e3, cacheScope: 'public' });
+    if (method === 'resources/read') { const r = resourceRead(params.uri); return r ? ok({ resultType: 'complete', ...r }) : fail(200, -32002, 'Resource not found: ' + params.uri); }
     if (method === 'prompts/get') { const p = promptGet(params.name); return p ? ok({ resultType: 'complete', ...p }) : fail(200, -32602, 'Unknown prompt: ' + params.name); }
     if (method === 'tools/call') {
       const t = tools.find(x => x.name === params.name);
