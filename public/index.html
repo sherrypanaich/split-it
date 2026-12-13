@@ -905,6 +905,9 @@ html:not(#_) .tiles.two .tile b{font-size:1.5rem}
   html:not(#_) .actl .row .ic svg{width:18px;height:18px}
   html:not(#_) .actl .row .r small{white-space:nowrap}
 }
+@media (max-width:360px){
+  html:not(#_) .actl .row .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
 .billbars{display:flex;align-items:flex-end;gap:6px;height:88px;margin-top:6px;overflow-x:auto}.billbars span{flex:1 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}.billbars i{display:block;width:100%;max-width:28px;border-radius:6px 6px 2px 2px;background:var(--s4,#7aa)}.billbars small{font-size:.7rem;color:var(--muted);white-space:nowrap}
 .awayin{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.awayin .in{flex:1 1 130px;min-width:0;width:auto}
 html:not(#_) .ptsline{display:block;width:100%;margin-top:10px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-100);color:inherit;font:400 14px/20px var(--font-sans);text-align:left;cursor:pointer}
@@ -3234,7 +3237,7 @@ function rowFor(e, showCtx){
   if(e.kind==='payment'){
     return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${icon('coin')}</span>
       <div class="body"><div class="t">${esc(youOr(e.from))} paid ${esc(youOrLower(e.to))}</div><div class="m">${dayLabel(e.date)}${ctx}${e.note?' · '+esc(e.note):''}</div></div>
-      <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':e.confirmed===false?'<small class="mut">not confirmed yet</small>':''}</div></button>`;
+      <div class="r"><b>${money(e.amount)}</b>${e.deletedAt?'<small class="mut">deleted</small>':e.confirmed===false?'<small class="mut">not confirmed</small>':''}</div></button>`;
   }
   if(e.status==='needs_amount') return `<button class="row" data-exp="${esc(e._id)}"${priv}><span class="ic">${rowIcon(e)}</span>
       <div class="body"><div class="t">${esc(e.title)}</div><div class="m">${dayLabel(e.date)}${ctx}</div></div><span class="pill soon">Needs amount</span></button>`;
@@ -4234,8 +4237,8 @@ function openBill(id){
     <div class="split">${people.map(([mid,c])=>`<div class="srow">${av(mid,'sm')}<span class="nm">${esc(youOr(mid))}</span><span class="share">${c==null?(r.splitMode==='shares'?r.splitInput.shares[mid]+' sh':r.splitMode==='pct'?(r.splitInput.pct?.[mid]||0)+'%':'equal'):money(c)}</span></div>`).join('')}</div>
     ${billOverTime(r)}
     ${canWrite && (!r.splitMode || r.splitMode==='equal') && r.every!=='week' && r.every!=='year' ? `<label class="f" for="bDays">Share by days at home</label><select class="in" id="bDays">
-      <option value=""${!r.byDays?' selected':''}>No, always equal</option><option value="this"${r.byDays==='this'?' selected':''}>Yes, by the days in the bill’s own month</option><option value="last"${r.byDays==='last'?' selected':''}>Yes, by the days in the month before (hydro, gas)</option></select>
-      <p class="note">Someone away for part of the month, or who moved in partway, pays for the days they were here. Set away days on each person in the group.</p>` : ''}
+      <option value=""${!r.byDays?' selected':''}>No, always equal</option><option value="this"${r.byDays==='this'?' selected':''}>Yes, days in the bill’s month</option><option value="last"${r.byDays==='last'?' selected':''}>Yes, days in the month before</option></select>
+      <p class="note">Someone away for part of the month, or who moved in partway, pays for the days they were here. “The month before” suits a bill that comes after the use, like hydro. Set away days on each person in the group.</p>` : ''}
     ${canWrite?`<p class="note">Edits apply from the next time it’s added. To change one month, edit that entry.</p>
     <div class="foot"><button class="btn" id="pz">${r.paused?'Resume':'Pause'}</button><button class="btn" id="ed">Edit</button><button class="btn danger" id="dl">Delete</button></div>`:''}`, sh => {
     if(!canWrite) return;
@@ -4257,7 +4260,8 @@ function billOverTime(r){
   const posts = alive(S.expensesRaw).filter(e => e.recurringId===r._id && e.kind!=='payment' && e.amount && e.status!=='needs_amount').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const amounts = [...new Set(posts.map(e=>e.amount))];
   if(posts.length < 2 || amounts.length < 2) return '';
-  const last = posts.slice(-12), max = Math.max(...last.map(e=>e.amount)), lab = e => r.every==='week' ? e.date.slice(5) : r.every==='year' ? e.date.slice(0,4) : monthLabel(e.date.slice(0,7), true);
+  const last = posts.slice(-12), max = Math.max(...last.map(e=>e.amount)), twice = new Set(last.map(e=>e.date.slice(5,7))).size < last.length;
+  const lab = e => r.every==='week' ? e.date.slice(5) : r.every==='year' ? e.date.slice(0,4) : monthLabel(e.date.slice(0,7), true) + (twice ? ' ’'+e.date.slice(2,4) : '');
   const latest = posts[posts.length-1], ly = r.every==='month' || !r.every ? posts.find(e => e.date.slice(0,7) === (+latest.date.slice(0,4)-1)+latest.date.slice(4,7)) : null;
   const avg = Math.round(last.reduce((t,e)=>t+e.amount,0)/last.length);
   const cmp = ly ? `${monthLabel(latest.date.slice(0,7),true)} ${money(latest.amount)}, ${latest.amount>=ly.amount?'up':'down'} ${money(Math.abs(latest.amount-ly.amount))} from ${money(ly.amount)} a year before.` : `Latest ${money(latest.amount)}, against an average of ${money(avg)}.`;
